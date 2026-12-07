@@ -75,3 +75,35 @@ def build_preprocessor(
     steps: list[tuple[str, object]] = [("columns", ColumnTransformer(transformers))]
     steps.extend(custom_steps or [])
     return Pipeline(steps)
+
+
+def make_preprocessor(
+    X: pd.DataFrame,
+    numeric_features: list[str] | None = None,
+    categorical_features: list[str] | None = None,
+    ignore_features: list[str] | None = None,
+    numeric_imputation: str = "mean",
+    categorical_imputation: str = "mode",
+    normalize: bool = True,
+    custom_steps: list[tuple[str, object]] | None = None,
+) -> Pipeline:
+    """Infiere los tipos de columna de ``X`` y devuelve el preprocesado sin ajustar.
+
+    Atajo de ``infer_column_types`` + ``build_preprocessor``. Las columnas de
+    ``ignore_features`` se descartan. El resultado se pasa a ``compare_models``
+    o se pone delante de cualquier estimador en un ``Pipeline``::
+
+        prep = make_preprocessor(X_train)
+        board = compare_models(X_train, y_train, "classification", preprocessor=prep)
+    """
+    numeric, categorical = infer_column_types(
+        X, numeric_features, categorical_features, ignore_features
+    )
+    return build_preprocessor(
+        numeric,
+        categorical,
+        numeric_imputation=numeric_imputation,
+        categorical_imputation=categorical_imputation,
+        normalize=normalize,
+        custom_steps=custom_steps,
+    )

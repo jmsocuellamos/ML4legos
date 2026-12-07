@@ -13,7 +13,7 @@ from sklearn.base import BaseEstimator, TransformerMixin
 class MyTransformer(BaseEstimator, TransformerMixin):
     """HUECO: transformador propio (limpieza, nuevas variables, selección...).
 
-    Uso: ``ClassificationExperiment(target="y", custom_steps=[("mine", MyTransformer())])``.
+    Uso: ``make_preprocessor(X, custom_steps=[("mine", MyTransformer())])``.
     Recibe la matriz ya imputada, escalada y codificada.
     """
 

@@ -1,7 +1,7 @@
 """Comparación de modelos con validación cruzada.
 
-``compare_models`` es una función libre que se puede usar sin experimento;
-los experimentos solo la llaman con sus datos y su preprocesado.
+``compare_models`` recibe los datos de entrenamiento y, opcionalmente, un
+preprocesado (ver ``ml4legos.preprocessing.make_preprocessor``).
 """
 
 from __future__ import annotations

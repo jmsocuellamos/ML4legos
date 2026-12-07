@@ -1,7 +1,7 @@
 # ML4legos
 
 Librería para construir modelos de machine learning **por piezas** sobre
-scikit-learn, con un flujo inspirado en PyCaret (`setup` → `compare_models`).
+scikit-learn, con funciones inspiradas en PyCaret como `compare_models`.
 
 > Prototipo 0.1.0. Las piezas propias del autor irán en `src/ml4legos/contrib/`.
 
@@ -15,27 +15,27 @@ pip install -e ".[dev,boosting]" # añade XGBoost y LightGBM si se quieren
 ## Uso rápido
 
 ```python
-from ml4legos import ClassificationExperiment
+from sklearn.model_selection import train_test_split
+from ml4legos import compare_models, make_preprocessor
 
-exp = ClassificationExperiment(target="y", folds=5, seed=123)
-exp.setup(df)
-board = exp.compare_models(n_select=3)
+X_train, X_test, y_train, y_test = train_test_split(X, y, stratify=y, random_state=123)
+prep = make_preprocessor(X_train)        # infiere tipos: imputación, escalado y one-hot
+board = compare_models(X_train, y_train, "classification", preprocessor=prep, n_select=3)
 board.table()   # métricas ordenadas
 board.best      # mejor Pipeline, ya entrenado
 board.plot()    # necesita matplotlib
 ```
 
-La API está en inglés; la documentación y los mensajes de error, en castellano.
-`compare_models` también existe como función libre en `ml4legos.compare`, para
-usarla sin experimento.
+La API está en inglés y se compone de funciones y piezas compatibles con
+scikit-learn, sin objetos de estado global. La documentación y los mensajes de
+error están en castellano.
 
 ## Estructura
 
 ```
 src/ml4legos/
-  experiment.py     # ClassificationExperiment, RegressionExperiment
   compare.py        # compare_models y Leaderboard
-  preprocessing.py  # imputación, escalado y one-hot
+  preprocessing.py  # make_preprocessor: imputación, escalado y one-hot
   models.py         # catálogo de modelos + register_model
   evaluation.py     # catálogo de métricas + register_metric
   contrib/          # HUECOS para las funciones propias
@@ -47,7 +47,7 @@ tests/test_basic.py
 
 * **Modelo**: `register_model("id", "Name", lambda seed: Estimator(), "classification")`
 * **Métrica**: `register_metric("Name", func, "regression", greater_is_better=False)`
-* **Transformador**: `RegressionExperiment(target="y", custom_steps=[("mine", MyTransformer())])`
+* **Transformador**: `make_preprocessor(X, custom_steps=[("mine", MyTransformer())])`
 
 Las plantillas están en `src/ml4legos/contrib/templates.py`.
 
