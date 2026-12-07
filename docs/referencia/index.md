@@ -7,6 +7,7 @@ Todo lo que aparece aquí se importa directamente desde `ml4legos`, por ejemplo
 |---|---|---|
 | `split_sample` | Dividir en entrenamiento, validación y test, con estratificación y semilla | [División de datos](datos.md) |
 | `dea_df` | Análisis descriptivo del target, de los perdidos y de las relaciones con cada predictora | [Análisis descriptivo](eda.md) |
+| `preproces_df` | Preprocesar train y test en una llamada (sin fuga): `X`/`y` separados y pipeline ajustado | [Preprocesado](preprocesado.md) |
 | `make_preprocessor` | Preprocesado automático (imputación, escalado, one-hot) como `Pipeline` | [Preprocesado](preprocesado.md) |
 | `build_preprocessor`, `infer_column_types` | Preprocesado con columnas indicadas a mano; detección de tipos | [Preprocesado](preprocesado.md) |
 | `compare_models` | Comparar modelos supervisados por validación cruzada | [Comparar modelos](comparar.md) |

@@ -3,6 +3,15 @@
 Registro de las funciones que se van incorporando a la librería, de la más reciente a la más antigua.
 
 ## 2026-12-07
+- **Nueva** [`preproces_df`](referencia/preprocesado.md): preprocesa entrenamiento y test en una sola
+  llamada sin fuga de información y devuelve `X_train, X_test, y_train, y_test` y el pipeline ajustado.
+  Opciones de imputación (mediana por defecto, media, moda, constante, KNN, iterativa), de
+  estandarización (media 0 y DT 1 por defecto, min-max, max-abs, robusta, cuantiles, Yeo-Johnson,
+  Box-Cox) y de codificación de factores (one-hot por defecto, ordinal, target). Adaptada de
+  `preprocesar_datos`.
+- **Cambio**: `make_preprocessor`, `build_preprocessor` y los flujos por tarea admiten las mismas
+  opciones e imputan por defecto con la **mediana** (antes, la media). One-hot elimina por defecto la
+  primera categoría, como en `preprocesar_datos`, y las booleanas se tratan como factores.
 
 - **Nueva** [`dea_df`](referencia/eda.md): análisis descriptivo en tres apartados (target, valores
   perdidos y análisis relacional con cada predictora). El target va siempre en el eje y; en numérica

@@ -26,7 +26,7 @@ from .data import split_sample
 from .eda import dea_df
 from .evaluation import register_metric
 from .models import list_models, register_model
-from .preprocessing import build_preprocessor, infer_column_types, make_preprocessor
+from .preprocessing import build_preprocessor, infer_column_types, make_preprocessor, preproces_df
 from .workflow import Classification, Clustering, DimensionalityReduction, Regression, TimeSeries
 
 __version__ = "0.1.0"
@@ -41,6 +41,7 @@ __all__ = [
     "split_sample",
     "dea_df",
     "compare_models",
+    "preproces_df",
     "make_preprocessor",
     "build_preprocessor",
     "infer_column_types",
