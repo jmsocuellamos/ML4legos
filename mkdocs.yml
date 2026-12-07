@@ -67,7 +67,8 @@ nav:
       - Modelos y métricas: referencia/catalogo.md
       - Flujos por tarea: referencia/flujos.md
       - Clustering: referencia/clustering.md
-      - Reducción de dimensión: referencia/reduccion.md
+      - Componentes principales y manifold: referencia/proyecciones.md
+      - Comparar métodos de reducción: referencia/reduccion.md
       - Series temporales: referencia/series.md
       - Piezas propias: referencia/contrib.md
   - Novedades: novedades.md

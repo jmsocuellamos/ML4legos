@@ -26,6 +26,18 @@ from .data import split_sample
 from .eda import dea_df
 from .evaluation import register_metric
 from .models import list_models, register_model
+from .projection import (
+    Projection,
+    biplot,
+    choose_n_components,
+    plot_loadings,
+    plot_projections,
+    plot_scores,
+    plot_variables,
+    plot_variance,
+    project,
+    variance_table,
+)
 from .preprocessing import build_preprocessor, infer_column_types, make_preprocessor, preproces_df
 from .workflow import Classification, Clustering, DimensionalityReduction, Regression, TimeSeries
 
@@ -41,6 +53,16 @@ __all__ = [
     "split_sample",
     "dea_df",
     "compare_models",
+    "project",
+    "Projection",
+    "variance_table",
+    "choose_n_components",
+    "plot_variance",
+    "plot_loadings",
+    "plot_variables",
+    "plot_scores",
+    "biplot",
+    "plot_projections",
     "preproces_df",
     "make_preprocessor",
     "build_preprocessor",

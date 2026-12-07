@@ -3,6 +3,12 @@
 Registro de las funciones que se van incorporando a la librería, de la más reciente a la más antigua.
 
 ## 2026-12-07
+
+- **Nuevo módulo** [`projection`](referencia/proyecciones.md), adaptado de `cpl_lib.py`: `project`
+  ajusta PCA y sus variantes (Incremental, Kernel, Sparse, Truncated SVD), análisis factorial, ICA, NMF
+  y métodos manifold (Isomap, LLE, Spectral, MDS, t-SNE, UMAP) con una salida común; `variance_table`,
+  `plot_variance`, `choose_n_components`, `plot_loadings`, `plot_variables` (círculo de
+  correlaciones), `plot_scores`, `biplot` y `plot_projections` funcionan con todos ellos.
 - **Nueva** [`preproces_df`](referencia/preprocesado.md): preprocesa entrenamiento y test en una sola
   llamada sin fuga de información y devuelve `X_train, X_test, y_train, y_test` y el pipeline ajustado.
   Opciones de imputación (mediana por defecto, media, moda, constante, KNN, iterativa), de

@@ -17,5 +17,9 @@ Todo lo que aparece aquí se importa directamente desde `ml4legos`, por ejemplo
 | `Classification`, `Regression` | Flujo completo para problemas supervisados | [Flujos por tarea](flujos.md) |
 | `Clustering`, `DimensionalityReduction`, `TimeSeries` | Flujos para el resto de tareas | [Flujos por tarea](flujos.md) |
 | `compare_clusterings`, `choose_k`, `cluster_profile` | Clustering | [Clustering](clustering.md) |
+| `project` | Ajustar PCA, Kernel PCA, análisis factorial, ICA, NMF, Isomap, t-SNE, UMAP... con una salida común | [Componentes principales y manifold](proyecciones.md) |
+| `variance_table`, `plot_variance`, `choose_n_components` | Varianza explicada, gráfico de sedimentación y nº de componentes | [Componentes principales y manifold](proyecciones.md) |
+| `plot_loadings`, `plot_variables`, `plot_scores`, `biplot` | Cargas, círculo de correlaciones, individuos y biplot | [Componentes principales y manifold](proyecciones.md) |
+| `plot_projections` | Varios métodos lado a lado | [Componentes principales y manifold](proyecciones.md) |
 | `compare_embeddings`, `plot_embedding` | Reducción de dimensión y *manifold learning* | [Reducción de dimensión](reduccion.md) |
 | `compare_forecasters`, `backtest`, predictores | Series temporales | [Series temporales](series.md) |
