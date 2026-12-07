@@ -310,7 +310,7 @@ def _num_num(df, pred, target, plot):
         if rows:
             b, a = np.polyfit(d[pred], d[target], 1)
             grid = np.linspace(d[pred].min(), d[pred].max(), 100)
-            ax.plot(grid, a + b * grid, color=_ACCENT, lw=2, label=f"Linear fit: y = {_fmt(a)} + {_fmt(b)}·x")
+            ax.plot(grid, a + b * grid, color=_ACCENT, lw=2, label=f"Linear fit: y = {_fmt(a)} {'-' if b < 0 else '+'} {_fmt(abs(b))}·x")
             r, p = rows["Pearson r"]
             ax.text(0.02, 0.97, f"Pearson r = {r:.3f} ({_fmt_p(p)})\nSpearman rho = {rows['Spearman rho'][0]:.3f}"
                     f"\nn = {n}", transform=ax.transAxes, va="top", fontsize=9,
@@ -324,7 +324,7 @@ def _num_num(df, pred, target, plot):
     return table, tests, fig
 
 
-def _num_factor(df, num, fac, plot):
+def _num_factor(df, num, fac, plot, fac_is_target=False):
     d = df[[num, fac]].dropna()
     levels = _levels(d[fac])
     groups = [d.loc[d[fac] == lev, num] for lev in levels]
@@ -333,8 +333,10 @@ def _num_factor(df, num, fac, plot):
             "n": [len(g) for g in groups],
             "Mean": [g.mean() for g in groups],
             "Std. deviation": [g.std() for g in groups],
-            "Median": [g.median() for g in groups],
             "Min": [g.min() for g in groups],
+            "Q1 (25%)": [g.quantile(0.25) for g in groups],
+            "Median": [g.median() for g in groups],
+            "Q3 (75%)": [g.quantile(0.75) for g in groups],
             "Max": [g.max() for g in groups],
         },
         index=pd.Index(levels, name=fac),
@@ -353,41 +355,46 @@ def _num_factor(df, num, fac, plot):
     if plot and len(levels) > 0:
         import matplotlib.pyplot as plt
 
-        labels = [f"{lev}\n(n={len(g)})" for lev, g in zip(levels, groups)]
+        # El objetivo siempre en el eje y: si el objetivo es el factor, cajas horizontales.
+        horizontal = fac_is_target
+        labels = [f"{lev} (n={len(g)})" if horizontal else f"{lev}\n(n={len(g)})" for lev, g in zip(levels, groups)]
         pos = np.arange(len(levels))
-        width = max(10, 1.2 * len(levels) * 2 + 2)
-        fig, (ax_m, ax_b) = plt.subplots(1, 2, figsize=(min(width, 18), 4.8))
-        ax_m.bar(pos, table["Mean"], color=_BAR, alpha=0.7, edgecolor="black", linewidth=0.6)
-        ax_m.errorbar(pos, table["Mean"], yerr=table["Std. deviation"], fmt="o", color="black",
-                      capsize=5, lw=1.2, label="Mean ± 1 SD")
-        for x, m in zip(pos, table["Mean"]):
-            ax_m.text(x + 0.08, m, _fmt(m), va="bottom", fontsize=8)
-        ax_m.set_xticks(pos, labels)
-        ax_m.set_xlabel(fac)
-        ax_m.set_ylabel(num)
-        ax_m.set_title(f"Mean and standard deviation of {num} by {fac}")
-        ax_m.legend(frameon=False, fontsize=9)
-        ax_m.spines[["top", "right"]].set_visible(False)
-
-        ax_b.boxplot([g.values for g in groups], positions=pos, widths=0.6, patch_artist=True, showmeans=True,
-                     boxprops={"facecolor": _BAR, "alpha": 0.5}, medianprops={"color": "black", "lw": 1.5},
-                     meanprops={"marker": "D", "markerfacecolor": _ACCENT, "markeredgecolor": "black"},
-                     flierprops={"marker": "o", "markersize": 3, "alpha": 0.4})
-        if len(d) <= 2000:  # puntos individuales con algo de ruido horizontal
+        if horizontal:
+            fig, ax = plt.subplots(figsize=(8, max(3.5, 0.7 * len(levels) + 2)))
+        else:
+            fig, ax = plt.subplots(figsize=(min(18, max(7, 1.1 * len(levels) + 3)), 5))
+        ax.boxplot([g.values for g in groups], positions=pos, widths=0.6, patch_artist=True, showmeans=True,
+                   orientation="horizontal" if horizontal else "vertical",
+                   boxprops={"facecolor": _BAR, "alpha": 0.5}, medianprops={"color": "black", "lw": 1.5},
+                   meanprops={"marker": "D", "markerfacecolor": _ACCENT, "markeredgecolor": "black"},
+                   flierprops={"marker": "o", "markersize": 3, "alpha": 0.4})
+        if len(d) <= 2000:  # puntos individuales con algo de ruido
             rng = np.random.default_rng(0)
-            for x, g in zip(pos, groups):
-                ax_b.scatter(x + rng.uniform(-0.15, 0.15, len(g)), g, s=6, alpha=0.3, color="black")
-        ax_b.set_xticks(pos, labels)
-        ax_b.set_xlabel(fac)
-        ax_b.set_ylabel(num)
+            for k, g in zip(pos, groups):
+                jitter = k + rng.uniform(-0.15, 0.15, len(g))
+                xs, ys = (g, jitter) if horizontal else (jitter, g)
+                ax.scatter(xs, ys, s=6, alpha=0.3, color="black")
+        if horizontal:
+            ax.set_yticks(pos, labels)
+            ax.set_xlabel(num)
+            ax.set_ylabel(fac)
+        else:
+            ax.set_xticks(pos, labels)
+            ax.set_xlabel(fac)
+            ax.set_ylabel(num)
+            if len(levels) > 5:
+                plt.setp(ax.get_xticklabels(), rotation=45, ha="right")
+        from matplotlib.lines import Line2D
+
+        ax.legend(handles=[Line2D([], [], color="black", lw=1.5, label="Median"),
+                           Line2D([], [], marker="D", ls="", markerfacecolor=_ACCENT, markeredgecolor="black", label="Mean")],
+                  frameon=False, fontsize=9, loc="best")
         subtitle = ""
         if len(tests):
             subtitle = f"\nANOVA {_fmt_p(tests.loc[0, 'p-value'])}; Kruskal-Wallis {_fmt_p(tests.loc[1, 'p-value'])}"
-        ax_b.set_title(f"Boxplot of {num} by {fac}{subtitle}")
-        ax_b.spines[["top", "right"]].set_visible(False)
-        if len(levels) > 5:
-            for ax in (ax_m, ax_b):
-                plt.setp(ax.get_xticklabels(), rotation=45, ha="right")
+        target, pred = (fac, num) if fac_is_target else (num, fac)
+        ax.set_title(f"{target} vs {pred}{subtitle}")
+        ax.spines[["top", "right"]].set_visible(False)
         fig.tight_layout()
     return table, tests, fig
 
@@ -448,22 +455,26 @@ def _factor_factor(df, pred, target, plot):
         if expected is not None:
             resid = (counts - expected) / np.sqrt(np.where(expected > 0, expected, np.nan))
             lim = max(2.0, float(np.nanmax(np.abs(resid.values))))
-            im = ax_h.imshow(resid.values, cmap="RdBu_r", vmin=-lim, vmax=lim, aspect="auto")
+            im = ax_h.imshow(resid.values.T, cmap="RdBu_r", vmin=-lim, vmax=lim, aspect="auto")
             fig.colorbar(im, ax=ax_h, label="Pearson residual")
             title_h = f"Contingency table {pred} x {target}\n(count, % of total; color = residual)"
         else:
-            im = ax_h.imshow(counts.values, cmap="Blues", aspect="auto")
+            im = ax_h.imshow(counts.values.T, cmap="Blues", aspect="auto")
             title_h = f"Contingency table {pred} x {target}\n(count, % of total)"
         for i in range(len(rows)):
             for j in range(len(cols)):
-                ax_h.text(j, i, f"{counts.iat[i, j]}\n{total_pct.iat[i, j]:.1f}%", ha="center", va="center", fontsize=8)
-        ax_h.set_xticks(range(len(cols)), [str(c) for c in cols])
-        ax_h.set_yticks(range(len(rows)), [str(r) for r in rows])
-        ax_h.set_xlabel(target)
-        ax_h.set_ylabel(pred)
+                dark = expected is not None and abs(resid.iat[i, j]) > 0.6 * lim
+                ax_h.text(i, j, f"{counts.iat[i, j]}\n{total_pct.iat[i, j]:.1f}%", ha="center", va="center",
+                          fontsize=8, color="white" if dark else "black")
+        # Objetivo en el eje y y predictora en el eje x, como en el resto de gráficos.
+        ax_h.set_xticks(range(len(rows)), [str(r) for r in rows])
+        ax_h.set_yticks(range(len(cols)), [str(c) for c in cols])
+        ax_h.set_xlabel(pred)
+        ax_h.set_ylabel(target)
         ax_h.set_title(title_h)
         if len(rows) > 5:
             plt.setp(ax_s.get_xticklabels(), rotation=45, ha="right")
+            plt.setp(ax_h.get_xticklabels(), rotation=45, ha="right")
         fig.tight_layout()
     return table, tests, fig
 
@@ -614,7 +625,7 @@ def dea_df(
             rel_kind, (table, tests, fig) = "numeric-factor", _num_factor(df, target, pred, plots)
             titles = (f"{target} by levels of {pred}", f"Comparison of {target} across levels of {pred}")
         else:
-            rel_kind, (table, tests, fig) = "numeric-factor", _num_factor(df, pred, target, plots)
+            rel_kind, (table, tests, fig) = "numeric-factor", _num_factor(df, pred, target, plots, fac_is_target=True)
             titles = (f"{pred} by levels of {target}", f"Comparison of {pred} across levels of {target}")
 
         report.relations[pred] = Relation(pred, rel_kind, table, tests, fig)
