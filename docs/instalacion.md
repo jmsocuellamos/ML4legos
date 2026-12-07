@@ -3,30 +3,30 @@
 ML4legos necesita **Python 3.11 o superior**. Instala sus dependencias (numpy, pandas, scipy,
 scikit-learn y matplotlib) automáticamente.
 
-## En Google Colab
+## En Google Colab o con pip
 
-Mientras el repositorio sea privado, Colab necesita un token de GitHub de solo lectura:
-
-1. En GitHub: *Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token*.
-   Elige solo el repositorio `ML4legos` y el permiso **Contents: Read-only**.
-2. En Colab: icono de la llave (*Secrets*) en la barra lateral, añade el secreto `GITHUB_TOKEN` con el
-   token y activa *Notebook access*.
-3. Ejecuta:
+El repositorio es público, así que se instala directamente desde GitHub:
 
 ```python
-from google.colab import userdata
-token = userdata.get("GITHUB_TOKEN")
-!git clone --depth 1 -q https://{token}@github.com/jmsocuellamos/ML4legos.git
-!pip install -q ./ML4legos
+!pip install git+https://github.com/jmsocuellamos/ML4legos.git   # en Colab
 ```
 
-La carpeta `ML4legos/datos/` contiene los conjuntos de datos de ejemplo.
+```bash
+pip install git+https://github.com/jmsocuellamos/ML4legos.git    # en tu ordenador
+```
 
-!!! note "Cuando el repositorio sea público"
-    Bastará con `!pip install git+https://github.com/jmsocuellamos/ML4legos`, y cuando esté en PyPI,
-    con `pip install ml4legos`.
+Los datos de ejemplo se leen directamente del repositorio, por ejemplo:
 
-## En tu ordenador
+```python
+import pandas as pd
+DATOS = "https://raw.githubusercontent.com/jmsocuellamos/ML4legos/main/datos/kaggle_uci"
+ictus = pd.read_csv(f"{DATOS}/healthcare-dataset-stroke-data.csv")
+```
+
+!!! note "Cuando esté en PyPI"
+    Bastará con `pip install ml4legos`.
+
+## En tu ordenador, para desarrollar
 
 ```bash
 git clone https://github.com/jmsocuellamos/ML4legos.git

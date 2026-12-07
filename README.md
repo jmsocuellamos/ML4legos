@@ -10,6 +10,17 @@ scikit-learn, con funciones inspiradas en PyCaret como `compare_models`.
 Ayuda completa (instalación, guía y referencia de todas las funciones): https://jmsocuellamos.github.io/ML4legos/
 (se genera desde la carpeta `docs/` y las descripciones de las funciones; en local: `pip install -e ".[docs]"` y `mkdocs serve`).
 
+## Instalación
+
+```bash
+pip install git+https://github.com/jmsocuellamos/ML4legos.git
+```
+
+En Colab, igual con `!pip install ...`. Cuadernos de ejemplo:
+[01 · split_sample](https://colab.research.google.com/github/jmsocuellamos/ML4legos/blob/main/notebooks/01_instalacion_y_split_sample.ipynb),
+[02 · dea_df](https://colab.research.google.com/github/jmsocuellamos/ML4legos/blob/main/notebooks/02_analisis_descriptivo_dea_df.ipynb),
+[03 · preproces_df](https://colab.research.google.com/github/jmsocuellamos/ML4legos/blob/main/notebooks/03_preprocesado_preproces_df.ipynb).
+
 ## Instalación (modo desarrollo)
 
 ```bash

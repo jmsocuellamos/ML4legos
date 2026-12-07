@@ -1,7 +1,7 @@
 # Cuadernos de ejemplo
 
 Los cuadernos están en la carpeta `notebooks/` del repositorio y se abren directamente en Colab
-(ver [Instalación](instalacion.md) para el token mientras el repositorio sea privado).
+; la primera celda de cada uno instala la librería.
 
 | Cuaderno | Contenido | Colab |
 |---|---|---|
