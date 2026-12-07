@@ -1,6 +1,15 @@
 """ML4legos: modelos de machine learning construidos por piezas sobre scikit-learn.
 
-Uso::
+Uso con el flujo por tarea::
+
+    from ml4legos import Classification
+
+    clf = Classification(target="y", folds=5, seed=42).setup(df)
+    board = clf.compare_models(n_select=3)
+    board.table()   # métricas
+    board.best      # mejor Pipeline ya entrenado
+
+O con las funciones sueltas::
 
     from sklearn.model_selection import train_test_split
     from ml4legos import compare_models, make_preprocessor
@@ -16,10 +25,13 @@ from .compare import Leaderboard, compare_models
 from .evaluation import register_metric
 from .models import list_models, register_model
 from .preprocessing import build_preprocessor, infer_column_types, make_preprocessor
+from .workflow import Classification, Regression
 
 __version__ = "0.1.0"
 
 __all__ = [
+    "Classification",
+    "Regression",
     "Leaderboard",
     "compare_models",
     "make_preprocessor",

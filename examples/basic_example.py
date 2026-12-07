@@ -33,3 +33,11 @@ print(board.table(), "\n")
 
 print("Modelos disponibles para regresión:")
 print(list_models("regression"))
+
+# --- Lo mismo con el flujo por tarea ----------------------------------------------
+from ml4legos import Classification
+
+df = load_breast_cancer(as_frame=True).frame
+clf = Classification(target="target", folds=5, seed=123).setup(df)
+print(clf.summary(), "\n")
+print(clf.compare_models(include=["lr", "rf"]).table())

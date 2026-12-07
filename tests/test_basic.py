@@ -105,3 +105,26 @@ def test_clear_errors(split_binary):
         compare_models(X_train, y_train, "classification", include=["no_model"])
     with pytest.raises(ValueError, match="no está disponible"):
         compare_models(X_train, y_train, "classification", sort="RMSE")
+
+
+def test_workflow_classification(df_binary):
+    from ml4legos import Classification
+
+    clf = Classification(target="y", seed=1, folds=3).setup(df_binary)
+    assert "color" in clf.categorical_columns
+    assert len(clf.X_train) == 140
+    assert clf.summary().loc["Task", "Value"] == "classification"
+    board = clf.compare_models(include=["lr", "dt"])
+    assert set(board.table().index) == {"lr", "dt"}
+    assert board.best.predict(clf.X_test).shape == (len(clf.X_test),)
+
+
+def test_workflow_regression_and_errors(df_regression, df_binary):
+    from ml4legos import Classification, Regression
+
+    reg = Regression(target="target", seed=0, folds=3).setup(df_regression)
+    assert reg.compare_models(include=["lr"], sort="RMSE").metric == "RMSE"
+    with pytest.raises(RuntimeError, match="setup"):
+        Classification(target="y").compare_models()
+    with pytest.raises(KeyError, match="does_not_exist"):
+        Classification(target="does_not_exist").setup(df_binary)

@@ -14,6 +14,20 @@ pip install -e ".[dev,boosting]" # añade XGBoost y LightGBM si se quieren
 
 ## Uso rápido
 
+Con el flujo por tarea, al estilo PyCaret:
+
+```python
+from ml4legos import Classification
+
+clf = Classification(target="y", folds=5, seed=123).setup(df)
+board = clf.compare_models(n_select=3)
+board.table()   # métricas ordenadas
+board.best      # mejor Pipeline, ya entrenado
+clf.X_test      # conjunto de prueba reservado
+```
+
+O con las funciones sueltas, si prefieres controlar cada paso:
+
 ```python
 from sklearn.model_selection import train_test_split
 from ml4legos import compare_models, make_preprocessor
@@ -26,14 +40,15 @@ board.best      # mejor Pipeline, ya entrenado
 board.plot()    # necesita matplotlib
 ```
 
-La API está en inglés y se compone de funciones y piezas compatibles con
-scikit-learn, sin objetos de estado global. La documentación y los mensajes de
+La API está en inglés. `Classification` y `Regression` son atajos sobre las
+funciones `make_preprocessor` y `compare_models`, y no hay estado global. La documentación y los mensajes de
 error están en castellano.
 
 ## Estructura
 
 ```
 src/ml4legos/
+  workflow.py       # Classification, Regression (flujo por tarea)
   compare.py        # compare_models y Leaderboard
   preprocessing.py  # make_preprocessor: imputación, escalado y one-hot
   models.py         # catálogo de modelos + register_model
