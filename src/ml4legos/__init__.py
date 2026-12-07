@@ -23,6 +23,7 @@ O con las funciones sueltas::
 from . import clustering, decomposition, timeseries  # registran sus catálogos de modelos
 from .compare import Leaderboard, compare_models
 from .data import split_sample
+from .eda import dea_df
 from .evaluation import register_metric
 from .models import list_models, register_model
 from .preprocessing import build_preprocessor, infer_column_types, make_preprocessor
@@ -38,6 +39,7 @@ __all__ = [
     "TimeSeries",
     "Leaderboard",
     "split_sample",
+    "dea_df",
     "compare_models",
     "make_preprocessor",
     "build_preprocessor",

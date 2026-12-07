@@ -107,6 +107,6 @@ BSD-3-Clause, la misma que scikit-learn. Ver `LICENSE`.
 - `src/ml4legos/`: código de la librería (lo único que se publica en PyPI).
 - `tests/`: pruebas con pytest.
 - `examples/`: ejemplos de uso.
-- `notebooks/`: cuadernos de ejemplo para Colab (empieza por `01_instalacion_y_split_sample.ipynb`).
+- `notebooks/`: cuadernos de ejemplo para Colab (`01_instalacion_y_split_sample.ipynb`, `02_analisis_descriptivo_dea_df.ipynb`).
 - `datos/`: conjuntos de datos de ejemplo y su catálogo (ver `datos/README.md`).
 - `herramientas/`: utilidades de mantenimiento, como regenerar el catálogo de datos.
