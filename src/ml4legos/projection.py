@@ -31,6 +31,14 @@ Qué ofrece cada método:
   se valoran con el Stress-1 de Kruskal, RSQ y, en el clásico, la bondad de
   ajuste de los autovalores (ver ``ml4legos.mds``).
 
+Todos los métodos se comparan con la **trustworthiness** (Venna y Kaski,
+2001) de las dos primeras dimensiones: proporción, entre 0 y 1, de vecinos
+locales que se conservan. Para cada individuo se miran sus k vecinos en la
+proyección (``n_neighbors``) y se penalizan los que no eran vecinos en los datos
+originales, más cuanto más lejos estaban. 1 = ningún falso vecino; > 0.95 muy
+buena; ~0.90 buena; < 0.80 la proyección junta puntos lejanos. Solo mide la
+estructura local, no las distancias entre grupos.
+
 En los métodos sin cargas las dimensiones no son combinaciones de las
 variables, así que no hay contribuciones que interpretar. Para ver cómo se
 reparte cada variable en la proyección se usa ``plot_variable_map``.
@@ -211,7 +219,9 @@ def dimred(
     seed
         Semilla para los métodos con azar.
     n_neighbors
-        Vecinos para calcular la trustworthiness.
+        Vecinos (k) para calcular la trustworthiness: proporción, entre 0 y 1, de
+        vecinos de la proyección que también lo eran en los datos originales
+        (penalizando más los falsos vecinos más lejanos). Ver la página de ayuda.
     distance
         Solo MDS: disimilaridad entre individuos (``"euclidean"``,
         ``"manhattan"``, ``"cosine"``... ver ``ml4legos.mds.dissimilarities``) o

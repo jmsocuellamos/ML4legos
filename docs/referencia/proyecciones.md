@@ -44,6 +44,33 @@ trabajan con disimilaridades: `distance="euclidean"`, `"manhattan"`, `"cosine"`.
 `plot_stress` (stress según el nº de dimensiones, a partir de `stress_table`), `plot_shepard`
 (diagrama de Shepard) y `plot_point_stress` (stress de cada individuo).
 
+## La medida *trustworthiness*
+
+La *trustworthiness* (fiabilidad; Venna y Kaski, 2001; `sklearn.manifold.trustworthiness`) mide
+**cuánto se conservan los vecinos locales** al reducir la dimensión. Para cada individuo se toman sus
+*k* vecinos más cercanos en la proyección (k = 5 por defecto, parámetro `n_neighbors` de `dimred`) y
+se comprueba si también eran vecinos en los datos originales. Los "falsos vecinos" (cercanos en el
+plano, lejanos en realidad) la hacen bajar, y más cuanto más lejos estaban:
+
+$$
+T(k) = 1 - \frac{2}{n k (2n - 3k - 1)} \sum_{i=1}^{n} \sum_{j \in U_i(k)} \big(r(i,j) - k\big)
+$$
+
+donde $U_i(k)$ son los puntos que están entre los *k* vecinos de *i* en la proyección pero no en el
+espacio original, y $r(i,j)$ es el puesto de *j* entre los vecinos de *i* en el espacio original.
+
+| Valor | Lectura orientativa |
+|---|---|
+| 1 | ningún falso vecino: la estructura local se conserva por completo |
+| > 0.95 | muy buena |
+| ≈ 0.90 | buena |
+| < 0.80 | la proyección junta puntos que estaban lejos |
+
+Mide solo la estructura **local**: t-SNE suele puntuar alto aunque las distancias entre grupos de su
+gráfico no signifiquen nada. Para la estructura global se usan la varianza explicada (PCA) o el stress
+(MDS). En ML4legos se calcula siempre con las **dos primeras dimensiones** (las que se dibujan), por
+eso aparece como `Trustworthiness (2D)` y sirve para comparar todos los métodos.
+
 ## Ejemplo
 
 ```python
