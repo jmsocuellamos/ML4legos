@@ -114,6 +114,17 @@ def compare_models(
     """
     if errors not in ("ignore", "raise"):
         raise ValueError("errors debe ser 'ignore' o 'raise'.")
+    if task not in _DEFAULT_SORT:
+        alternatives = {
+            "clustering": "ml4legos.clustering.compare_clusterings",
+            "dimensionality_reduction": "ml4legos.decomposition.compare_embeddings",
+            "timeseries": "ml4legos.timeseries.compare_forecasters",
+        }
+        hint = alternatives.get(task)
+        raise ValueError(
+            f"compare_models es para 'classification' y 'regression'."
+            + (f" Para '{task}' usa {hint}." if hint else "")
+        )
 
     catalog = get_models(task)
     if include is not None:

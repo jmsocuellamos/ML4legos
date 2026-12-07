@@ -21,17 +21,21 @@ O con las funciones sueltas::
     board.best      # mejor Pipeline ya entrenado
 """
 
+from . import clustering, decomposition, timeseries  # registran sus catálogos de modelos
 from .compare import Leaderboard, compare_models
 from .evaluation import register_metric
 from .models import list_models, register_model
 from .preprocessing import build_preprocessor, infer_column_types, make_preprocessor
-from .workflow import Classification, Regression
+from .workflow import Classification, Clustering, DimensionalityReduction, Regression, TimeSeries
 
 __version__ = "0.1.0"
 
 __all__ = [
     "Classification",
     "Regression",
+    "Clustering",
+    "DimensionalityReduction",
+    "TimeSeries",
     "Leaderboard",
     "compare_models",
     "make_preprocessor",

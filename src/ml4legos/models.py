@@ -22,14 +22,16 @@ from sklearn.linear_model import LinearRegression, LogisticRegression, Ridge
 from sklearn.neighbors import KNeighborsClassifier, KNeighborsRegressor
 from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
 
-TASKS = ("classification", "regression")
+TASKS = ("classification", "regression", "clustering", "dimensionality_reduction", "timeseries")
+"""Tareas con catálogo de modelos. Los modelos de clustering, reducción de la
+dimensión y series temporales se registran en sus propios módulos."""
 
 
 @dataclass
 class ModelSpec:
     id: str
     name: str
-    factory: Callable[[int | None], BaseEstimator]
+    factory: Callable[..., BaseEstimator]
     task: str
 
 
@@ -46,14 +48,20 @@ def _check_task(task: str) -> None:
 def register_model(
     id: str,
     name: str,
-    factory: Callable[[int | None], BaseEstimator],
+    factory: Callable[..., BaseEstimator],
     task: str,
     overwrite: bool = False,
 ) -> None:
     """Añade un modelo al catálogo.
 
-    ``factory`` recibe la semilla y devuelve un estimador de scikit-learn sin
-    entrenar::
+    ``factory`` devuelve un estimador de scikit-learn sin entrenar. Sus
+    argumentos dependen de la tarea:
+
+    * classification, regression, timeseries: ``factory(seed)``
+    * clustering: ``factory(seed, n_clusters)``
+    * dimensionality_reduction: ``factory(seed, n_components)``
+
+    Ejemplo::
 
         register_model("mine", "My model", lambda seed: MyEstimator(), "regression")
     """

@@ -44,18 +44,44 @@ La API está en inglés. `Classification` y `Regression` son atajos sobre las
 funciones `make_preprocessor` y `compare_models`, y no hay estado global. La documentación y los mensajes de
 error están en castellano.
 
+## Otras tareas
+
+```python
+from ml4legos import Clustering, DimensionalityReduction, TimeSeries
+
+clu = Clustering(n_clusters=3, seed=0).setup(df)
+clu.choose_k(range(2, 9))          # silueta, Calinski-Harabasz, Davies-Bouldin, inercia por k
+board = clu.compare_models()       # K-Means, jerárquico, Birch, GMM, DBSCAN, HDBSCAN
+clu.profile(board.best)            # medias por grupo
+
+dr = DimensionalityReduction(n_components=2, seed=0).setup(df)
+board = dr.compare_models()        # PCA, SVD, FA, ICA, Kernel PCA, Isomap, LLE, MDS, t-SNE (+ UMAP)
+dr.project(board.best)             # coordenadas de la proyección
+
+ts = TimeSeries(target="sales", horizon=12, time_column="date", sp=12).setup(df)
+board = ts.compare_models()        # naive, estacional, retardos + regresores (+ ETS, ARIMA)
+ts.evaluate(board.best)            # métricas en las últimas 12 observaciones
+```
+
+Cada clase tiene su función suelta equivalente: `ml4legos.clustering.compare_clusterings`,
+`ml4legos.decomposition.compare_embeddings` y `ml4legos.timeseries.compare_forecasters`.
+UMAP necesita `pip install ml4legos[manifold]`; ETS y ARIMA, `pip install ml4legos[timeseries]`.
+
 ## Estructura
 
 ```
 src/ml4legos/
-  workflow.py       # Classification, Regression (flujo por tarea)
+  workflow.py       # Classification, Regression, Clustering, DimensionalityReduction, TimeSeries
+  clustering.py     # compare_clusterings, choose_k, cluster_profile
+  decomposition.py  # compare_embeddings, plot_embedding (lineales y manifold)
+  timeseries.py     # compare_forecasters, backtest, LagForecaster, NaiveForecaster
   compare.py        # compare_models y Leaderboard
   preprocessing.py  # make_preprocessor: imputación, escalado y one-hot
   models.py         # catálogo de modelos + register_model
   evaluation.py     # catálogo de métricas + register_metric
   contrib/          # HUECOS para las funciones propias
 examples/basic_example.py
-tests/test_basic.py
+tests/
 ```
 
 ## Cómo añadir piezas propias

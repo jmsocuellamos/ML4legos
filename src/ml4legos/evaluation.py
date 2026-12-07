@@ -39,6 +39,8 @@ def register_metric(
     ``f(y_true, y_pred) -> float``, que se convierte con ``make_scorer``.
     """
     _check_task(task)
+    if task not in ("classification", "regression"):
+        raise ValueError("register_metric solo admite 'classification' y 'regression'.")
     if name in _CATALOG[task] and not overwrite:
         raise ValueError(
             f"Ya existe la métrica '{name}' para {task}. Usa overwrite=True para reemplazarla."
