@@ -24,6 +24,7 @@ boosting = ["xgboost>=2.0", "lightgbm>=4.0"]
 manifold = ["umap-learn>=0.5"]
 timeseries = ["statsmodels>=0.14"]
 all = ["ml4legos[boosting,manifold,timeseries]"]
+docs = ["mkdocs-material>=9.5", "mkdocstrings[python]>=0.26"]
 dev = ["pytest>=7.0"]
 
 [tool.setuptools.packages.find]

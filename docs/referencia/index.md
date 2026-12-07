@@ -1,0 +1,20 @@
+# Referencia de funciones
+
+Todo lo que aparece aquí se importa directamente desde `ml4legos`, por ejemplo
+`from ml4legos import split_sample, dea_df`.
+
+| Función o clase | Para qué sirve | Página |
+|---|---|---|
+| `split_sample` | Dividir en entrenamiento, validación y test, con estratificación y semilla | [División de datos](datos.md) |
+| `dea_df` | Análisis descriptivo del target, de los perdidos y de las relaciones con cada predictora | [Análisis descriptivo](eda.md) |
+| `make_preprocessor` | Preprocesado automático (imputación, escalado, one-hot) como `Pipeline` | [Preprocesado](preprocesado.md) |
+| `build_preprocessor`, `infer_column_types` | Preprocesado con columnas indicadas a mano; detección de tipos | [Preprocesado](preprocesado.md) |
+| `compare_models` | Comparar modelos supervisados por validación cruzada | [Comparar modelos](comparar.md) |
+| `Leaderboard` | Resultado de una comparación: tabla, mejor modelo, gráfico | [Comparar modelos](comparar.md) |
+| `register_model`, `list_models` | Añadir modelos al catálogo y listarlos | [Modelos y métricas](catalogo.md) |
+| `register_metric` | Añadir métricas propias | [Modelos y métricas](catalogo.md) |
+| `Classification`, `Regression` | Flujo completo para problemas supervisados | [Flujos por tarea](flujos.md) |
+| `Clustering`, `DimensionalityReduction`, `TimeSeries` | Flujos para el resto de tareas | [Flujos por tarea](flujos.md) |
+| `compare_clusterings`, `choose_k`, `cluster_profile` | Clustering | [Clustering](clustering.md) |
+| `compare_embeddings`, `plot_embedding` | Reducción de dimensión y *manifold learning* | [Reducción de dimensión](reduccion.md) |
+| `compare_forecasters`, `backtest`, predictores | Series temporales | [Series temporales](series.md) |

@@ -107,7 +107,7 @@ def compare_clusterings(
 ) -> Leaderboard:
     """Ajusta cada modelo de clustering del catálogo y los ordena por una métrica.
 
-    Parámetros
+    Parameters
     ----------
     X
         Datos (sin variable objetivo).

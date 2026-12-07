@@ -5,6 +5,11 @@ scikit-learn, con funciones inspiradas en PyCaret como `compare_models`.
 
 > Prototipo 0.1.0. Las piezas propias del autor irán en `src/ml4legos/contrib/`.
 
+## Documentación
+
+Ayuda completa (instalación, guía y referencia de todas las funciones): https://jmsocuellamos.github.io/ML4legos/
+(se genera desde la carpeta `docs/` y las descripciones de las funciones; en local: `pip install -e ".[docs]"` y `mkdocs serve`).
+
 ## Instalación (modo desarrollo)
 
 ```bash
@@ -107,6 +112,7 @@ BSD-3-Clause, la misma que scikit-learn. Ver `LICENSE`.
 - `src/ml4legos/`: código de la librería (lo único que se publica en PyPI).
 - `tests/`: pruebas con pytest.
 - `examples/`: ejemplos de uso.
+- `docs/` y `mkdocs.yml`: documentación de ayuda (se publica sola en GitHub Pages).
 - `notebooks/`: cuadernos de ejemplo para Colab (`01_instalacion_y_split_sample.ipynb`, `02_analisis_descriptivo_dea_df.ipynb`).
 - `datos/`: conjuntos de datos de ejemplo y su catálogo (ver `datos/README.md`).
 - `herramientas/`: utilidades de mantenimiento, como regenerar el catálogo de datos.

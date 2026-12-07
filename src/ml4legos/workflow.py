@@ -35,7 +35,7 @@ class _Workflow:
     ) -> None:
         """Configura el flujo (los datos se pasan después a ``setup``).
 
-        Parámetros
+        Parameters
         ----------
         target
             Nombre de la columna que se quiere predecir.

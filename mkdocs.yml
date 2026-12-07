@@ -1,0 +1,74 @@
+site_name: ML4legos
+site_description: Machine learning por piezas sobre scikit-learn, para docencia.
+repo_url: https://github.com/jmsocuellamos/ML4legos
+repo_name: jmsocuellamos/ML4legos
+edit_uri: edit/main/docs/
+copyright: BSD-3-Clause
+
+theme:
+  name: material
+  language: es
+  features:
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - search.highlight
+    - content.code.copy
+  palette:
+    - scheme: default
+      primary: indigo
+      toggle: {icon: material/brightness-7, name: Modo oscuro}
+    - scheme: slate
+      primary: indigo
+      toggle: {icon: material/brightness-4, name: Modo claro}
+
+plugins:
+  - search:
+      lang: es
+  - mkdocstrings:
+      locale: es
+      custom_templates: docs/templates
+      handlers:
+        python:
+          paths: [src]
+          options:
+            docstring_style: numpy
+            show_root_heading: true
+            show_root_full_path: false
+            show_source: true
+            members_order: source
+            filters: ["!^_"]
+            heading_level: 2
+            separate_signature: true
+            show_signature_annotations: true
+            signature_crossrefs: true
+            merge_init_into_class: true
+            show_symbol_type_heading: true
+            show_symbol_type_toc: true
+
+markdown_extensions:
+  - admonition
+  - toc: {permalink: true}
+  - tables
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - pymdownx.details
+
+nav:
+  - Inicio: index.md
+  - Instalación: instalacion.md
+  - Cuadernos de ejemplo: cuadernos.md
+  - Referencia de funciones:
+      - Resumen: referencia/index.md
+      - División de datos: referencia/datos.md
+      - Análisis descriptivo: referencia/eda.md
+      - Preprocesado: referencia/preprocesado.md
+      - Comparar modelos: referencia/comparar.md
+      - Modelos y métricas: referencia/catalogo.md
+      - Flujos por tarea: referencia/flujos.md
+      - Clustering: referencia/clustering.md
+      - Reducción de dimensión: referencia/reduccion.md
+      - Series temporales: referencia/series.md
+      - Piezas propias: referencia/contrib.md
+  - Novedades: novedades.md
+  - Cómo añadir funciones: contribuir.md

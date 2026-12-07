@@ -228,7 +228,10 @@ def compare_forecasters(
 ) -> Leaderboard:
     """Compara los previsores del catálogo con backtesting.
 
-    Parámetros
+    Los previsores de ``top`` se devuelven ya entrenados con toda la serie, listos
+    para ``predict(horizon)``.
+
+    Parameters
     ----------
     y
         Serie temporal ordenada en el tiempo.
@@ -243,9 +246,6 @@ def compare_forecasters(
         "snaive" y a ETS.
     sort
         "MAE", "RMSE" o "MAPE (%)" (menor es mejor).
-
-    Los previsores de ``top`` se devuelven ya entrenados con toda la serie, listos
-    para ``predict(horizon)``.
     """
     if errors not in ("ignore", "raise"):
         raise ValueError("errors debe ser 'ignore' o 'raise'.")

@@ -514,7 +514,7 @@ def dea_df(
     numérico y factores con dtype ``category``, ``object``, ``string`` o ``bool``.
     En cada relación se usan los casos sin valores perdidos en las dos variables.
 
-    Parámetros
+    Parameters
     ----------
     df
         DataFrame completo, con el objetivo.
@@ -534,7 +534,7 @@ def dea_df(
         Si es True, imprime las tablas y muestra los gráficos. Si es False, no
         muestra nada y solo devuelve el informe.
 
-    Devuelve
+    Returns
     --------
     EDAReport
         Con todas las tablas, contrastes y figuras: ``target_table``,

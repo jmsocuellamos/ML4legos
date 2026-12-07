@@ -10,3 +10,4 @@ dist/
 # Ficheros de datos grandes: van a Releases o Zenodo
 *.parquet
 *.zip
+site/

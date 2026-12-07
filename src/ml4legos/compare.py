@@ -26,7 +26,7 @@ _DEFAULT_SORT = {"classification": "Accuracy", "regression": "R2"}
 class Leaderboard:
     """Resultado de ``compare_models``.
 
-    Atributos
+    Attributes
     ---------
     best
         Pipeline del mejor modelo, ya entrenado con todo el conjunto de entrenamiento.
@@ -91,7 +91,7 @@ def compare_models(
 ) -> Leaderboard:
     """Evalúa con validación cruzada cada modelo del catálogo de ``task``.
 
-    Parámetros
+    Parameters
     ----------
     X, y
         Datos de entrenamiento.

@@ -1,0 +1,18 @@
+# Cuadernos de ejemplo
+
+Los cuadernos están en la carpeta `notebooks/` del repositorio y se abren directamente en Colab
+(ver [Instalación](instalacion.md) para el token mientras el repositorio sea privado).
+
+| Cuaderno | Contenido | Colab |
+|---|---|---|
+| `01_instalacion_y_split_sample.ipynb` | Instalación, conjuntos de ejemplo (ictus y viviendas de California) y división con `split_sample`. | [Abrir](https://colab.research.google.com/github/jmsocuellamos/ML4legos/blob/main/notebooks/01_instalacion_y_split_sample.ipynb) |
+| `02_analisis_descriptivo_dea_df.ipynb` | Análisis descriptivo completo con `dea_df` sobre los dos conjuntos. | [Abrir](https://colab.research.google.com/github/jmsocuellamos/ML4legos/blob/main/notebooks/02_analisis_descriptivo_dea_df.ipynb) |
+
+## Conjuntos de datos de prueba
+
+| Conjunto | Fichero | Objetivo | Tipo de problema |
+|---|---|---|---|
+| Ictus | `datos/kaggle_uci/healthcare-dataset-stroke-data.csv` | `stroke` | Clasificación binaria desequilibrada (4.9 % de positivos) |
+| Viviendas de California | `datos/kaggle_uci/housing.csv` | `median_house_value` | Regresión |
+
+El catálogo completo de datos está en `datos/catalogo.json`.

@@ -78,7 +78,10 @@ def compare_embeddings(
 ) -> Leaderboard:
     """Proyecta ``X`` con cada método del catálogo y los ordena por calidad.
 
-    Parámetros
+    El ``Leaderboard`` devuelto guarda en ``top`` los pipelines ya ajustados con ``X``;
+    ``board.best.fit_transform(X)`` da la proyección del mejor método.
+
+    Parameters
     ----------
     X
         Datos (sin variable objetivo).
@@ -91,9 +94,6 @@ def compare_embeddings(
         "Trustworthiness" o "Explained variance" (esta solo existe para PCA y SVD).
     n_neighbors
         Vecinos usados para calcular la trustworthiness.
-
-    El ``Leaderboard`` devuelto guarda en ``top`` los pipelines ya ajustados con ``X``;
-    ``board.best.fit_transform(X)`` da la proyección del mejor método.
     """
     if errors not in ("ignore", "raise"):
         raise ValueError("errors debe ser 'ignore' o 'raise'.")

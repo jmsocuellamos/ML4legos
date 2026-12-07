@@ -70,7 +70,10 @@ def split_sample(
 ):
     """Divide un DataFrame en entrenamiento y test (y, opcionalmente, validación).
 
-    Parámetros
+    Los índices originales de las filas se conservan, para poder localizar cada
+    caso en ``df``.
+
+    Parameters
     ----------
     df
         Datos completos, con la columna objetivo.
@@ -96,9 +99,6 @@ def split_sample(
         ``X_train, X_test, y_train, y_test`` (o con ``X_val`` e ``y_val``).
     verbose
         Si es True, imprime el tamaño de cada conjunto y la distribución del objetivo.
-
-    Los índices originales de las filas se conservan, para poder localizar cada
-    caso en ``df``.
     """
     if not isinstance(df, pd.DataFrame):
         raise TypeError("df debe ser un DataFrame de pandas.")
