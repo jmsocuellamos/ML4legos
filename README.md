@@ -29,10 +29,10 @@ clf.X_test      # conjunto de prueba reservado
 O con las funciones sueltas, si prefieres controlar cada paso:
 
 ```python
-from sklearn.model_selection import train_test_split
-from ml4legos import compare_models, make_preprocessor
+from ml4legos import compare_models, make_preprocessor, split_sample
 
-X_train, X_test, y_train, y_test = train_test_split(X, y, stratify=y, random_state=123)
+# 80 % entrenamiento / 20 % test, estratificado por el objetivo
+X_train, X_test, y_train, y_test = split_sample(df, "y", train_size=0.8, seed=123, return_xy=True)
 prep = make_preprocessor(X_train)        # infiere tipos: imputación, escalado y one-hot
 board = compare_models(X_train, y_train, "classification", preprocessor=prep, n_select=3)
 board.table()   # métricas ordenadas
@@ -107,5 +107,6 @@ BSD-3-Clause, la misma que scikit-learn. Ver `LICENSE`.
 - `src/ml4legos/`: código de la librería (lo único que se publica en PyPI).
 - `tests/`: pruebas con pytest.
 - `examples/`: ejemplos de uso.
+- `notebooks/`: cuadernos de ejemplo para Colab (empieza por `01_instalacion_y_split_sample.ipynb`).
 - `datos/`: conjuntos de datos de ejemplo y su catálogo (ver `datos/README.md`).
 - `herramientas/`: utilidades de mantenimiento, como regenerar el catálogo de datos.

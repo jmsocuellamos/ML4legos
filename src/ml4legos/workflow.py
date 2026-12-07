@@ -8,9 +8,9 @@ usar también por separado.
 from __future__ import annotations
 
 import pandas as pd
-from sklearn.model_selection import train_test_split
 
 from . import compare
+from .data import split_sample
 from .preprocessing import build_preprocessor, infer_column_types
 
 
@@ -84,9 +84,9 @@ class _Workflow:
         )
         X = X[self.numeric_columns + self.categorical_columns]
 
-        stratify = y if self.task == "classification" else None
-        self.X_train, self.X_test, self.y_train, self.y_test = train_test_split(
-            X, y, train_size=self.train_size, random_state=self.seed, stratify=stratify,
+        self.X_train, self.X_test, self.y_train, self.y_test = split_sample(
+            pd.concat([X, y], axis=1), self.target, train_size=self.train_size,
+            stratify=self.task == "classification", seed=self.seed, return_xy=True,
         )
         self.preprocessor = build_preprocessor(
             self.numeric_columns,

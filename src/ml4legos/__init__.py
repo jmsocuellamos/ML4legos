@@ -11,10 +11,9 @@ Uso con el flujo por tarea::
 
 O con las funciones sueltas::
 
-    from sklearn.model_selection import train_test_split
-    from ml4legos import compare_models, make_preprocessor
+    from ml4legos import compare_models, make_preprocessor, split_sample
 
-    X_train, X_test, y_train, y_test = train_test_split(X, y, stratify=y, random_state=42)
+    X_train, X_test, y_train, y_test = split_sample(df, "y", train_size=0.8, seed=42, return_xy=True)
     prep = make_preprocessor(X_train)
     board = compare_models(X_train, y_train, "classification", preprocessor=prep, folds=5)
     board.table()   # métricas
@@ -23,6 +22,7 @@ O con las funciones sueltas::
 
 from . import clustering, decomposition, timeseries  # registran sus catálogos de modelos
 from .compare import Leaderboard, compare_models
+from .data import split_sample
 from .evaluation import register_metric
 from .models import list_models, register_model
 from .preprocessing import build_preprocessor, infer_column_types, make_preprocessor
@@ -37,6 +37,7 @@ __all__ = [
     "DimensionalityReduction",
     "TimeSeries",
     "Leaderboard",
+    "split_sample",
     "compare_models",
     "make_preprocessor",
     "build_preprocessor",
