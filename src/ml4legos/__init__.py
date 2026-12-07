@@ -35,7 +35,7 @@ from .projection import (
     plot_scores,
     plot_variables,
     plot_variance,
-    project,
+    dimred,
     variance_table,
 )
 from .preprocessing import build_preprocessor, infer_column_types, make_preprocessor, preproces_df
@@ -53,7 +53,7 @@ __all__ = [
     "split_sample",
     "dea_df",
     "compare_models",
-    "project",
+    "dimred",
     "Projection",
     "variance_table",
     "choose_n_components",

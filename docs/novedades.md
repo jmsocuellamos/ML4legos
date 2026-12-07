@@ -4,7 +4,7 @@ Registro de las funciones que se van incorporando a la librería, de la más rec
 
 ## 2026-12-07
 
-- **Nuevo módulo** [`projection`](referencia/proyecciones.md), adaptado de `cpl_lib.py`: `project`
+- **Nuevo módulo** [`projection`](referencia/proyecciones.md), adaptado de `cpl_lib.py`: `dimred`
   ajusta PCA y sus variantes (Incremental, Kernel, Sparse, Truncated SVD), análisis factorial, ICA, NMF
   y métodos manifold (Isomap, LLE, Spectral, MDS, t-SNE, UMAP) con una salida común; `variance_table`,
   `plot_variance`, `choose_n_components`, `plot_loadings`, `plot_variables` (círculo de

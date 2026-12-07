@@ -7,7 +7,7 @@ Módulo `ml4legos.projection`, adaptado de `cpl_lib.py`.
 
 | Función original | Función nueva |
 |---|---|
-| `var_contrib` | `project` (`.loadings` y `.scores`) |
+| `var_contrib` | `dimred` (`.loadings` y `.scores`) |
 | `plot_var_explained`, `graf_PCA` | `variance_table` y `plot_variance` |
 | `optim_ncomp` | `choose_n_components` |
 | `plot_contrib` | `plot_loadings` |
@@ -34,19 +34,19 @@ que mide si los vecinos en el plano también lo eran en los datos originales (1 
 ## Ejemplo
 
 ```python
-from ml4legos import project, plot_variance, choose_n_components, biplot, plot_projections
+from ml4legos import dimred, plot_variance, choose_n_components, biplot, plot_projections
 
-proj = project(X_train, "pca")            # X numérica y sin perdidos (por ejemplo, de preproces_df)
+proj = dimred(X_train, "pca")            # X numérica y sin perdidos (por ejemplo, de preproces_df)
 plot_variance(proj)                        # varianza explicada, acumulada y sedimentación
 k = choose_n_components(proj, 80)          # nº de componentes para el 80 %
 biplot(proj, y=y_train)                    # individuos y variables
 
-tsne = project(X_train, "tsne", seed=42)
+tsne = dimred(X_train, "tsne", seed=42)
 biplot(tsne, y=y_train)                    # en manifold, las flechas son correlaciones
 plot_projections(X_train, ["pca", "kpca", "isomap", "tsne"], y=y_train, seed=42)
 ```
 
-::: ml4legos.projection.project
+::: ml4legos.projection.dimred
 
 ::: ml4legos.projection.Projection
 

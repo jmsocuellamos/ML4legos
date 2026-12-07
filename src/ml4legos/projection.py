@@ -5,7 +5,7 @@ métodos de reducción de la dimensión de scikit-learn:
 
 | Función original | Función nueva |
 |---|---|
-| ``var_contrib`` | ``project`` (``.loadings`` y ``.scores``) |
+| ``var_contrib`` | ``dimred`` (``.loadings`` y ``.scores``) |
 | ``plot_var_explained``, ``graf_PCA`` | ``variance_table`` y ``plot_variance`` |
 | ``optim_ncomp`` | ``choose_n_components`` |
 | ``plot_contrib`` | ``plot_loadings`` |
@@ -81,7 +81,7 @@ def _umap(n, s, **p):
 _METHODS["umap"] = ("UMAP", _umap, "manifold", "Dim")
 
 METHODS = {k: v[0] for k, v in _METHODS.items()}
-"""Métodos disponibles en ``project``: identificador -> nombre."""
+"""Métodos disponibles en ``dimred``: identificador -> nombre."""
 
 _DEFAULT_ALL = ("pca", "ipca", "kpca", "fa", "sparsepca")  # n_components=None -> todas
 
@@ -89,7 +89,7 @@ _DEFAULT_ALL = ("pca", "ipca", "kpca", "fa", "sparsepca")  # n_components=None -
 # --------------------------------------------------------------------------- resultado
 @dataclass
 class Projection:
-    """Resultado de ``project``: el modelo ajustado y todo lo necesario para las tablas y gráficos.
+    """Resultado de ``dimred``: el modelo ajustado y todo lo necesario para las tablas y gráficos.
 
     Attributes
     ----------
@@ -151,7 +151,7 @@ class Projection:
 
 
 # --------------------------------------------------------------------------- ajuste
-def project(
+def dimred(
     X: pd.DataFrame,
     method: str = "pca",
     n_components: int | None = None,
@@ -333,7 +333,7 @@ def choose_n_components(proj: Projection, variance: float = 80) -> int:
     Parameters
     ----------
     proj
-        Resultado de ``project`` (mejor con todas las componentes, ``n_components=None``).
+        Resultado de ``dimred`` (mejor con todas las componentes, ``n_components=None``).
     variance
         Porcentaje de varianza acumulada requerido (entre 0 y 100).
     """
@@ -344,7 +344,7 @@ def choose_n_components(proj: Projection, variance: float = 80) -> int:
     if len(reached) == 0:
         warnings.warn(
             f"Las {len(cum)} componentes calculadas solo explican el {cum[-1]:.1f} %. "
-            "Ajusta project con más componentes.", stacklevel=2)
+            "Ajusta dimred con más componentes.", stacklevel=2)
         return len(cum)
     return int(reached[0] + 1)
 
@@ -360,7 +360,7 @@ def plot_variance(proj: Projection, thresholds=(70, 80, 90), figsize=(12, 4.5), 
     Parameters
     ----------
     proj
-        Resultado de ``project``.
+        Resultado de ``dimred``.
     thresholds
         Umbrales de varianza acumulada (%) que se marcan con líneas horizontales.
     figsize
@@ -435,7 +435,7 @@ def plot_loadings(proj: Projection, component=1, kind: str | None = None, top: i
     Parameters
     ----------
     proj
-        Resultado de ``project``.
+        Resultado de ``dimred``.
     component
         Componente: número (1, 2...) o nombre (``"PC1"``).
     kind
@@ -485,7 +485,7 @@ def plot_variables(proj: Projection, components=(1, 2), kind: str | None = None,
     Parameters
     ----------
     proj
-        Resultado de ``project``.
+        Resultado de ``dimred``.
     components
         Las dos componentes del plano (números o nombres).
     kind
@@ -554,7 +554,7 @@ def plot_scores(proj: Projection, y=None, components=(1, 2), figsize=(8, 6), sho
     Parameters
     ----------
     proj
-        Resultado de ``project``.
+        Resultado de ``dimred``.
     y
         Variable para colorear (por ejemplo, el objetivo ``y_train``), o None.
     components
@@ -593,7 +593,7 @@ def biplot(proj: Projection, y=None, components=(1, 2), kind: str | None = None,
     Parameters
     ----------
     proj
-        Resultado de ``project``.
+        Resultado de ``dimred``.
     y
         Variable para colorear los individuos, o None.
     components
@@ -656,7 +656,7 @@ def plot_projections(
     y
         Variable para colorear, o None.
     scale
-        Escalado previo, como en ``project``.
+        Escalado previo, como en ``dimred``.
     seed
         Semilla.
     ncols
@@ -681,7 +681,7 @@ def plot_projections(
     for ax, m in zip(axes.flat, methods):
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            proj = project(X, m, n_components=2, scale=scale, seed=seed, **params.get(m, {}))
+            proj = dimred(X, m, n_components=2, scale=scale, seed=seed, **params.get(m, {}))
         results[m] = proj
         _scatter_by(ax, proj.scores.iloc[:, 0], proj.scores.iloc[:, 1], _align(y, proj), s=8)
         if ax is not axes.flat[0] and ax.get_legend() is not None:
