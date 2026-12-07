@@ -1,4 +1,4 @@
-# Componentes principales y manifold learning
+# Componentes principales, manifold learning y MDS
 
 Ajuste y gráficos de PCA, otras variantes de componentes y métodos de *manifold learning*.
 Módulo `ml4legos.projection`, adaptado de `cpl_lib.py`.
@@ -14,27 +14,41 @@ Módulo `ml4legos.projection`, adaptado de `cpl_lib.py`.
 | `biplot_loadings` | `plot_variables` |
 | `biplot_coordenadas` | `plot_scores` |
 | `biplot_conjoint` | `biplot` |
-| (nueva) | `plot_projections` |
+| (nueva) | `plot_projections`, `plot_variable_map` |
+| (nueva) | `stress_table`, `plot_stress`, `plot_shepard`, `plot_point_stress` (MDS) |
 
 ## Qué ofrece cada método
 
-| Método (`method`) | Varianza explicada | Cargas | Correlaciones | Datos nuevos (`transform`) |
-|---|---|---|---|---|
-| `pca`, `ipca`, `svd` | exacta | sí | sí | sí |
-| `kpca` | en el espacio del núcleo | no | sí | sí |
-| `fa` | suma de cargas² | sí | sí | sí |
-| `sparsepca`, `ica`, `nmf` | R² de reconstrucción | sí | sí | sí |
-| `isomap`, `lle` | no | no | sí | sí |
-| `spectral`, `mds`, `tsne` | no | no | sí | no |
-| `umap` (extra `manifold`) | no | no | sí | sí |
+| Método (`method`) | Varianza / ajuste | Cargas y contribuciones | Datos nuevos (`transform`) |
+|---|---|---|---|
+| `pca`, `ipca`, `svd` | varianza explicada exacta | sí | sí |
+| `fa` | suma de cargas² de cada factor | sí | sí |
+| `sparsepca`, `ica`, `nmf` | R² de reconstrucción | sí (en ICA, matriz de mezcla) | sí |
+| `kpca` | varianza en el espacio del núcleo | no | sí |
+| `isomap`, `lle`, `umap` | trustworthiness | no | sí |
+| `spectral`, `tsne` | trustworthiness | no | no |
+| `cmds` | GOF, Stress-1, RSQ | no | no |
+| `mds`, `nmds` | Stress-1, RSQ | no | no |
 
-En todos los métodos se calcula la *trustworthiness* de las dos primeras componentes (`proj.quality`),
-que mide si los vecinos en el plano también lo eran en los datos originales (1 = perfecto).
+**Contribuciones.** Solo los métodos lineales tienen cargas: cada componente es una combinación de
+las variables y tiene sentido hablar de la contribución de cada una (`plot_loadings` con
+`kind="loadings"`, `"contribution"` en % o `"correlation"`; `plot_variables`; `biplot`). En los métodos
+no lineales las dimensiones no son combinaciones de las variables, así que esas funciones dan un
+error explicativo; para interpretarlos se usa `plot_variable_map`, que colorea la proyección con cada
+variable.
+
+**Escalado multidimensional.** `cmds` (clásico), `mds` (métrico, SMACOF) y `nmds` (no métrico)
+trabajan con disimilaridades: `distance="euclidean"`, `"manhattan"`, `"cosine"`... o
+`"precomputed"` si `X` ya es la matriz. El ajuste se mide con el **Stress-1 de Kruskal** (0.20 pobre,
+0.10 aceptable, 0.05 bueno, 0.025 excelente), **RSQ** y, en el clásico, **GOF**. Gráficos:
+`plot_stress` (stress según el nº de dimensiones, a partir de `stress_table`), `plot_shepard`
+(diagrama de Shepard) y `plot_point_stress` (stress de cada individuo).
 
 ## Ejemplo
 
 ```python
-from ml4legos import dimred, plot_variance, choose_n_components, biplot, plot_projections
+from ml4legos import (dimred, plot_variance, choose_n_components, biplot, plot_scores,
+                      plot_variable_map, plot_projections, plot_shepard, plot_stress, stress_table)
 
 proj = dimred(X_train, "pca")            # X numérica y sin perdidos (por ejemplo, de preproces_df)
 plot_variance(proj)                        # varianza explicada, acumulada y sedimentación
@@ -42,7 +56,12 @@ k = choose_n_components(proj, 80)          # nº de componentes para el 80 %
 biplot(proj, y=y_train)                    # individuos y variables
 
 tsne = dimred(X_train, "tsne", seed=42)
-biplot(tsne, y=y_train)                    # en manifold, las flechas son correlaciones
+plot_scores(tsne, y=y_train)
+plot_variable_map(tsne, X_train)           # sin cargas: proyección coloreada por cada variable
+
+nmds = dimred(X_train, "nmds", seed=42)    # MDS no métrico
+plot_shepard(nmds)
+plot_stress(stress_table(X_train, "nmds", dimensions=range(1, 6)))
 plot_projections(X_train, ["pca", "kpca", "isomap", "tsne"], y=y_train, seed=42)
 ```
 
@@ -65,3 +84,19 @@ plot_projections(X_train, ["pca", "kpca", "isomap", "tsne"], y=y_train, seed=42)
 ::: ml4legos.projection.biplot
 
 ::: ml4legos.projection.plot_projections
+
+::: ml4legos.projection.plot_variable_map
+
+## Escalado multidimensional
+
+::: ml4legos.mds.stress_table
+
+::: ml4legos.mds.plot_stress
+
+::: ml4legos.mds.plot_shepard
+
+::: ml4legos.mds.plot_point_stress
+
+::: ml4legos.mds.dissimilarities
+
+::: ml4legos.mds.kruskal_label

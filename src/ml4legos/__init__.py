@@ -26,12 +26,14 @@ from .data import split_sample
 from .eda import dea_df
 from .evaluation import register_metric
 from .models import list_models, register_model
+from .mds import plot_point_stress, plot_shepard, plot_stress, stress_table
 from .projection import (
     Projection,
     biplot,
     choose_n_components,
     plot_loadings,
     plot_projections,
+    plot_variable_map,
     plot_scores,
     plot_variables,
     plot_variance,
@@ -63,6 +65,11 @@ __all__ = [
     "plot_scores",
     "biplot",
     "plot_projections",
+    "plot_variable_map",
+    "stress_table",
+    "plot_stress",
+    "plot_shepard",
+    "plot_point_stress",
     "preproces_df",
     "make_preprocessor",
     "build_preprocessor",

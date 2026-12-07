@@ -4,6 +4,13 @@ Registro de las funciones que se van incorporando a la librería, de la más rec
 
 ## 2026-12-07
 
+- **Escalado multidimensional**: `dimred` admite `cmds` (clásico), `mds` (métrico) y `nmds` (no
+  métrico), con cualquier disimilaridad o una matriz precalculada; medidas Stress-1 de Kruskal, RSQ y
+  GOF; nuevas `stress_table`, `plot_stress`, `plot_shepard` y `plot_point_stress`.
+- **Cambio**: cargas, contribuciones (`kind="contribution"`, en %) y biplot solo en métodos lineales;
+  en los no lineales, nueva `plot_variable_map`. `project` pasa a llamarse `dimred`.
+- Corregido el aviso *X has feature names* al proyectar datos nuevos.
+
 - **Nuevo módulo** [`projection`](referencia/proyecciones.md), adaptado de `cpl_lib.py`: `dimred`
   ajusta PCA y sus variantes (Incremental, Kernel, Sparse, Truncated SVD), análisis factorial, ICA, NMF
   y métodos manifold (Isomap, LLE, Spectral, MDS, t-SNE, UMAP) con una salida común; `variance_table`,

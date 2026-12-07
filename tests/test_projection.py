@@ -8,8 +8,8 @@ import pytest
 from sklearn.datasets import load_wine
 
 from ml4legos import (
-    biplot, choose_n_components, plot_loadings, plot_projections, plot_scores, plot_variables,
-    plot_variance, dimred, variance_table,
+    biplot, choose_n_components, dimred, plot_loadings, plot_point_stress, plot_projections, plot_scores,
+    plot_shepard, plot_stress, plot_variable_map, plot_variables, plot_variance, stress_table, variance_table,
 )
 from ml4legos.projection import METHODS
 
@@ -42,16 +42,69 @@ def test_all_methods(wine, method):
     assert p.scores.shape == (178, 2)
     assert p.correlations.shape == (13, 2)
     assert "Trustworthiness (2D)" in p.quality
-    if p.family == "manifold":
-        assert p.variance is None and p.loadings is None
-        with pytest.raises(ValueError, match="manifold"):
+    if p.variance is None:
+        with pytest.raises(ValueError):
             variance_table(p)
     else:
         assert (p.variance["Explained variance (%)"] >= -1e-9).all()
         assert p.variance["Cumulative variance (%)"].iloc[-1] <= 100 + 1e-6
-    for fig in (plot_scores(p, y, show=False), biplot(p, y, show=False),
-                plot_variables(p, kind="correlation", show=False), plot_loadings(p, 1, kind="correlation", show=False)):
-        assert fig is not None
+    plot_scores(p, y, show=False)
+    plot_variable_map(p, X, variables=["alcohol", "proline"], show=False)
+    if p.has_loadings:
+        for kind in ("loadings", "contribution", "correlation"):
+            plot_loadings(p, 1, kind=kind, show=False)
+        plot_variables(p, kind="correlation", show=False)
+        biplot(p, y, show=False)
+    else:  # sin cargas no hay contribuciones ni flechas de variables
+        for f in (lambda: plot_loadings(p, 1, show=False), lambda: plot_variables(p, show=False),
+                  lambda: biplot(p, y, show=False)):
+            with pytest.raises(ValueError, match="plot_variable_map"):
+                f()
+
+
+def test_contribution_sums_100(wine):
+    X, _ = wine
+    p = dimred(X, "pca")
+    from ml4legos.projection import _matrix
+    c, _ = _matrix(p, "contribution")
+    assert np.allclose(c.sum(), 100)
+
+
+def test_mds(wine):
+    X, _ = wine
+    c = dimred(X, "cmds")
+    pca = dimred(X, "pca", n_components=2)
+    assert np.allclose(np.abs(c.scores.to_numpy()), np.abs(pca.scores.to_numpy()), atol=1e-6)
+    assert c.quality["GOF (%)"] == pytest.approx(pca.variance.iloc[-1, 1], abs=1e-3)
+    n = dimred(X, "nmds", seed=0)
+    m = dimred(X, "mds", seed=0)
+    assert 0 < n.quality["Stress-1"] < 0.3 and 0 < n.quality["RSQ"] <= 1
+    assert n.diagnostics["point_stress"].sum() == pytest.approx(100)
+    with pytest.raises(AttributeError):
+        m.transform(X)
+    for p in (c, m, n):
+        plot_shepard(p, show=False)
+        plot_point_stress(p, top=10, show=False)
+    t = stress_table(X, "nmds", dimensions=range(1, 4), seed=0)
+    assert list(t.index) == [1, 2, 3] and t["Stress-1"].is_monotonic_decreasing
+    plot_stress(t, show=False)
+    assert "GOF (%)" in stress_table(X, "cmds", dimensions=[1, 2]).columns
+    with pytest.raises(ValueError):
+        plot_shepard(pca, show=False)
+
+
+def test_mds_precomputed_and_distances():
+    D = pd.DataFrame([[0, 3, 4, 5], [3, 0, 5, 4], [4, 5, 0, 3], [5, 4, 3, 0]],
+                     index=list("ABCD"), columns=list("ABCD"), dtype=float)
+    p = dimred(D, "cmds", distance="precomputed")
+    assert p.quality["Stress-1"] < 1e-8 and p.correlations is None
+    assert list(p.scores.index) == list("ABCD")
+    with pytest.raises(ValueError):
+        dimred(D.iloc[:, :3], "cmds", distance="precomputed")
+    X = load_wine(as_frame=True).data
+    assert dimred(X, "nmds", distance="manhattan", seed=0).quality["Stress-1"] > 0
+    with pytest.raises(ValueError):
+        dimred(X, "pca", distance="manhattan")
 
 
 def test_plots_and_options(wine):
@@ -84,5 +137,9 @@ def test_errors(wine):
         plot_loadings(p, 5, show=False)
     with pytest.raises(AttributeError):
         dimred(X, "tsne", seed=0).transform(X)
-    with pytest.raises(ValueError, match="correlation"):
-        plot_loadings(dimred(X, "kpca", n_components=2), 1, kind="loadings", show=False)
+    with pytest.raises(ValueError, match="no tiene cargas"):
+        plot_loadings(dimred(X, "kpca", n_components=2), 1, show=False)
+    import warnings
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        dimred(X, "pca", scale=None).transform(X)  # sin aviso de nombres de columnas
