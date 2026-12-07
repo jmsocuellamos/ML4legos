@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+.pytest_cache/
+.ipynb_checkpoints/
+.DS_Store
+# Ficheros de datos grandes: van a Releases o Zenodo
+*.parquet
+*.zip
