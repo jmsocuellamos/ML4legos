@@ -1,7 +1,7 @@
 """Plantillas para las piezas propias. Sustituye los TODO por tu código.
 
-Cada plantilla sigue la interfaz de scikit-learn (fit / transform, en inglés)
-para que encaje en los Pipelines sin cambios en el resto de la librería.
+Cada plantilla sigue la interfaz de scikit-learn (fit / transform) para que
+encaje en los Pipelines sin cambios en el resto de la librería.
 """
 
 from __future__ import annotations
@@ -10,15 +10,15 @@ import numpy as np
 from sklearn.base import BaseEstimator, TransformerMixin
 
 
-class MiTransformador(BaseEstimator, TransformerMixin):
+class MyTransformer(BaseEstimator, TransformerMixin):
     """HUECO: transformador propio (limpieza, nuevas variables, selección...).
 
-    Uso: ``ExperimentoClasificacion(objetivo="y", pasos_propios=[("mio", MiTransformador())])``.
+    Uso: ``ClassificationExperiment(target="y", custom_steps=[("mine", MyTransformer())])``.
     Recibe la matriz ya imputada, escalada y codificada.
     """
 
-    def __init__(self, parametro: float = 1.0):
-        self.parametro = parametro
+    def __init__(self, param: float = 1.0):
+        self.param = param
 
     def fit(self, X, y=None):
         # TODO: aprende lo que necesites de X (medias, columnas a quitar...).
@@ -32,23 +32,23 @@ class MiTransformador(BaseEstimator, TransformerMixin):
         return np.asarray(X)
 
 
-def mi_metrica(y_real, y_pred) -> float:
-    """HUECO: métrica propia ``f(y_real, y_pred) -> float``.
+def my_metric(y_true, y_pred) -> float:
+    """HUECO: métrica propia ``f(y_true, y_pred) -> float``.
 
-    Registro: ``registrar_metrica("MiMetrica", mi_metrica, "regresion")``.
+    Registro: ``register_metric("MyMetric", my_metric, "regression")``.
     """
     # TODO: sustituye por tu métrica.
-    raise NotImplementedError("Rellena mi_metrica en ml4legos/propias/plantillas.py")
+    raise NotImplementedError("Rellena my_metric en ml4legos/contrib/templates.py")
 
 
-def registrar_piezas_propias() -> None:
+def register_custom_pieces() -> None:
     """HUECO: registra aquí de una vez tus modelos y métricas propios.
 
     Ejemplo::
 
-        from ml4legos import registrar_modelo, registrar_metrica
-        registrar_modelo("mi_modelo", "Mi modelo", lambda semilla: MiModelo(), "clasificacion")
-        registrar_metrica("MiMetrica", mi_metrica, "clasificacion")
+        from ml4legos import register_model, register_metric
+        register_model("my_model", "My model", lambda seed: MyModel(), "classification")
+        register_metric("MyMetric", my_metric, "classification")
     """
     # TODO: añade tus registros.
     pass
