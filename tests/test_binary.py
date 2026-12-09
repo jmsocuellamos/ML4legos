@@ -112,8 +112,8 @@ def test_errors(data):
         compare_models(X, y, models=["nope"], show=False)
     with pytest.raises(ValueError, match="Métrica"):
         cv_models(X, y, metric="nope", show=False)
-    with pytest.raises(ValueError, match="dos niveles"):
-        compare_models(X, pd.Series(["a", "b", "c"] * 100), show=False)
+    with pytest.raises(ValueError, match="continua"):
+        compare_models(X, pd.Series(np.linspace(0, 1, 300)), show=False)
 
 
 def test_custom_metric(data):
@@ -122,3 +122,51 @@ def test_custom_metric(data):
                            greater_is_better=False, overwrite=True)
     res = cv_models(X, y, models=["lr"], metric="FN rate", folds=3, seed=0, show=False, plot=False)
     assert 0 <= res.table.loc["lr", "Mean"] <= 1
+
+
+# --------------------------------------------------------------------------- multiclase
+@pytest.fixture
+def multi():
+    X, y = make_classification(n_samples=400, n_features=8, n_informative=5, n_classes=3,
+                               weights=[0.6, 0.3, 0.1], random_state=0)
+    X = pd.DataFrame(X, columns=[f"x{i}" for i in range(8)])
+    y = pd.Series(np.array(["a", "b", "c"])[y], name="target")
+    return X, y
+
+
+def test_class_weights_multiclass(multi):
+    from ml4legos import class_weights
+
+    _, y = multi
+    w = class_weights(y)
+    counts = y.value_counts()
+    assert w[counts.index[0]] == 1.0
+    for lab, n in counts.items():
+        assert w[lab] == pytest.approx(counts.iloc[0] / n)
+
+
+def test_compare_models_multiclass(multi):
+    from ml4legos import list_multiclass_metrics
+
+    X, y = multi
+    res = compare_models(X, y, models=["lr", "lasso", "nb", "svm_linear", "rf", "hgb"],
+                         seed=0, show=False)
+    assert list(res.table.columns[1:-1]) == list(list_multiclass_metrics().index)
+    assert res.classes == ["a", "b", "c"]
+    assert "lasso" in res.table.index  # liblinear se cambia a saga
+    assert np.isnan(res.table.loc["svm_linear", "AUC"])
+    # Recall macro = Balanced Accuracy
+    assert np.allclose(res.table["Recall"], res.table["Balanced Accuracy"])
+    assert set(np.unique(res.models["rf"].predict(X))) <= {0, 1, 2}
+    with pytest.raises(ValueError, match="pos_label"):
+        compare_models(X, y, pos_label="a", show=False)
+
+
+def test_cv_models_multiclass(multi):
+    X, y = multi
+    res = cv_models(X, y, models=["ridge", "dt", "knn"], metric="roc_auc", folds=5,
+                    seed=0, show=False)
+    assert res.metric == "AUC" and res.folds.shape == (3, 5)
+    assert (res.table["Upper"] <= 1).all()
+    b = cv_models(X, y, models=["ridge"], metric="Brier", folds=3, seed=0, show=False, plot=False)
+    assert 0 <= b.table.loc["ridge", "Mean"] <= 2

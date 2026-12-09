@@ -69,7 +69,7 @@ nav:
       - División de datos: referencia/datos.md
       - Análisis descriptivo: referencia/eda.md
       - Preprocesado: referencia/preprocesado.md
-      - Clasificación binaria: referencia/binaria.md
+      - Clasificación binaria y multiclase: referencia/binaria.md
       - Comparar modelos: referencia/comparar.md
       - Modelos y métricas: referencia/catalogo.md
       - Flujos por tarea: referencia/flujos.md

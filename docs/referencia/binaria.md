@@ -1,6 +1,8 @@
-# Clasificación binaria
+# Clasificación binaria y multiclase
 
-Entrenamiento y comparación de los modelos de clasificación binaria, en dos pasos. Módulo
+Entrenamiento y comparación de los modelos de clasificación, en dos pasos. Las dos funciones sirven
+para respuestas con dos clases (binaria) o con más (multiclase): detectan el número de clases y usan
+las métricas que correspondan. Módulo
 `ml4legos.binary`.
 
 1. **`compare_models`**: entrena todos los modelos (o los de una lista) con sus hiperparámetros por
@@ -88,6 +90,31 @@ su nombre o por el de scikit-learn (`"roc_auc"`, `"balanced_accuracy"`, `"averag
 
 Las SVM no calculan probabilidades: AUC y PR-AUC usan su `decision_function` y Brier queda como NaN. Con `register_binary_metric` se añaden métricas propias.
 
+## Clasificación multiclase
+
+Con más de dos clases se usan los mismos modelos (con `liblinear` cambiado a `saga` en Lasso, porque
+`liblinear` solo admite dos clases) y estas métricas (`list_multiclass_metrics()`):
+
+| Métrica | Qué mide |
+|---|---|
+| Accuracy | Proporción de aciertos |
+| Balanced Accuracy | Media de la sensibilidad de cada clase |
+| Recall | Sensibilidad media de las clases (*macro*); coincide con Balanced Accuracy |
+| Specificity | Especificidad media de las clases (*macro*) |
+| Precision | Precisión media de las clases (*macro*) |
+| NPV | Valor predictivo negativo medio (*macro*) |
+| F1 | F1 media de las clases (*macro*) |
+| Kappa | Kappa de Cohen |
+| AUC | Área bajo la curva ROC de cada clase frente al resto, promediada (*macro*) |
+| PR-AUC | Área bajo la curva precisión-sensibilidad de cada clase frente al resto (*macro*) |
+| Brier | Suma de errores cuadráticos de las probabilidades de todas las clases, de 0 a 2 (menor es mejor) |
+
+Cada métrica por clase se calcula para esa clase frente al resto y luego se promedia sin ponderar
+(*macro*): todas las clases cuentan igual, sea cual sea su tamaño. Las SVM no calculan probabilidades,
+así que AUC, PR-AUC y Brier quedan como NaN. Los pesos de clase generalizan los de la binaria: la clase
+mayoritaria pesa 1 y cada clase $k$ pesa $n_{\text{mayoritaria}} / n_k$ (función `class_weights`). Los
+modelos predicen códigos `0, ..., K-1`; las etiquetas correspondientes están en `.classes`.
+
 ## Intervalos de confianza
 
 En `cv_models`, para cada modelo, con los $k$ valores de los pliegues:
@@ -115,8 +142,14 @@ le pasan datos ya preprocesados (sin `preprocessor`), el escalado habría visto 
 
 ::: ml4legos.binary.list_binary_metrics
 
+::: ml4legos.binary.class_weights
+
 ::: ml4legos.binary.binary_class_weights
+
+::: ml4legos.binary.list_multiclass_metrics
 
 ::: ml4legos.binary.register_binary_model
 
 ::: ml4legos.binary.register_binary_metric
+
+::: ml4legos.binary.register_multiclass_metric

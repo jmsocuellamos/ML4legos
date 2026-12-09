@@ -1,4 +1,8 @@
-"""Entrenamiento y comparación de modelos de clasificación binaria.
+"""Entrenamiento y comparación de modelos de clasificación (binaria y multiclase).
+
+Las funciones detectan el número de clases de la respuesta: con dos usan las
+métricas binarias (``list_binary_metrics``, clase positiva = minoritaria) y con
+más de dos las multiclase (``list_multiclass_metrics``, promedios *macro*).
 
 Dos pasos:
 
@@ -14,8 +18,9 @@ Dos pasos:
 
 Pesos de clase
 --------------
-Por defecto la categoría mayoritaria recibe peso 1 y la minoritaria peso
-``a = n_mayoritaria / n_minoritaria``. Según el modelo, el peso se aplica así:
+Por defecto la categoría mayoritaria recibe peso 1 y cada una de las demás
+``n_mayoritaria / n_k`` (con dos clases, ``a = n_mayoritaria / n_minoritaria``
+para la minoritaria). Según el modelo, el peso se aplica así:
 
 * ``class_weight`` (o ``class_weights`` en CatBoost) cuando el modelo lo admite.
 * ``sample_weight`` en ``fit`` cuando el modelo no tiene ``class_weight``
@@ -64,6 +69,9 @@ __all__ = [
     "CVResult",
     "ModelComparison",
     "binary_class_weights",
+    "class_weights",
+    "list_multiclass_metrics",
+    "register_multiclass_metric",
     "compare_models",
     "cv_models",
     "list_binary_metrics",
@@ -246,6 +254,12 @@ class BinaryMetricSpec:
 
 _METRICS: dict[str, BinaryMetricSpec] = {}
 _ALIASES: dict[str, str] = {}
+_MULTI_METRICS: dict[str, BinaryMetricSpec] = {}
+_MULTI_ALIASES: dict[str, str] = {}
+
+
+def _registry(multi: bool):
+    return (_MULTI_METRICS, _MULTI_ALIASES) if multi else (_METRICS, _ALIASES)
 
 
 def _key(name: str) -> str:
@@ -288,13 +302,58 @@ def register_binary_metric(
     overwrite : bool
         Reemplazar una métrica que ya exista con el mismo nombre.
     """
+    _add_metric(False, name, func, needs, greater_is_better, description, aliases, bounds, overwrite)
+
+
+def _add_metric(multi, name, func, needs, greater_is_better, description, aliases, bounds, overwrite):
+    store, alias_map = _registry(multi)
     if needs not in ("pred", "score", "proba"):
         raise ValueError("needs debe ser 'pred', 'score' o 'proba'.")
-    if name in _METRICS and not overwrite:
+    if name in store and not overwrite:
         raise ValueError(f"Ya existe la métrica '{name}'. Usa overwrite=True para reemplazarla.")
-    _METRICS[name] = BinaryMetricSpec(name, func, needs, greater_is_better, description, bounds)
+    store[name] = BinaryMetricSpec(name, func, needs, greater_is_better, description, bounds)
     for alias in (name, *aliases):
-        _ALIASES[_key(alias)] = name
+        alias_map[_key(alias)] = name
+
+
+def register_multiclass_metric(
+    name: str,
+    func: Callable,
+    needs: str = "pred",
+    greater_is_better: bool = True,
+    description: str = "",
+    aliases: tuple[str, ...] = (),
+    bounds: tuple | None = (0.0, 1.0),
+    overwrite: bool = False,
+) -> None:
+    """Añade una métrica para clasificación multiclase (más de dos niveles).
+
+    Parameters
+    ----------
+    name : str
+        Nombre de la columna en la tabla de resultados.
+    func : callable
+        Función ``func(y_true, y)`` donde ``y_true`` son los códigos de clase
+        ``0, ..., K-1`` (en el orden de ``classes``) e ``y`` es lo que indique
+        ``needs``.
+    needs : {"pred", "proba"}
+        ``"pred"``: códigos de las clases predichas. ``"proba"``: matriz de
+        probabilidades ``(n, K)``; si el modelo no la calcula, la métrica queda
+        como NaN.
+    greater_is_better : bool
+        Si valores más altos indican un modelo mejor.
+    description : str
+        Texto que aparece en ``list_multiclass_metrics``.
+    aliases : tuple of str
+        Otros nombres con los que se puede pedir la métrica.
+    bounds : tuple or None
+        Rango posible de la métrica (para recortar los intervalos).
+    overwrite : bool
+        Reemplazar una métrica que ya exista con el mismo nombre.
+    """
+    if needs == "score":
+        needs = "proba"
+    _add_metric(True, name, func, needs, greater_is_better, description, aliases, bounds, overwrite)
 
 
 def _confusion(y, p):
@@ -345,6 +404,109 @@ def _register_default_metrics() -> None:
         aliases=("brier_score", "brier_score_loss"))
 
 
+def _multi_confusion(y, p, k):
+    cm = skm.confusion_matrix(y, p, labels=list(range(k)))
+    tp = np.diag(cm).astype(float)
+    fp = cm.sum(axis=0) - tp
+    fn = cm.sum(axis=1) - tp
+    tn = cm.sum() - tp - fp - fn
+    return tn, fp, fn, tp
+
+
+def _macro(num, den):
+    den = np.asarray(den, dtype=float)
+    return float(np.mean(np.divide(num, den, out=np.zeros_like(den), where=den > 0)))
+
+
+def _k(y, p):
+    return int(max(np.max(y), np.max(p) if np.ndim(p) == 1 else np.shape(p)[1] - 1)) + 1
+
+
+def _m_specificity(y, p):
+    tn, fp, _, _ = _multi_confusion(y, p, _k(y, p))
+    return _macro(tn, tn + fp)
+
+
+def _m_npv(y, p):
+    tn, _, fn, _ = _multi_confusion(y, p, _k(y, p))
+    return _macro(tn, tn + fn)
+
+
+def _onehot(y, k):
+    out = np.zeros((len(y), k))
+    out[np.arange(len(y)), np.asarray(y, dtype=int)] = 1
+    return out
+
+
+def _m_auc(y, P):
+    return skm.roc_auc_score(y, P, multi_class="ovr", average="macro", labels=list(range(P.shape[1])))
+
+
+def _m_ap(y, P):
+    return skm.average_precision_score(_onehot(y, P.shape[1]), P, average="macro")
+
+
+def _m_brier(y, P):
+    return float(np.mean(np.sum((P - _onehot(y, P.shape[1])) ** 2, axis=1)))
+
+
+def _register_default_multiclass_metrics() -> None:
+    def reg(name, func, needs="pred", greater=True, description="", aliases=(), bounds=(0.0, 1.0)):
+        _add_metric(True, name, func, needs, greater, description, aliases, bounds, False)
+
+    reg("Accuracy", skm.accuracy_score, description="Proporción de aciertos")
+    reg("Balanced Accuracy", skm.balanced_accuracy_score,
+        description="Media de la sensibilidad de cada clase (igual a Recall macro)",
+        aliases=("balanced_accuracy", "bacc"))
+    reg("Recall", lambda y, p: skm.recall_score(y, p, average="macro", zero_division=0),
+        description="Sensibilidad media de las clases (macro)",
+        aliases=("sensitivity", "recall_macro", "sensibilidad"))
+    reg("Specificity", _m_specificity, description="Especificidad media de las clases (macro)",
+        aliases=("especificidad", "tnr"))
+    reg("Precision", lambda y, p: skm.precision_score(y, p, average="macro", zero_division=0),
+        description="Precisión media de las clases (macro)", aliases=("precision_macro", "ppv"))
+    reg("NPV", _m_npv, description="Valor predictivo negativo medio de las clases (macro)",
+        aliases=("vpn",))
+    reg("F1", lambda y, p: skm.f1_score(y, p, average="macro", zero_division=0),
+        description="F1 media de las clases (macro)", aliases=("f1_macro", "f1_score"))
+    reg("Kappa", skm.cohen_kappa_score, description="Kappa de Cohen", aliases=("cohen_kappa",),
+        bounds=(-1.0, 1.0))
+    reg("AUC", _m_auc, needs="proba", description="Área bajo la curva ROC, uno contra el resto (macro)",
+        aliases=("roc_auc", "roc_auc_ovr", "auc_roc"))
+    reg("PR-AUC", _m_ap, needs="proba",
+        description="Área bajo la curva precisión-sensibilidad, uno contra el resto (macro)",
+        aliases=("average_precision", "ap", "auprc"))
+    reg("Brier", _m_brier, needs="proba", greater=False,
+        description="Suma de errores cuadráticos de las probabilidades (menor es mejor)",
+        aliases=("brier_score", "brier_score_loss"), bounds=(0.0, 2.0))
+
+
+def _metrics_table(store) -> pd.DataFrame:
+    needs = {"pred": "predicted class", "score": "score / probability", "proba": "probability"}
+    return pd.DataFrame([
+        {"Metric": m.name, "Description": m.description, "Uses": needs[m.needs],
+         "Greater is better": m.greater_is_better,
+         "Range": "unbounded" if m.bounds is None else f"[{m.bounds[0]:g}, {'inf' if m.bounds[1] is None else format(m.bounds[1], 'g')}]"}
+        for m in store.values()
+    ]).set_index("Metric")
+
+
+def list_multiclass_metrics() -> pd.DataFrame:
+    """Tabla con las métricas disponibles para clasificación multiclase.
+
+    Las métricas por clase (Recall, Precision, F1, Specificity, NPV, AUC,
+    PR-AUC) se calculan para cada clase frente al resto y se promedian sin
+    ponderar (*macro*), de modo que todas las clases cuentan igual.
+
+    Returns
+    -------
+    pandas.DataFrame
+        Una fila por métrica con su descripción, qué necesita del modelo y si
+        mayor es mejor.
+    """
+    return _metrics_table(_MULTI_METRICS)
+
+
 def list_binary_metrics() -> pd.DataFrame:
     """Tabla con las métricas disponibles para clasificación binaria.
 
@@ -354,30 +516,52 @@ def list_binary_metrics() -> pd.DataFrame:
         Una fila por métrica con su descripción, qué necesita del modelo
         (clases, puntuación o probabilidad) y si mayor es mejor.
     """
-    needs = {"pred": "predicted class", "score": "score / probability", "proba": "probability"}
-    return pd.DataFrame([
-        {"Metric": m.name, "Description": m.description, "Uses": needs[m.needs],
-         "Greater is better": m.greater_is_better,
-         "Range": "unbounded" if m.bounds is None else f"[{m.bounds[0]:g}, {'inf' if m.bounds[1] is None else format(m.bounds[1], 'g')}]"}
-        for m in _METRICS.values()
-    ]).set_index("Metric")
+    return _metrics_table(_METRICS)
 
 
-def _resolve_metric(name: str) -> str:
+def _resolve_metric(name: str, multi: bool = False) -> str:
+    store, alias_map = _registry(multi)
     key = _key(name)
-    if key not in _ALIASES:
-        raise ValueError(
-            f"Métrica desconocida: {name!r}. Disponibles: {list(_METRICS)} "
-            "(ver list_binary_metrics())."
-        )
-    return _ALIASES[key]
+    if key not in alias_map:
+        lister = "list_multiclass_metrics()" if multi else "list_binary_metrics()"
+        raise ValueError(f"Métrica desconocida: {name!r}. Disponibles: {list(store)} (ver {lister}).")
+    return alias_map[key]
+
+
+def _spec(name: str, multi: bool) -> BinaryMetricSpec:
+    return _registry(multi)[0][name]
 
 
 _register_defaults()
 _register_default_metrics()
+_register_default_multiclass_metrics()
 
 
 # =========================================================================== pesos
+def class_weights(y) -> dict:
+    """Pesos de clase: 1 para la clase mayoritaria y ``n_mayoritaria / n_k`` para cada clase ``k``.
+
+    Con dos clases es el peso ``a = n_mayoritaria / n_minoritaria`` de la
+    clase minoritaria; con más clases cada una pesa tanto más cuanto menos
+    casos tiene, de modo que todas suman lo mismo que la mayoritaria.
+
+    Parameters
+    ----------
+    y : array-like
+        Variable respuesta con dos o más niveles.
+
+    Returns
+    -------
+    dict
+        ``{etiqueta: peso}`` con las etiquetas originales de ``y``, de la
+        clase más frecuente a la menos frecuente.
+    """
+    counts = pd.Series(y).value_counts()
+    if len(counts) < 2:
+        raise ValueError("La respuesta debe tener al menos dos niveles.")
+    return {lab: float(counts.iloc[0] / n) for lab, n in counts.items()}
+
+
 def binary_class_weights(y, pos_label=None) -> dict:
     """Pesos de clase: 1 para la mayoritaria y ``n_mayoritaria / n_minoritaria`` para la otra.
 
@@ -418,18 +602,37 @@ def _positive_scores(model, X, proba_only: bool):
     return None
 
 
-def _score_model(model, X, y01, metrics) -> dict:
+def _proba_matrix(model, X, k):
+    if not hasattr(model, "predict_proba"):
+        return None
+    try:
+        P = np.asarray(model.predict_proba(X))
+    except Exception:  # noqa: BLE001
+        return None
+    if P.shape[1] != k:  # alguna clase no estaba en el entrenamiento del pliegue
+        classes = list(model.classes_)
+        full = np.zeros((P.shape[0], k))
+        full[:, classes] = P
+        P = full
+    return P
+
+
+def _score_model(model, X, y01, metrics, multi=False, k=2) -> dict:
     """Calcula las métricas de un modelo ya entrenado sobre (X, y01)."""
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         pred = np.asarray(model.predict(X)).astype(int)
-        needs = {_METRICS[m].needs for m in metrics}
-        score = _positive_scores(model, X, proba_only=False) if "score" in needs else None
-        proba = _positive_scores(model, X, proba_only=True) if "proba" in needs else None
+        needs = {_spec(m, multi).needs for m in metrics}
+        if multi:
+            score = None
+            proba = _proba_matrix(model, X, k) if needs & {"score", "proba"} else None
+        else:
+            score = _positive_scores(model, X, proba_only=False) if "score" in needs else None
+            proba = _positive_scores(model, X, proba_only=True) if "proba" in needs else None
     row = {}
     for name in metrics:
-        spec = _METRICS[name]
-        arg = {"pred": pred, "score": score, "proba": proba}[spec.needs]
+        spec = _spec(name, multi)
+        arg = {"pred": pred, "score": proba if multi else score, "proba": proba}[spec.needs]
         if arg is None:
             row[name] = np.nan
             continue
@@ -456,10 +659,12 @@ def _prepare(X, y, pos_label, preprocessor, min_per_class=1):
         raise ValueError(f"X tiene {len(X)} filas e y tiene {len(y)}.")
     if y.isna().any():
         raise ValueError("La respuesta tiene valores perdidos; elimínalos antes de entrenar.")
-    if y.nunique() != 2:
+    if y.nunique() < 2:
+        raise ValueError("La respuesta debe tener al menos dos niveles.")
+    if pd.api.types.is_float_dtype(y) and y.nunique() > 20:
         raise ValueError(
-            f"compare_models y cv_models son para respuestas con dos niveles; y tiene {y.nunique()}. "
-            "Para otros problemas usa compare_task_models."
+            "La respuesta parece continua (más de 20 valores distintos): compare_models y cv_models "
+            "son para clasificación. Para regresión usa compare_task_models."
         )
     X = X.reset_index(drop=True)
     if preprocessor is None:
@@ -470,18 +675,27 @@ def _prepare(X, y, pos_label, preprocessor, min_per_class=1):
                 f"({bad[:5] or 'perdidos'}). Pasa los datos preprocesados (preproces_df) o "
                 "indica preprocessor= para que se preprocesen dentro del entrenamiento."
             )
-    weights = binary_class_weights(y, pos_label)
     counts = y.value_counts()
-    if pos_label is None:
-        pos_label = counts.index[-1]  # minoritaria
     if counts.min() < min_per_class:
         raise ValueError(
             f"La clase menos frecuente tiene {counts.min()} casos; hacen falta al menos {min_per_class}."
         )
-    y01 = (y == pos_label).astype(int).to_numpy()
-    w01 = {int(lab == pos_label): w for lab, w in weights.items()}
-    sw_all = np.where(y01 == 1, w01[1], w01[0])
-    return X, y01, pos_label, weights, w01, sw_all
+    weights = class_weights(y)
+    if len(counts) == 2:
+        binary_class_weights(y, pos_label)  # valida pos_label
+        if pos_label is None:
+            pos_label = counts.index[-1]  # minoritaria
+        y01 = (y == pos_label).astype(int).to_numpy()
+        classes = [lab for lab in counts.index if lab != pos_label] + [pos_label]
+    else:
+        if pos_label is not None:
+            raise ValueError("pos_label solo tiene sentido con dos clases.")
+        cat = y.astype("category")
+        classes = list(cat.cat.categories)
+        y01 = cat.cat.codes.to_numpy().astype(int)
+    w01 = {classes.index(lab): w for lab, w in weights.items()}
+    sw_all = np.array([w01[c] for c in y01])
+    return X, y01, pos_label, weights, w01, sw_all, classes
 
 
 def _model_ids(models, exclude=None) -> list[str]:
@@ -510,6 +724,8 @@ def _pipeline(mid, seed, class_weight, w01, preprocessor):
     how = spec.weighting if class_weight else "none"
     if how == "class_weight":
         est.set_params(**{spec.weight_param: dict(w01)})
+    if len(w01) > 2 and getattr(est, "solver", None) == "liblinear":
+        est.set_params(solver="saga")  # liblinear no admite más de dos clases
     # "priors": LDA, QDA y Naive Bayes usan por defecto la proporción de cada clase.
     steps = [("model", est)]
     if preprocessor is not None:
@@ -517,9 +733,11 @@ def _pipeline(mid, seed, class_weight, w01, preprocessor):
     return Pipeline(steps), how
 
 
-def _header(pos_label, weights, class_weight, extra):
+def _header(pos_label, weights, class_weight, extra, classes=None):
     wtxt = ", ".join(f"{k}: {v:.4g}" for k, v in weights.items())
-    print(f"Positive class: {pos_label} | "
+    first = (f"Positive class: {pos_label}" if classes is None or len(classes) == 2
+             else f"{len(classes)} classes (macro averages)")
+    print(f"{first} | "
           + (f"class weights {{{wtxt}}}" if class_weight else "no class weights") + f" | {extra}")
 
 
@@ -551,10 +769,13 @@ class ModelComparison:
     weighting : pandas.Series
         Cómo se ha aplicado el peso en cada modelo.
     models : dict
-        Pipelines entrenados con toda la muestra, por identificador. Predicen 1
-        para ``pos_label`` y 0 para la otra clase.
+        Pipelines entrenados con toda la muestra, por identificador. Predicen
+        códigos de clase: con dos clases 1 = ``pos_label`` y 0 = la otra; con
+        más, la posición de la clase en ``classes``.
     errors : dict
         Modelos que han fallado y el mensaje de error.
+    classes : list
+        Etiquetas originales en el orden de los códigos que predicen los modelos.
     """
 
     table: pd.DataFrame
@@ -565,6 +786,7 @@ class ModelComparison:
     weighting: pd.Series
     models: dict[str, Pipeline]
     errors: dict[str, str] = field(default_factory=dict)
+    classes: list = field(default_factory=list)
 
     def top(self, n: int = 5) -> list[str]:
         """Identificadores de los ``n`` primeros modelos de la tabla (para ``cv_models``)."""
@@ -592,7 +814,7 @@ def compare_models(
     errors: str = "ignore",
     verbose: bool = False,
 ) -> ModelComparison:
-    """Entrena los modelos de clasificación binaria con toda la muestra de entrenamiento.
+    """Entrena los modelos de clasificación con toda la muestra de entrenamiento.
 
     Comparación inicial, sin pliegues: cada modelo se entrena con sus
     hiperparámetros por defecto con ``X`` e ``y`` completos (por ejemplo, el
@@ -601,9 +823,13 @@ def compare_models(
     adaptan mucho a los datos (árboles, vecinos...); para estimar el
     comportamiento con datos nuevos usa después ``cv_models``.
 
-    Salvo ``class_weight=False``, la clase mayoritaria recibe peso 1 y la
-    minoritaria ``a = n_mayoritaria / n_minoritaria`` (ver
-    ``list_binary_models`` para cómo se aplica en cada modelo).
+    Salvo ``class_weight=False``, la clase mayoritaria recibe peso 1 y cada una
+    de las demás ``n_mayoritaria / n_k`` (con dos clases, la minoritaria pesa
+    ``a = n_mayoritaria / n_minoritaria``); ver ``list_binary_models`` para cómo
+    se aplica en cada modelo.
+
+    Con dos clases se usan las métricas de ``list_binary_metrics``; con más de
+    dos, las de ``list_multiclass_metrics`` (promedios *macro*).
 
     Parameters
     ----------
@@ -611,15 +837,16 @@ def compare_models(
         Predictoras de entrenamiento, ya preprocesadas (``preproces_df``) o sin
         preprocesar si se indica ``preprocessor``.
     y : array-like
-        Respuesta con exactamente dos niveles.
+        Respuesta con dos o más niveles.
     models : list of str, optional
         Identificadores de los modelos a entrenar (ver ``list_binary_models``).
         Por defecto, todos los disponibles.
     exclude : list of str, optional
         Modelos que se quitan de la lista.
     sort : str
-        Métrica para ordenar la tabla (ver ``list_binary_metrics``). Por defecto
-        ``"Recall"``. Se admiten nombres de scikit-learn como ``"roc_auc"``.
+        Métrica para ordenar la tabla (ver ``list_binary_metrics`` o
+        ``list_multiclass_metrics``). Por defecto ``"Recall"``. Se admiten
+        nombres de scikit-learn como ``"roc_auc"``.
     metrics : list of str, optional
         Métricas que aparecen en la tabla. Por defecto, todas.
     seed : int, optional
@@ -627,8 +854,8 @@ def compare_models(
     class_weight : bool
         Aplicar los pesos de clase.
     pos_label : optional
-        Etiqueta de la clase positiva (la que miden Recall, Precision...). Por
-        defecto, la clase minoritaria.
+        Solo con dos clases: etiqueta de la clase positiva (la que miden
+        Recall, Precision...). Por defecto, la clase minoritaria.
     preprocessor : transformer, optional
         Preprocesado que se coloca delante de cada modelo (por ejemplo
         ``preproces_df(...).pipeline``; se clona sin lo aprendido).
@@ -648,10 +875,12 @@ def compare_models(
     """
     if errors not in ("ignore", "raise"):
         raise ValueError("errors debe ser 'ignore' o 'raise'.")
-    X, y01, pos_label, weights, w01, sw_all = _prepare(X, y, pos_label, preprocessor)
+    X, y01, pos_label, weights, w01, sw_all, classes = _prepare(X, y, pos_label, preprocessor)
+    multi, k = len(classes) > 2, len(classes)
     ids = _model_ids(models, exclude)
-    sort = _resolve_metric(sort)
-    chosen = list(_METRICS) if metrics is None else [_resolve_metric(m) for m in metrics]
+    sort = _resolve_metric(sort, multi)
+    store = _registry(multi)[0]
+    chosen = list(store) if metrics is None else [_resolve_metric(m, multi) for m in metrics]
     chosen = list(dict.fromkeys(chosen))
     if sort not in chosen:
         chosen.insert(0, sort)
@@ -663,7 +892,7 @@ def compare_models(
         start = time.perf_counter()
         try:
             model = _fit(pipe, X, y01, sw_all if how == "sample_weight" else None)
-            row = _score_model(model, X, y01, chosen)
+            row = _score_model(model, X, y01, chosen, multi, k)
         except Exception as exc:  # noqa: BLE001
             if errors == "raise":
                 raise
@@ -678,18 +907,19 @@ def compare_models(
     if not rows:
         raise RuntimeError(f"No se ha podido entrenar ningún modelo. Errores: {failures}")
 
-    asc = not _METRICS[sort].greater_is_better
+    asc = not _spec(sort, multi).greater_is_better
     table = (pd.DataFrame(rows).set_index("ID")
              .sort_values(sort, ascending=asc, na_position="last").round(4))
     result = ModelComparison(
         table=table, sort=sort, metrics=chosen, pos_label=pos_label,
         class_weights=weights if class_weight else None,
         weighting=pd.Series(weighting, name="Class weights"), models=fitted, errors=failures,
+        classes=classes,
     )
     if show:
         from .eda import _show_table
 
-        _header(pos_label, weights, class_weight, f"training sample (n = {len(y01)}), no folds")
+        _header(pos_label, weights, class_weight, f"training sample (n = {len(y01)}), no folds", classes)
         _show_table(table, f"Model comparison on the training sample, sorted by {sort}")
         _report_failures(failures)
         nan_cols = [c for c in chosen if table[c].isna().any()]
@@ -724,6 +954,8 @@ class CVResult:
         Modelos que han fallado y el mensaje de error.
     figure : matplotlib.figure.Figure or None
         Gráfico de intervalos de confianza.
+    classes : list
+        Etiquetas originales en el orden de los códigos de clase.
     """
 
     table: pd.DataFrame
@@ -735,6 +967,7 @@ class CVResult:
     weighting: pd.Series
     errors: dict[str, str] = field(default_factory=dict)
     figure: object = None
+    classes: list = field(default_factory=list)
 
     def plot(self, ax=None, show_folds: bool = True):
         """Gráfico ordenado de la métrica con el intervalo de confianza de cada modelo.
@@ -771,7 +1004,8 @@ class CVResult:
         k = self.folds.shape[1]
         ax.set_title(f"{self.metric} by model ({k}-fold cross-validation, {self.confidence:.0%} CI)")
         ax.grid(axis="x", alpha=0.3)
-        ax.legend(loc="lower right" if _METRICS[self.metric].greater_is_better else "lower left",
+        greater = _spec(self.metric, len(self.classes) > 2).greater_is_better
+        ax.legend(loc="lower right" if greater else "lower left",
                   fontsize=8)
         ax.figure.tight_layout()
         return ax.figure
@@ -783,9 +1017,9 @@ class CVResult:
         return self.table._repr_html_()
 
 
-def _cv_fold(pipe, X, y01, train, test, sw, metric):
+def _cv_fold(pipe, X, y01, train, test, sw, metric, multi=False, k=2):
     model = _fit(pipe, X.iloc[train], y01[train], None if sw is None else sw[train])
-    return _score_model(model, X.iloc[test], y01[test], [metric])[metric]
+    return _score_model(model, X.iloc[test], y01[test], [metric], multi, k)[metric]
 
 
 def cv_models(
@@ -823,12 +1057,13 @@ def cv_models(
         Predictoras de entrenamiento sin preprocesar (con ``preprocessor``) o ya
         preprocesadas.
     y : array-like
-        Respuesta con exactamente dos niveles.
+        Respuesta con dos o más niveles.
     models : list of str or ModelComparison, optional
         Modelos a evaluar: una lista de identificadores o el resultado de
         ``compare_models`` (se usan sus modelos). Por defecto, todos.
     metric : str
-        Métrica a evaluar (ver ``list_binary_metrics``). Por defecto ``"Recall"``.
+        Métrica a evaluar (ver ``list_binary_metrics`` o
+        ``list_multiclass_metrics``). Por defecto ``"Recall"``.
     folds : int
         Número de pliegues (10 por defecto).
     seed : int, optional
@@ -839,7 +1074,8 @@ def cv_models(
     class_weight : bool
         Aplicar los pesos de clase.
     pos_label : optional
-        Etiqueta de la clase positiva. Por defecto, la minoritaria.
+        Solo con dos clases: etiqueta de la clase positiva. Por defecto, la
+        minoritaria.
     confidence : float
         Nivel de confianza de los intervalos (0.95 por defecto).
     plot : bool
@@ -869,10 +1105,11 @@ def cv_models(
     if int(folds) < 2:
         raise ValueError("folds debe ser al menos 2.")
     folds = int(folds)
-    X, y01, pos_label, weights, w01, sw_all = _prepare(X, y, pos_label, preprocessor, folds)
+    X, y01, pos_label, weights, w01, sw_all, classes = _prepare(X, y, pos_label, preprocessor, folds)
+    multi, k = len(classes) > 2, len(classes)
     ids = _model_ids(models)
-    metric = _resolve_metric(metric)
-    spec_m = _METRICS[metric]
+    metric = _resolve_metric(metric, multi)
+    spec_m = _spec(metric, multi)
     splits = list(StratifiedKFold(n_splits=folds, shuffle=True, random_state=seed).split(X, y01))
 
     fold_values, times, failures, weighting = {}, {}, {}, {}
@@ -883,7 +1120,7 @@ def cv_models(
         start = time.perf_counter()
         try:
             vals = Parallel(n_jobs=n_jobs)(
-                delayed(_cv_fold)(pipe, X, y01, tr, te, sw, metric) for tr, te in splits
+                delayed(_cv_fold)(pipe, X, y01, tr, te, sw, metric, multi, k) for tr, te in splits
             )
         except Exception as exc:  # noqa: BLE001
             if errors == "raise":
@@ -917,13 +1154,13 @@ def cv_models(
     result = CVResult(
         table=table, folds=folds_df, metric=metric, confidence=confidence, pos_label=pos_label,
         class_weights=weights if class_weight else None,
-        weighting=pd.Series(weighting, name="Class weights"), errors=failures,
+        weighting=pd.Series(weighting, name="Class weights"), errors=failures, classes=classes,
     )
     if show:
         from .eda import _show_table
 
         prep = "preprocessing fitted in each fold" if preprocessor is not None else "no preprocessing step"
-        _header(pos_label, weights, class_weight, f"{folds}-fold stratified CV, {prep}")
+        _header(pos_label, weights, class_weight, f"{folds}-fold stratified CV, {prep}", classes)
         _show_table(table, f"{metric}: mean, SD and {confidence:.0%} CI over {folds} folds")
         _report_failures(failures)
         if table["Mean"].isna().any():
