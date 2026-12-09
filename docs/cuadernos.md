@@ -6,7 +6,8 @@ Los cuadernos están en la carpeta `notebooks/` del repositorio y se abren direc
 Hay un cuaderno completo por cada conjunto de datos, con todo el proceso en orden:
 **1)** instalación de la librería, **2)** carga de los datos, **3)** análisis descriptivo preliminar
 (`dea_df`), **4)** división de la muestra (`split_sample`), **5)** preprocesado (`preproces_df`) y
-**6)** comparación de modelos (`compare_binary_models` en el ejemplo de clasificación binaria).
+**6)** entrenamiento y comparación de modelos (`compare_models` y `cv_models` en el ejemplo de
+clasificación binaria).
 
 | Cuaderno | Datos | Problema | Colab |
 |---|---|---|---|

@@ -1,21 +1,34 @@
 # Clasificación binaria
 
-Comparación de todos los modelos de clasificación binaria con validación cruzada estratificada.
-Módulo `ml4legos.binary`.
+Entrenamiento y comparación de los modelos de clasificación binaria, en dos pasos. Módulo
+`ml4legos.binary`.
+
+1. **`compare_models`**: entrena todos los modelos (o los de una lista) con sus hiperparámetros por
+   defecto con **toda la muestra de entrenamiento**, sin pliegues, y da una tabla con los modelos en las
+   filas y las métricas en las columnas, ordenada por Recall (o la métrica elegida). Las métricas se
+   calculan sobre la propia muestra de entrenamiento: son medidas de ajuste, optimistas en los modelos
+   que memorizan los datos (un árbol sin podar acierta el 100 %).
+2. **`cv_models`**: validación cruzada estratificada (10 pliegues por defecto) de **una sola métrica**,
+   con el preprocesado ajustado dentro de cada pliegue. Da la media, la desviación típica y el intervalo
+   de confianza de cada modelo y un gráfico ordenado con los intervalos.
 
 ```python
-from ml4legos import compare_binary_models, list_binary_models, list_binary_metrics
+from ml4legos import compare_models, cv_models, list_binary_models, list_binary_metrics
 
 list_binary_models()      # modelos disponibles y cómo se aplican los pesos de clase
 list_binary_metrics()     # métricas disponibles
 
-res = compare_binary_models(X_train, y_train)                     # todos, Recall, 5 pliegues
-res = compare_binary_models(X_train, y_train, models=["lr", "rf", "xgboost"],
-                            metrics=["AUC", "F1", "MCC"], sort="AUC", folds=10, seed=1)
-res.table          # modelos en filas, métricas (media de los pliegues) en columnas
-res.summary("AUC") # media, desviación típica e intervalo de confianza
-res.plot("F1")     # gráfico ordenado con intervalos de confianza
-model = res.fit()  # entrena el primero de la tabla con todos los datos
+r = preproces_df(train, test, "stroke")
+comp = compare_models(r.X_train, r.y_train)                       # todos, ordenados por Recall
+comp = compare_models(r.X_train, r.y_train, models=["lr", "rf", "xgboost"], sort="AUC")
+
+cv = cv_models(train.drop(columns="stroke"), train["stroke"],
+               preprocessor=r.pipeline)                           # todos, Recall, 10 pliegues
+cv = cv_models(train.drop(columns="stroke"), train["stroke"], preprocessor=r.pipeline,
+               models=comp.top(5), metric="AUC", folds=5)
+cv.table           # media, SD e intervalo de confianza por modelo
+cv.folds           # valor de cada pliegue
+cv.plot()          # gráfico ordenado con intervalos
 ```
 
 ## Modelos
@@ -29,14 +42,13 @@ Todos usan sus hiperparámetros por defecto. Lasso necesita el *solver* `libline
 | `ridge` | Regresión logística Ridge (L2) | `class_weight` |
 | `lasso` | Regresión logística Lasso (L1) | `class_weight` |
 | `enet` | Regresión logística Elastic-Net | `class_weight` |
-| `lda` | Análisis discriminante lineal | a priori iguales |
-| `qda` | Análisis discriminante cuadrático | a priori iguales |
-| `nb` | Naive Bayes gaussiano | a priori iguales |
+| `lda` | Análisis discriminante lineal | a priori = proporciones |
+| `qda` | Análisis discriminante cuadrático | a priori = proporciones |
+| `nb` | Naive Bayes gaussiano | a priori = proporciones |
 | `knn` | K vecinos más próximos | no admite pesos |
 | `svm_linear` | SVM lineal (`LinearSVC`) | `class_weight` |
 | `svm_rbf` | SVM con kernel RBF (`SVC`) | `class_weight` |
 | `dt` | Árbol de decisión | `class_weight` |
-| `etree` | Árbol extremadamente aleatorio (uno solo) | `class_weight` |
 | `rf` | Random Forest | `class_weight` |
 | `et` | Extra Trees | `class_weight` |
 | `ada` | AdaBoost | `sample_weight` |
@@ -51,9 +63,9 @@ XGBoost, LightGBM y CatBoost se instalan con `pip install "ml4legos[boosting]"`.
 ## Pesos de clase
 
 Con `class_weight=True` (por defecto) la clase mayoritaria recibe peso 1 y la minoritaria
-$a = n_{\text{mayoritaria}} / n_{\text{minoritaria}}$ (función `binary_class_weights`). En LDA, QDA y
-Naive Bayes, que no admiten pesos, se usan probabilidades a priori iguales, que es lo que esos pesos
-producen en la regla de decisión. K vecinos se entrena sin pesos.
+$a = n_{\text{mayoritaria}} / n_{\text{minoritaria}}$ (función `binary_class_weights`). LDA, QDA y
+Naive Bayes, que no admiten pesos, usan como probabilidades a priori la proporción de cada clase en la
+muestra de entrenamiento. K vecinos se entrena sin pesos.
 
 ## Métricas
 
@@ -68,42 +80,36 @@ su nombre o por el de scikit-learn (`"roc_auc"`, `"balanced_accuracy"`, `"averag
 | Specificity | Negativos acertados |
 | Precision | Valor predictivo positivo |
 | NPV | Valor predictivo negativo |
-| F1, F2 | Medias armónicas de precisión y sensibilidad (F2 pesa más la sensibilidad) |
-| MCC | Correlación de Matthews |
+| F1 | Media armónica de precisión y sensibilidad |
 | Kappa | Kappa de Cohen |
-| G-Mean | Media geométrica de sensibilidad y especificidad |
-| Youden | Sensibilidad + especificidad − 1 |
 | AUC | Área bajo la curva ROC |
 | PR-AUC | Área bajo la curva precisión-sensibilidad |
-| Log Loss | Pérdida logarítmica (menor es mejor) |
 | Brier | Error cuadrático de la probabilidad (menor es mejor) |
 
-Las SVM no calculan probabilidades: AUC y PR-AUC usan su `decision_function` y Log Loss y Brier
-quedan como NaN. Con `register_binary_metric` se añaden métricas propias.
+Las SVM no calculan probabilidades: AUC y PR-AUC usan su `decision_function` y Brier queda como NaN. Con `register_binary_metric` se añaden métricas propias.
 
 ## Intervalos de confianza
 
-Para cada modelo, con los $k$ valores de los pliegues:
+En `cv_models`, para cada modelo, con los $k$ valores de los pliegues:
 
 $$\bar{m} \pm t_{k-1,\,1-\alpha/2}\,\frac{s}{\sqrt{k}}$$
 
-recortado al rango posible de la métrica. Con 5 pliegues el intervalo es orientativo: los pliegues
+recortado al rango posible de la métrica. El intervalo es orientativo: los pliegues
 comparten casos de entrenamiento y sus valores no son independientes.
 
-## Preprocesado dentro de la validación cruzada
+## Preprocesado dentro de cada pliegue
 
-Si `X_train` viene de `preproces_df`, el escalado se ha ajustado con todo el entrenamiento. Para que
-cada pliegue se preprocese solo con sus datos, pasa los datos sin preprocesar y el pipeline:
+`cv_models` recibe los datos **sin preprocesar** y el pipeline de `preproces_df` en `preprocessor=`: se
+clona sin lo aprendido y se ajusta en cada pliegue solo con los datos de entrenamiento del pliegue. Si se
+le pasan datos ya preprocesados (sin `preprocessor`), el escalado habría visto el pliegue de validación.
 
-```python
-r = preproces_df(train, test, "stroke")
-res = compare_binary_models(train.drop(columns="stroke"), train["stroke"],
-                            preprocessor=r.pipeline)
-```
+::: ml4legos.binary.compare_models
 
-::: ml4legos.binary.compare_binary_models
+::: ml4legos.binary.ModelComparison
 
-::: ml4legos.binary.BinaryComparison
+::: ml4legos.binary.cv_models
+
+::: ml4legos.binary.CVResult
 
 ::: ml4legos.binary.list_binary_models
 

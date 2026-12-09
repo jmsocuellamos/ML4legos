@@ -8,7 +8,7 @@ APLICA al test, así no hay fuga de información. Hay dos formas de usarlo:
   ajustado.
 - ``make_preprocessor(X)`` / ``build_preprocessor(...)``: devuelven el pipeline
   SIN ajustar, para ponerlo delante de un modelo (por ejemplo en
-  ``compare_models``), de modo que se ajuste dentro de cada pliegue.
+  ``cv_models``), de modo que se ajuste dentro de cada pliegue.
 
 Opciones disponibles (ver las constantes ``NUMERIC_IMPUTATIONS``, ``SCALINGS``,
 ``CATEGORICAL_IMPUTATIONS`` y ``ENCODINGS``).
@@ -319,11 +319,11 @@ def make_preprocessor(
     Atajo de ``infer_column_types`` + ``build_preprocessor`` (``options`` admite
     los mismos parámetros que ``build_preprocessor``, como ``scaling`` o
     ``encoding``). Las columnas de ``ignore_features`` se descartan. El resultado
-    se pasa a ``compare_models`` o se pone delante de cualquier estimador en un
+    se pasa a ``cv_models`` o se pone delante de cualquier estimador en un
     ``Pipeline``::
 
         prep = make_preprocessor(X_train)
-        board = compare_models(X_train, y_train, "classification", preprocessor=prep)
+        board = compare_task_models(X_train, y_train, "classification", preprocessor=prep)
 
     Para obtener directamente los datos preprocesados usa ``preproces_df``.
     """

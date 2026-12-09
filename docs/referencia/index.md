@@ -10,10 +10,11 @@ Todo lo que aparece aquí se importa directamente desde `ml4legos`, por ejemplo
 | `preproces_df` | Preprocesar train y test en una llamada (sin fuga): `X`/`y` separados y pipeline ajustado | [Preprocesado](preprocesado.md) |
 | `make_preprocessor` | Preprocesado automático (imputación, escalado, one-hot) como `Pipeline` | [Preprocesado](preprocesado.md) |
 | `build_preprocessor`, `infer_column_types` | Preprocesado con columnas indicadas a mano; detección de tipos | [Preprocesado](preprocesado.md) |
-| `compare_binary_models` | Entrenar y comparar todos los modelos de clasificación binaria (tabla de métricas y gráfico con intervalos de confianza) | [Clasificación binaria](binaria.md) |
+| `compare_models` | Clasificación binaria: entrenar todos los modelos (o una lista) con la muestra de entrenamiento y comparar sus métricas | [Clasificación binaria](binaria.md) |
+| `cv_models` | Clasificación binaria: validación cruzada de una métrica con preprocesado en cada pliegue; intervalos de confianza y gráfico | [Clasificación binaria](binaria.md) |
 | `list_binary_models`, `list_binary_metrics` | Modelos y métricas disponibles para clasificación binaria | [Clasificación binaria](binaria.md) |
 | `binary_class_weights`, `register_binary_model`, `register_binary_metric` | Pesos de clase; añadir modelos y métricas binarias | [Clasificación binaria](binaria.md) |
-| `compare_models` | Comparar modelos supervisados por validación cruzada | [Comparar modelos](comparar.md) |
+| `compare_task_models` | Comparar modelos de cualquier tarea supervisada por validación cruzada (lo usan `Classification` y `Regression`) | [Comparar modelos](comparar.md) |
 | `Leaderboard` | Resultado de una comparación: tabla, mejor modelo, gráfico | [Comparar modelos](comparar.md) |
 | `register_model`, `list_models` | Añadir modelos al catálogo y listarlos | [Modelos y métricas](catalogo.md) |
 | `register_metric` | Añadir métricas propias | [Modelos y métricas](catalogo.md) |

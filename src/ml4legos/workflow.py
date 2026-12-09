@@ -131,7 +131,7 @@ class _Workflow:
         ``.best`` con el mejor Pipeline ya entrenado y ``.plot()``.
         """
         self._check_setup()
-        return compare.compare_models(
+        return compare.compare_task_models(
             self.X_train, self.y_train, self.task,
             preprocessor=self.preprocessor,
             include=include, exclude=exclude, sort=sort,

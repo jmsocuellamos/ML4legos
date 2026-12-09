@@ -9,9 +9,11 @@ from sklearn.datasets import make_classification
 
 from ml4legos import (
     binary_class_weights,
-    compare_binary_models,
+    compare_models,
+    cv_models,
     list_binary_metrics,
     list_binary_models,
+    make_preprocessor,
     register_binary_metric,
 )
 
@@ -29,8 +31,10 @@ def test_catalogs():
     for mid in ["lr", "ridge", "lasso", "enet", "lda", "qda", "nb", "knn", "svm_linear",
                 "svm_rbf", "dt", "rf", "et", "gbc", "hgb", "ada"]:
         assert mid in models.index
-    metrics = list_binary_metrics()
-    assert {"Recall", "AUC", "MCC", "Specificity", "Brier"} <= set(metrics.index)
+    assert "etree" not in models.index
+    metrics = set(list_binary_metrics().index)
+    assert {"Recall", "AUC", "Specificity", "Brier", "Kappa", "NPV"} <= metrics
+    assert not {"F2", "MCC", "G-Mean", "Youden", "Log Loss"} & metrics
 
 
 def test_class_weights(data):
@@ -43,72 +47,78 @@ def test_class_weights(data):
         binary_class_weights(pd.Series(["a", "b", "c"]))
 
 
-def test_compare_table_and_sorting(data):
+def test_compare_models_training_sample(data):
     X, y = data
-    res = compare_binary_models(X, y, models=["lr", "nb", "svm_linear", "dt", "gbc"],
-                                metrics=["roc_auc", "f1", "brier"], seed=0, show=False)
+    res = compare_models(X, y, models=["lr", "nb", "svm_linear", "dt", "gbc"], seed=0, show=False)
     t = res.table
-    assert res.sort == "Recall"
-    assert list(t.columns) == ["Model", "Recall", "AUC", "F1", "Brier", "Time (s)"]
-    assert t["Recall"].is_monotonic_decreasing
+    assert res.sort == "Recall" and t["Recall"].is_monotonic_decreasing
     assert res.pos_label == "yes"  # la minoritaria
+    assert t.loc["dt", "Accuracy"] == 1.0  # el árbol memoriza la muestra de entrenamiento
     assert np.isnan(t.loc["svm_linear", "Brier"])  # sin predict_proba
-    assert len(res.folds) == 5 * 5
     assert res.weighting["nb"] == "priors" and res.weighting["gbc"] == "sample_weight"
-    assert res.figure is not None
+    assert res.models["nb"].named_steps["model"].priors is None  # proporciones de la muestra
+    assert set(np.unique(res.models["lr"].predict(X))) <= {0, 1}
+    assert res.top(2) == list(t.index[:2])
 
 
-def test_summary_ci_and_folds(data):
+def test_compare_models_selection(data):
     X, y = data
-    res = compare_binary_models(X, y, models=["lr", "rf"], folds=4, sort="Log Loss",
-                                seed=0, show=False, plot=False)
-    s = res.summary()
-    assert s["Mean"].is_monotonic_increasing  # menor es mejor
-    assert (s["Lower"] <= s["Mean"]).all() and (s["Mean"] <= s["Upper"]).all()
-    assert (s["Folds"] == 4).all()
-    r = res.summary("recall")
-    assert (r["Upper"] <= 1).all() and (r["Lower"] >= 0).all()
-    fig = res.plot("AUC")
-    assert fig.axes[0].get_xlabel() == "AUC"
-
-
-def test_weights_change_results(data):
-    X, y = data
-    w = compare_binary_models(X, y, models=["lr"], seed=0, show=False, plot=False)
-    nw = compare_binary_models(X, y, models=["lr"], seed=0, class_weight=False,
-                               show=False, plot=False)
+    res = compare_models(X, y, models=["lr", "rf"], sort="auc", metrics=["f1", "brier"],
+                         seed=0, show=False)
+    assert list(res.table.columns) == ["Model", "AUC", "F1", "Brier", "Time (s)"]
+    assert res.table["AUC"].is_monotonic_decreasing
+    w = compare_models(X, y, models=["lr"], seed=0, show=False)
+    nw = compare_models(X, y, models=["lr"], seed=0, class_weight=False, show=False)
     assert w.table.loc["lr", "Recall"] >= nw.table.loc["lr", "Recall"]
     assert nw.class_weights is None
 
 
-def test_fit_and_errors(data):
+def test_cv_models(data):
     X, y = data
-    res = compare_binary_models(X, y, models=["lr", "rf"], seed=0, show=False, plot=False)
-    model = res.fit()
-    assert set(np.unique(model.predict(X))) <= {0, 1}
+    res = cv_models(X, y, models=["lr", "rf", "nb"], seed=0, show=False)
+    assert res.metric == "Recall"
+    assert res.folds.shape == (3, 10)
+    t = res.table
+    assert list(t.columns) == ["Model", "Mean", "SD", "Lower", "Upper", "Folds", "Time (s)"]
+    assert t["Mean"].is_monotonic_decreasing
+    assert (t["Lower"] <= t["Mean"]).all() and (t["Mean"] <= t["Upper"]).all()
+    assert (t["Upper"] <= 1).all() and (t["Folds"] == 10).all()
+    assert res.figure is not None and res.figure.axes[0].get_xlabel() == "Recall"
+
+
+def test_cv_models_from_comparison_and_lower_is_better(data):
+    X, y = data
+    comp = compare_models(X, y, models=["lr", "dt", "knn"], seed=0, show=False)
+    res = cv_models(X, y, models=comp, metric="Brier", folds=4, seed=0, show=False, plot=False)
+    assert set(res.table.index) == {"lr", "dt", "knn"}
+    assert res.table["Mean"].is_monotonic_increasing  # menor es mejor
+    assert res.folds.shape[1] == 4
+
+
+def test_preprocessor_inside_each_fold():
+    df = pd.DataFrame({"num": np.r_[np.arange(80.0), [np.nan] * 20],
+                       "cat": ["a", "b"] * 50, "y": [0] * 75 + [1] * 25})
+    X, y = df[["num", "cat"]], df["y"]
+    with pytest.raises(ValueError, match="preprocessor"):
+        cv_models(X, y, models=["lr"], show=False)
+    res = cv_models(X, y, models=["lr"], preprocessor=make_preprocessor(X), folds=5,
+                    seed=0, show=False, plot=False)
+    assert res.table.loc["lr", "Folds"] == 5
+
+
+def test_errors(data):
+    X, y = data
     with pytest.raises(ValueError, match="desconocid"):
-        compare_binary_models(X, y, models=["nope"], show=False)
+        compare_models(X, y, models=["nope"], show=False)
     with pytest.raises(ValueError, match="Métrica"):
-        compare_binary_models(X, y, sort="nope", show=False)
+        cv_models(X, y, metric="nope", show=False)
+    with pytest.raises(ValueError, match="dos niveles"):
+        compare_models(X, pd.Series(["a", "b", "c"] * 100), show=False)
 
 
 def test_custom_metric(data):
     X, y = data
     register_binary_metric("FN rate", lambda yt, p: float(((yt == 1) & (p == 0)).sum() / (yt == 1).sum()),
                            greater_is_better=False, overwrite=True)
-    res = compare_binary_models(X, y, models=["lr"], metrics=["FN rate"], sort="FN rate",
-                                seed=0, show=False, plot=False)
-    assert 0 <= res.table.loc["lr", "FN rate"] <= 1
-    assert list(res.table.columns) == ["Model", "FN rate", "Time (s)"]
-
-
-def test_preprocessor_inside_cv():
-    from ml4legos import make_preprocessor
-
-    df = pd.DataFrame({"num": np.r_[np.arange(80.0), [np.nan] * 20],
-                       "cat": ["a", "b"] * 50,
-                       "y": [0] * 75 + [1] * 25})
-    X, y = df[["num", "cat"]], df["y"]
-    res = compare_binary_models(X, y, models=["lr"], preprocessor=make_preprocessor(X),
-                                seed=0, show=False, plot=False)
-    assert "preprocessor" in res.pipelines["lr"].named_steps
+    res = cv_models(X, y, models=["lr"], metric="FN rate", folds=3, seed=0, show=False, plot=False)
+    assert 0 <= res.table.loc["lr", "Mean"] <= 1

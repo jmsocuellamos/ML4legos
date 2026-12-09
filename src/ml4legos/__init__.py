@@ -11,26 +11,28 @@ Uso con el flujo por tarea::
 
 O con las funciones sueltas::
 
-    from ml4legos import compare_models, make_preprocessor, split_sample
+    from ml4legos import compare_task_models, make_preprocessor, split_sample
 
     X_train, X_test, y_train, y_test = split_sample(df, "y", train_size=0.8, seed=42, return_xy=True)
     prep = make_preprocessor(X_train)
-    board = compare_models(X_train, y_train, "classification", preprocessor=prep, folds=5)
+    board = compare_task_models(X_train, y_train, "classification", preprocessor=prep, folds=5)
     board.table()   # métricas
     board.best      # mejor Pipeline ya entrenado
 """
 
 from . import clustering, decomposition, timeseries  # registran sus catálogos de modelos
-from .compare import Leaderboard, compare_models
+from .compare import Leaderboard, compare_task_models
 from .data import split_sample
 from .eda import dea_df
 from .evaluation import register_metric
 from .models import list_models, register_model
 from .mds import plot_point_stress, plot_shepard, plot_stress, stress_table
 from .binary import (
-    BinaryComparison,
+    CVResult,
+    ModelComparison,
     binary_class_weights,
-    compare_binary_models,
+    compare_models,
+    cv_models,
     list_binary_metrics,
     list_binary_models,
     register_binary_metric,
@@ -55,9 +57,11 @@ from .workflow import Classification, Clustering, DimensionalityReduction, Regre
 __version__ = "0.1.0"
 
 __all__ = [
-    "BinaryComparison",
+    "CVResult",
+    "ModelComparison",
     "binary_class_weights",
-    "compare_binary_models",
+    "cv_models",
+    "compare_task_models",
     "list_binary_metrics",
     "list_binary_models",
     "register_binary_metric",

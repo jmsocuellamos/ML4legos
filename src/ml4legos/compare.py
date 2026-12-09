@@ -1,6 +1,6 @@
 """Comparación de modelos con validación cruzada.
 
-``compare_models`` recibe los datos de entrenamiento y, opcionalmente, un
+``compare_task_models`` recibe los datos de entrenamiento y, opcionalmente, un
 preprocesado (ver ``ml4legos.preprocessing.make_preprocessor``).
 """
 
@@ -24,7 +24,7 @@ _DEFAULT_SORT = {"classification": "Accuracy", "regression": "R2"}
 
 @dataclass
 class Leaderboard:
-    """Resultado de ``compare_models``.
+    """Resultado de ``compare_task_models``.
 
     Attributes
     ---------
@@ -73,7 +73,7 @@ class Leaderboard:
         return self.data._repr_html_()
 
 
-def compare_models(
+def compare_task_models(
     X: pd.DataFrame,
     y: pd.Series,
     task: str,
@@ -122,7 +122,7 @@ def compare_models(
         }
         hint = alternatives.get(task)
         raise ValueError(
-            f"compare_models es para 'classification' y 'regression'."
+            f"compare_task_models es para 'classification' y 'regression'."
             + (f" Para '{task}' usa {hint}." if hint else "")
         )
 

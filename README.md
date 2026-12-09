@@ -45,19 +45,19 @@ clf.X_test      # conjunto de prueba reservado
 O con las funciones sueltas, si prefieres controlar cada paso:
 
 ```python
-from ml4legos import compare_models, make_preprocessor, split_sample
+from ml4legos import compare_task_models, make_preprocessor, split_sample
 
 # 80 % entrenamiento / 20 % test, estratificado por el objetivo
 X_train, X_test, y_train, y_test = split_sample(df, "y", train_size=0.8, seed=123, return_xy=True)
 prep = make_preprocessor(X_train)        # infiere tipos: imputación, escalado y one-hot
-board = compare_models(X_train, y_train, "classification", preprocessor=prep, n_select=3)
+board = compare_task_models(X_train, y_train, "classification", preprocessor=prep, n_select=3)
 board.table()   # métricas ordenadas
 board.best      # mejor Pipeline, ya entrenado
 board.plot()    # necesita matplotlib
 ```
 
 La API está en inglés. `Classification` y `Regression` son atajos sobre las
-funciones `make_preprocessor` y `compare_models`, y no hay estado global. La documentación y los mensajes de
+funciones `make_preprocessor` y `compare_task_models`, y no hay estado global. La documentación y los mensajes de
 error están en castellano.
 
 ## Otras tareas
@@ -91,7 +91,8 @@ src/ml4legos/
   clustering.py     # compare_clusterings, choose_k, cluster_profile
   decomposition.py  # compare_embeddings, plot_embedding (lineales y manifold)
   timeseries.py     # compare_forecasters, backtest, LagForecaster, NaiveForecaster
-  compare.py        # compare_models y Leaderboard
+  compare.py        # compare_task_models y Leaderboard
+  binary.py         # compare_models y cv_models (clasificación binaria)
   preprocessing.py  # make_preprocessor: imputación, escalado y one-hot
   models.py         # catálogo de modelos + register_model
   evaluation.py     # catálogo de métricas + register_metric

@@ -40,7 +40,7 @@ pytest                                              # comprueba que todo funcion
 
 | Extra | Instala | Para |
 |---|---|---|
-| `boosting` | xgboost, lightgbm | modelos de *boosting* en `compare_models` |
+| `boosting` | xgboost, lightgbm, catboost | modelos de *boosting* en `compare_models` y `cv_models` |
 | `manifold` | umap-learn | UMAP en reducción de dimensión |
 | `timeseries` | statsmodels | modelos ETS y ARIMA en series temporales |
 | `all` | todo lo anterior | |

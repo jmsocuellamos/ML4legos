@@ -1,10 +1,16 @@
-"""Comparación de modelos de clasificación binaria.
+"""Entrenamiento y comparación de modelos de clasificación binaria.
 
-``compare_binary_models`` entrena con validación cruzada estratificada todos los
-modelos del catálogo binario (o los que se indiquen), con sus hiperparámetros por
-defecto, y devuelve una tabla con las métricas elegidas (columnas) para cada
-modelo (filas), ordenada por la métrica que se indique, y un gráfico con el
-intervalo de confianza de cada modelo calculado a partir de los pliegues.
+Dos pasos:
+
+* ``compare_models`` entrena todos los modelos del catálogo (o los que se
+  indiquen), con sus hiperparámetros por defecto, con la muestra de
+  entrenamiento completa, sin pliegues, y devuelve una tabla con los modelos en
+  las filas y las métricas en las columnas, ordenada por la métrica elegida
+  (Recall por defecto).
+* ``cv_models`` evalúa con validación cruzada estratificada (10 pliegues por
+  defecto) una sola métrica, con el preprocesado ajustado dentro de cada
+  pliegue, y devuelve la media, la desviación típica y el intervalo de confianza
+  de cada modelo, con su gráfico.
 
 Pesos de clase
 --------------
@@ -15,9 +21,8 @@ Por defecto la categoría mayoritaria recibe peso 1 y la minoritaria peso
 * ``sample_weight`` en ``fit`` cuando el modelo no tiene ``class_weight``
   (Gradient Boosting, AdaBoost, XGBoost y CatBoost, cuyo ``class_weights``
   no se puede clonar con scikit-learn).
-* Probabilidades a priori iguales (``priors=[0.5, 0.5]``) en LDA, QDA y Naive
-  Bayes: con esos pesos las dos clases suman lo mismo, que es justo lo que
-  representan unas probabilidades a priori iguales en la regla de decisión.
+* LDA, QDA y Naive Bayes no admiten pesos: usan como probabilidades a priori
+  la proporción de cada clase en la muestra de entrenamiento.
 * K vecinos no admite pesos de clase: se entrena sin ellos.
 """
 
@@ -52,13 +57,15 @@ from sklearn.naive_bayes import GaussianNB
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.pipeline import Pipeline
 from sklearn.svm import SVC, LinearSVC
-from sklearn.tree import DecisionTreeClassifier, ExtraTreeClassifier
+from sklearn.tree import DecisionTreeClassifier
 
 __all__ = [
     "BINARY_WEIGHTING",
-    "BinaryComparison",
+    "CVResult",
+    "ModelComparison",
     "binary_class_weights",
-    "compare_binary_models",
+    "compare_models",
+    "cv_models",
     "list_binary_metrics",
     "list_binary_models",
     "register_binary_metric",
@@ -68,7 +75,7 @@ __all__ = [
 BINARY_WEIGHTING = {
     "class_weight": "class_weight (1 mayoritaria, a minoritaria)",
     "sample_weight": "sample_weight en fit (1 mayoritaria, a minoritaria)",
-    "priors": "probabilidades a priori iguales (0.5, 0.5)",
+    "priors": "probabilidades a priori = proporción de cada clase",
     "none": "sin pesos (el modelo no los admite)",
 }
 """Formas de aplicar los pesos de clase según el modelo."""
@@ -162,7 +169,6 @@ def _register_defaults() -> None:
     reg("svm_linear", "SVM (linear)", lambda s: LinearSVC(random_state=s), "SVM")
     reg("svm_rbf", "SVM (RBF kernel)", lambda s: SVC(kernel="rbf", random_state=s), "SVM")
     reg("dt", "Decision Tree", lambda s: DecisionTreeClassifier(random_state=s), "Tree")
-    reg("etree", "Extra Tree (single)", lambda s: ExtraTreeClassifier(random_state=s), "Tree")
     reg("rf", "Random Forest", lambda s: RandomForestClassifier(random_state=s), "Ensemble (bagging)")
     reg("et", "Extra Trees", lambda s: ExtraTreesClassifier(random_state=s), "Ensemble (bagging)")
     reg("ada", "AdaBoost", lambda s: AdaBoostClassifier(random_state=s), "Boosting",
@@ -310,14 +316,6 @@ def _npv(y, p):
     return _ratio(tn, tn + fn)
 
 
-def _gmean(y, p):
-    return float(np.sqrt(skm.recall_score(y, p, zero_division=0) * _specificity(y, p)))
-
-
-def _youden(y, p):
-    return skm.recall_score(y, p, zero_division=0) + _specificity(y, p) - 1
-
-
 def _register_default_metrics() -> None:
     reg = register_binary_metric
     reg("Accuracy", skm.accuracy_score, description="Proporción de aciertos")
@@ -336,23 +334,12 @@ def _register_default_metrics() -> None:
         aliases=("vpn",))
     reg("F1", lambda y, p: skm.f1_score(y, p, zero_division=0),
         description="Media armónica de precisión y sensibilidad", aliases=("f1_score",))
-    reg("F2", lambda y, p: skm.fbeta_score(y, p, beta=2, zero_division=0),
-        description="F-beta con beta=2 (da más peso a la sensibilidad)")
-    reg("MCC", skm.matthews_corrcoef, description="Coeficiente de correlación de Matthews", bounds=(-1.0, 1.0),
-        aliases=("matthews", "matthews_corrcoef"))
     reg("Kappa", skm.cohen_kappa_score, description="Kappa de Cohen", bounds=(-1.0, 1.0), aliases=("cohen_kappa",))
-    reg("G-Mean", _gmean, description="Media geométrica de sensibilidad y especificidad",
-        aliases=("gmean",))
-    reg("Youden", _youden, description="Índice J de Youden: sensibilidad + especificidad - 1", bounds=(-1.0, 1.0),
-        aliases=("informedness", "youden_j"))
     reg("AUC", skm.roc_auc_score, needs="score", description="Área bajo la curva ROC",
         aliases=("roc_auc", "auc_roc"))
     reg("PR-AUC", skm.average_precision_score, needs="score",
         description="Área bajo la curva precisión-sensibilidad (average precision)",
         aliases=("average_precision", "ap", "auprc"))
-    reg("Log Loss", lambda y, s: skm.log_loss(y, s, labels=[0, 1]), needs="proba",
-        greater_is_better=False, description="Pérdida logarítmica (menor es mejor)", bounds=(0.0, None),
-        aliases=("logloss", "neg_log_loss", "cross_entropy"))
     reg("Brier", skm.brier_score_loss, needs="proba", greater_is_better=False,
         description="Error cuadrático medio de la probabilidad (menor es mejor)",
         aliases=("brier_score", "brier_score_loss"))
@@ -417,166 +404,7 @@ def binary_class_weights(y, pos_label=None) -> dict:
     return {majority: 1.0, minority: float(counts.iloc[0] / counts.iloc[1])}
 
 
-# =========================================================================== resultado
-@dataclass
-class BinaryComparison:
-    """Resultado de ``compare_binary_models``.
-
-    Attributes
-    ----------
-    table : pandas.DataFrame
-        Media de cada métrica en los pliegues (columnas) para cada modelo (filas),
-        ordenada por ``sort``. Incluye el tiempo total de la validación cruzada.
-    folds : pandas.DataFrame
-        Valor de cada métrica en cada pliegue (índice ``ID``, ``Fold``).
-    sort : str
-        Métrica de ordenación.
-    metrics : list of str
-        Métricas calculadas.
-    pos_label
-        Etiqueta tratada como clase positiva.
-    class_weights : dict or None
-        Pesos usados ``{etiqueta: peso}``; ``None`` si no se han usado.
-    weighting : pandas.Series
-        Cómo se ha aplicado el peso en cada modelo.
-    pipelines : dict
-        Pipeline sin entrenar de cada modelo, para reutilizarlo.
-    errors : dict
-        Modelos que han fallado y el mensaje de error.
-    confidence : float
-        Nivel de confianza de los intervalos.
-    figure : matplotlib.figure.Figure or None
-        Gráfico de intervalos de confianza para ``sort``.
-    """
-
-    table: pd.DataFrame
-    folds: pd.DataFrame
-    sort: str
-    metrics: list[str]
-    pos_label: object
-    class_weights: dict | None
-    weighting: pd.Series
-    pipelines: dict[str, Pipeline]
-    errors: dict[str, str] = field(default_factory=dict)
-    confidence: float = 0.95
-    figure: object = None
-    _fit_data: tuple = field(default=None, repr=False)
-
-    @property
-    def best_id(self) -> str:
-        """Identificador del primer modelo de la tabla."""
-        return self.table.index[0]
-
-    def summary(self, metric: str | None = None) -> pd.DataFrame:
-        """Media, desviación típica e intervalo de confianza de una métrica.
-
-        Parameters
-        ----------
-        metric : str, optional
-            Métrica (por defecto, la de ordenación).
-
-        Returns
-        -------
-        pandas.DataFrame
-            Columnas ``Model``, ``Mean``, ``SD``, ``Lower``, ``Upper``, ``Folds``,
-            ordenadas de mejor a peor. El intervalo es
-            ``media ± t(k-1) · SD / sqrt(k)`` con ``k`` pliegues, recortado al
-            rango posible de la métrica (por ejemplo, [0, 1] para Recall).
-        """
-        metric = _resolve_metric(metric) if metric else self.sort
-        if metric not in self.metrics:
-            raise ValueError(f"La métrica {metric!r} no se ha calculado. Calculadas: {self.metrics}.")
-        g = self.folds[metric].groupby(level="ID")
-        mean, sd, k = g.mean(), g.std(ddof=1), g.count()
-        tq = stats.t.ppf(0.5 + self.confidence / 2, np.maximum(k - 1, 1))
-        half = tq * sd / np.sqrt(k)
-        lower, upper = mean - half, mean + half
-        bounds = _METRICS[metric].bounds
-        if bounds is not None:
-            lower, upper = lower.clip(bounds[0], bounds[1]), upper.clip(bounds[0], bounds[1])
-        out = pd.DataFrame({
-            "Model": self.table.loc[mean.index, "Model"], "Mean": mean, "SD": sd,
-            "Lower": lower, "Upper": upper, "Folds": k,
-        })
-        out = out[out["Folds"] > 0]
-        asc = not _METRICS[metric].greater_is_better
-        return out.sort_values("Mean", ascending=asc).round(4)
-
-    def plot(self, metric: str | None = None, ax=None, show_folds: bool = True):
-        """Gráfico ordenado de la métrica con el intervalo de confianza de cada modelo.
-
-        Parameters
-        ----------
-        metric : str, optional
-            Métrica a representar (por defecto, la de ordenación).
-        ax : matplotlib.axes.Axes, optional
-            Ejes donde dibujar.
-        show_folds : bool
-            Dibujar también el valor de cada pliegue como puntos claros.
-
-        Returns
-        -------
-        matplotlib.figure.Figure
-        """
-        import matplotlib.pyplot as plt
-
-        metric = _resolve_metric(metric) if metric else self.sort
-        s = self.summary(metric).iloc[::-1]  # el mejor arriba
-        if ax is None:
-            _, ax = plt.subplots(figsize=(8, 0.42 * len(s) + 1.6))
-        ypos = np.arange(len(s))
-        if show_folds:
-            for y0, mid in zip(ypos, s.index):
-                vals = self.folds.loc[mid, metric].dropna().values
-                jitter = np.linspace(-0.12, 0.12, len(vals)) if len(vals) > 1 else [0]
-                ax.scatter(vals, y0 + np.asarray(jitter), s=14, color="#9ecae1", zorder=2,
-                           label="Fold value" if y0 == 0 else None)
-        ax.errorbar(s["Mean"], ypos, xerr=[s["Mean"] - s["Lower"], s["Upper"] - s["Mean"]],
-                    fmt="o", color="#08519c", ecolor="#3182bd", elinewidth=2, capsize=4,
-                    markersize=6, zorder=3, label=f"Mean and {self.confidence:.0%} CI")
-        ax.set_yticks(ypos, s["Model"])
-        ax.set_xlabel(metric)
-        ax.set_ylabel("Model")
-        k = int(s["Folds"].max()) if len(s) else 0
-        ax.set_title(f"{metric} by model ({k}-fold cross-validation, {self.confidence:.0%} CI)")
-        ax.grid(axis="x", alpha=0.3)
-        ax.legend(loc="lower right" if _METRICS[metric].greater_is_better else "lower left",
-                  fontsize=8)
-        ax.figure.tight_layout()
-        return ax.figure
-
-    def fit(self, model: str | None = None):
-        """Entrena un modelo con todos los datos usados en la comparación.
-
-        Parameters
-        ----------
-        model : str, optional
-            Identificador del modelo (por defecto, el primero de la tabla).
-
-        Returns
-        -------
-        sklearn.pipeline.Pipeline
-            Pipeline entrenado (con los mismos pesos de clase). Predice las
-            etiquetas codificadas: 1 = ``pos_label``, 0 = la otra clase.
-        """
-        model = model or self.best_id
-        if model not in self.pipelines:
-            raise ValueError(f"Modelo desconocido: {model!r}. Disponibles: {list(self.pipelines)}.")
-        X, y01, sw = self._fit_data
-        pipe = clone(self.pipelines[model])
-        params = {"model__sample_weight": sw} if self.weighting.get(model) == "sample_weight" and sw is not None else {}
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            return pipe.fit(X, y01, **params)
-
-    def __repr__(self) -> str:
-        return repr(self.table)
-
-    def _repr_html_(self) -> str:
-        return self.table._repr_html_()
-
-
-# =========================================================================== comparación
+# =========================================================================== utilidades
 def _positive_scores(model, X, proba_only: bool):
     if hasattr(model, "predict_proba"):
         try:
@@ -590,18 +418,14 @@ def _positive_scores(model, X, proba_only: bool):
     return None
 
 
-def _evaluate_fold(pipe, X, y, train, test, sw, metrics):
-    Xtr, Xte = X.iloc[train], X.iloc[test]
-    ytr, yte = y[train], y[test]
-    params = {"model__sample_weight": sw[train]} if sw is not None else {}
-    start = time.perf_counter()
+def _score_model(model, X, y01, metrics) -> dict:
+    """Calcula las métricas de un modelo ya entrenado sobre (X, y01)."""
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        model = clone(pipe).fit(Xtr, ytr, **params)
-        pred = np.asarray(model.predict(Xte)).astype(int)
-        score = _positive_scores(model, Xte, proba_only=False)
-        proba = _positive_scores(model, Xte, proba_only=True)
-    elapsed = time.perf_counter() - start
+        pred = np.asarray(model.predict(X)).astype(int)
+        needs = {_METRICS[m].needs for m in metrics}
+        score = _positive_scores(model, X, proba_only=False) if "score" in needs else None
+        proba = _positive_scores(model, X, proba_only=True) if "proba" in needs else None
     row = {}
     for name in metrics:
         spec = _METRICS[name]
@@ -612,48 +436,180 @@ def _evaluate_fold(pipe, X, y, train, test, sw, metrics):
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             try:
-                row[name] = float(spec.func(yte, arg))
+                row[name] = float(spec.func(y01, arg))
             except ValueError:
                 row[name] = np.nan
-    row["Time (s)"] = elapsed
     return row
 
 
-def compare_binary_models(
+def _fit(pipe, X, y01, sw):
+    params = {"model__sample_weight": sw} if sw is not None else {}
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        return clone(pipe).fit(X, y01, **params)
+
+
+def _prepare(X, y, pos_label, preprocessor, min_per_class=1):
+    X = X if isinstance(X, pd.DataFrame) else pd.DataFrame(X)
+    y = pd.Series(y).reset_index(drop=True)
+    if len(X) != len(y):
+        raise ValueError(f"X tiene {len(X)} filas e y tiene {len(y)}.")
+    if y.isna().any():
+        raise ValueError("La respuesta tiene valores perdidos; elimínalos antes de entrenar.")
+    if y.nunique() != 2:
+        raise ValueError(
+            f"compare_models y cv_models son para respuestas con dos niveles; y tiene {y.nunique()}. "
+            "Para otros problemas usa compare_task_models."
+        )
+    X = X.reset_index(drop=True)
+    if preprocessor is None:
+        bad = [c for c in X.columns if not pd.api.types.is_numeric_dtype(X[c])]
+        if bad or X.isna().any().any():
+            raise ValueError(
+                "X tiene columnas no numéricas o valores perdidos "
+                f"({bad[:5] or 'perdidos'}). Pasa los datos preprocesados (preproces_df) o "
+                "indica preprocessor= para que se preprocesen dentro del entrenamiento."
+            )
+    weights = binary_class_weights(y, pos_label)
+    counts = y.value_counts()
+    if pos_label is None:
+        pos_label = counts.index[-1]  # minoritaria
+    if counts.min() < min_per_class:
+        raise ValueError(
+            f"La clase menos frecuente tiene {counts.min()} casos; hacen falta al menos {min_per_class}."
+        )
+    y01 = (y == pos_label).astype(int).to_numpy()
+    w01 = {int(lab == pos_label): w for lab, w in weights.items()}
+    sw_all = np.where(y01 == 1, w01[1], w01[0])
+    return X, y01, pos_label, weights, w01, sw_all
+
+
+def _model_ids(models, exclude=None) -> list[str]:
+    if isinstance(models, (ModelComparison, CVResult)):
+        models = list(models.table.index)
+    if models is None:
+        ids = list(_MODELS)
+    else:
+        if isinstance(models, str):
+            models = [models]
+        unknown = [m for m in models if m not in _MODELS]
+        if unknown:
+            missing_opt = [m for m in unknown if m in _OPTIONAL]
+            hint = (f' {missing_opt} necesitan pip install "ml4legos[boosting]".' if missing_opt else "")
+            raise ValueError(f"Modelos desconocidos: {unknown}. Disponibles: {list(_MODELS)}.{hint}")
+        ids = list(dict.fromkeys(models))
+    ids = [m for m in ids if m not in set(exclude or [])]
+    if not ids:
+        raise ValueError("La lista de modelos está vacía.")
+    return ids
+
+
+def _pipeline(mid, seed, class_weight, w01, preprocessor):
+    spec = _MODELS[mid]
+    est = spec.factory(seed)
+    how = spec.weighting if class_weight else "none"
+    if how == "class_weight":
+        est.set_params(**{spec.weight_param: dict(w01)})
+    # "priors": LDA, QDA y Naive Bayes usan por defecto la proporción de cada clase.
+    steps = [("model", est)]
+    if preprocessor is not None:
+        steps.insert(0, ("preprocessor", clone(preprocessor)))
+    return Pipeline(steps), how
+
+
+def _header(pos_label, weights, class_weight, extra):
+    wtxt = ", ".join(f"{k}: {v:.4g}" for k, v in weights.items())
+    print(f"Positive class: {pos_label} | "
+          + (f"class weights {{{wtxt}}}" if class_weight else "no class weights") + f" | {extra}")
+
+
+def _report_failures(failures):
+    if failures:
+        print("\nModels that failed:")
+        for k, v in failures.items():
+            print(f"  {k}: {v}")
+
+
+# =========================================================================== compare_models
+@dataclass
+class ModelComparison:
+    """Resultado de ``compare_models``.
+
+    Attributes
+    ----------
+    table : pandas.DataFrame
+        Métricas de cada modelo (filas) calculadas sobre la muestra de
+        entrenamiento, ordenadas por ``sort``, con el tiempo de entrenamiento.
+    sort : str
+        Métrica de ordenación.
+    metrics : list of str
+        Métricas calculadas.
+    pos_label
+        Etiqueta tratada como clase positiva.
+    class_weights : dict or None
+        Pesos usados ``{etiqueta: peso}``; ``None`` si no se han usado.
+    weighting : pandas.Series
+        Cómo se ha aplicado el peso en cada modelo.
+    models : dict
+        Pipelines entrenados con toda la muestra, por identificador. Predicen 1
+        para ``pos_label`` y 0 para la otra clase.
+    errors : dict
+        Modelos que han fallado y el mensaje de error.
+    """
+
+    table: pd.DataFrame
+    sort: str
+    metrics: list[str]
+    pos_label: object
+    class_weights: dict | None
+    weighting: pd.Series
+    models: dict[str, Pipeline]
+    errors: dict[str, str] = field(default_factory=dict)
+
+    def top(self, n: int = 5) -> list[str]:
+        """Identificadores de los ``n`` primeros modelos de la tabla (para ``cv_models``)."""
+        return list(self.table.index[:n])
+
+    def __repr__(self) -> str:
+        return repr(self.table)
+
+    def _repr_html_(self) -> str:
+        return self.table._repr_html_()
+
+
+def compare_models(
     X: pd.DataFrame,
     y,
     models: list[str] | None = None,
     exclude: list[str] | None = None,
-    metrics: list[str] | None = None,
     sort: str = "Recall",
-    folds: int = 5,
+    metrics: list[str] | None = None,
     seed: int | None = None,
     class_weight: bool = True,
     pos_label=None,
     preprocessor=None,
-    confidence: float = 0.95,
-    plot: bool = True,
     show: bool = True,
-    n_jobs: int | None = None,
     errors: str = "ignore",
     verbose: bool = False,
-) -> BinaryComparison:
-    """Compara modelos de clasificación binaria con validación cruzada estratificada.
+) -> ModelComparison:
+    """Entrena los modelos de clasificación binaria con toda la muestra de entrenamiento.
 
-    Cada modelo se entrena con sus hiperparámetros por defecto y, salvo que se
-    indique ``class_weight=False``, con peso 1 para la clase mayoritaria y
-    ``a = n_mayoritaria / n_minoritaria`` para la minoritaria (ver
-    ``list_binary_models`` para cómo se aplica en cada modelo). Los modelos
-    que necesitan otro *solver* para su penalización (Lasso con ``liblinear``,
-    Elastic-Net con ``saga`` y ``l1_ratio=0.5``) solo cambian lo imprescindible.
-    Los modelos sin ``predict_proba`` (SVM) usan ``decision_function`` para AUC
-    y PR-AUC, y dejan como NaN Log Loss y Brier.
+    Comparación inicial, sin pliegues: cada modelo se entrena con sus
+    hiperparámetros por defecto con ``X`` e ``y`` completos (por ejemplo, el
+    80 % de entrenamiento de ``split_sample``) y las métricas se calculan sobre
+    esa misma muestra. Son medidas de ajuste, optimistas en los modelos que se
+    adaptan mucho a los datos (árboles, vecinos...); para estimar el
+    comportamiento con datos nuevos usa después ``cv_models``.
+
+    Salvo ``class_weight=False``, la clase mayoritaria recibe peso 1 y la
+    minoritaria ``a = n_mayoritaria / n_minoritaria`` (ver
+    ``list_binary_models`` para cómo se aplica en cada modelo).
 
     Parameters
     ----------
     X : pandas.DataFrame
-        Predictoras de entrenamiento. Si no están preprocesadas, pasa un
-        ``preprocessor`` para que se ajuste dentro de cada pliegue.
+        Predictoras de entrenamiento, ya preprocesadas (``preproces_df``) o sin
+        preprocesar si se indica ``preprocessor``.
     y : array-like
         Respuesta con exactamente dos niveles.
     models : list of str, optional
@@ -661,31 +617,235 @@ def compare_binary_models(
         Por defecto, todos los disponibles.
     exclude : list of str, optional
         Modelos que se quitan de la lista.
-    metrics : list of str, optional
-        Métricas de la tabla (ver ``list_binary_metrics``); se admiten también
-        nombres de scikit-learn como ``"roc_auc"`` o ``"balanced_accuracy"``.
-        Por defecto, todas. La métrica ``sort`` se añade si no está.
     sort : str
-        Métrica para ordenar la tabla y el gráfico. Por defecto ``"Recall"``.
-    folds : int
-        Número de pliegues de la validación cruzada estratificada (5 por defecto).
+        Métrica para ordenar la tabla (ver ``list_binary_metrics``). Por defecto
+        ``"Recall"``. Se admiten nombres de scikit-learn como ``"roc_auc"``.
+    metrics : list of str, optional
+        Métricas que aparecen en la tabla. Por defecto, todas.
     seed : int, optional
-        Semilla de los pliegues y de los modelos aleatorios.
+        Semilla de los modelos aleatorios.
     class_weight : bool
-        Aplicar los pesos de clase descritos arriba.
+        Aplicar los pesos de clase.
     pos_label : optional
-        Etiqueta de la clase positiva (la que mide Recall, Precision...). Por
+        Etiqueta de la clase positiva (la que miden Recall, Precision...). Por
         defecto, la clase minoritaria.
     preprocessor : transformer, optional
-        Preprocesado que se coloca delante de cada modelo y se ajusta en cada
-        pliegue (por ejemplo ``preproces_df(...).pipeline``, que se clona sin
-        sus parámetros aprendidos).
+        Preprocesado que se coloca delante de cada modelo (por ejemplo
+        ``preproces_df(...).pipeline``; se clona sin lo aprendido).
+    show : bool
+        Mostrar la tabla (en Jupyter, como tabla HTML).
+    errors : {"ignore", "raise"}
+        ``"ignore"`` salta los modelos que fallan (quedan en ``errors``);
+        ``"raise"`` detiene la ejecución.
+    verbose : bool
+        Imprimir el progreso modelo a modelo.
+
+    Returns
+    -------
+    ModelComparison
+        Con ``table`` (métricas por modelo), ``models`` (pipelines entrenados) y
+        ``top(n)``.
+    """
+    if errors not in ("ignore", "raise"):
+        raise ValueError("errors debe ser 'ignore' o 'raise'.")
+    X, y01, pos_label, weights, w01, sw_all = _prepare(X, y, pos_label, preprocessor)
+    ids = _model_ids(models, exclude)
+    sort = _resolve_metric(sort)
+    chosen = list(_METRICS) if metrics is None else [_resolve_metric(m) for m in metrics]
+    chosen = list(dict.fromkeys(chosen))
+    if sort not in chosen:
+        chosen.insert(0, sort)
+
+    rows, fitted, failures, weighting = [], {}, {}, {}
+    for mid in ids:
+        pipe, how = _pipeline(mid, seed, class_weight, w01, preprocessor)
+        weighting[mid] = how
+        start = time.perf_counter()
+        try:
+            model = _fit(pipe, X, y01, sw_all if how == "sample_weight" else None)
+            row = _score_model(model, X, y01, chosen)
+        except Exception as exc:  # noqa: BLE001
+            if errors == "raise":
+                raise
+            failures[mid] = f"{type(exc).__name__}: {exc}"
+            continue
+        row = {"ID": mid, "Model": _MODELS[mid].name, **row,
+               "Time (s)": round(time.perf_counter() - start, 2)}
+        rows.append(row)
+        fitted[mid] = model
+        if verbose:
+            print(f"[ml4legos] {_MODELS[mid].name}: {sort} = {row[sort]:.4f}")
+    if not rows:
+        raise RuntimeError(f"No se ha podido entrenar ningún modelo. Errores: {failures}")
+
+    asc = not _METRICS[sort].greater_is_better
+    table = (pd.DataFrame(rows).set_index("ID")
+             .sort_values(sort, ascending=asc, na_position="last").round(4))
+    result = ModelComparison(
+        table=table, sort=sort, metrics=chosen, pos_label=pos_label,
+        class_weights=weights if class_weight else None,
+        weighting=pd.Series(weighting, name="Class weights"), models=fitted, errors=failures,
+    )
+    if show:
+        from .eda import _show_table
+
+        _header(pos_label, weights, class_weight, f"training sample (n = {len(y01)}), no folds")
+        _show_table(table, f"Model comparison on the training sample, sorted by {sort}")
+        _report_failures(failures)
+        nan_cols = [c for c in chosen if table[c].isna().any()]
+        if nan_cols:
+            print(f"\nNaN: the model does not provide probabilities for {nan_cols}.")
+    return result
+
+
+# =========================================================================== cv_models
+@dataclass
+class CVResult:
+    """Resultado de ``cv_models``.
+
+    Attributes
+    ----------
+    table : pandas.DataFrame
+        Para cada modelo: ``Model``, ``Mean``, ``SD``, ``Lower``, ``Upper``,
+        ``Folds`` y ``Time (s)``, ordenada de mejor a peor.
+    folds : pandas.DataFrame
+        Valor de la métrica en cada pliegue (modelos en filas, pliegues en columnas).
+    metric : str
+        Métrica evaluada.
+    confidence : float
+        Nivel de confianza de los intervalos.
+    pos_label
+        Etiqueta tratada como clase positiva.
+    class_weights : dict or None
+        Pesos usados ``{etiqueta: peso}``; ``None`` si no se han usado.
+    weighting : pandas.Series
+        Cómo se ha aplicado el peso en cada modelo.
+    errors : dict
+        Modelos que han fallado y el mensaje de error.
+    figure : matplotlib.figure.Figure or None
+        Gráfico de intervalos de confianza.
+    """
+
+    table: pd.DataFrame
+    folds: pd.DataFrame
+    metric: str
+    confidence: float
+    pos_label: object
+    class_weights: dict | None
+    weighting: pd.Series
+    errors: dict[str, str] = field(default_factory=dict)
+    figure: object = None
+
+    def plot(self, ax=None, show_folds: bool = True):
+        """Gráfico ordenado de la métrica con el intervalo de confianza de cada modelo.
+
+        Parameters
+        ----------
+        ax : matplotlib.axes.Axes, optional
+            Ejes donde dibujar.
+        show_folds : bool
+            Dibujar también el valor de cada pliegue como puntos claros.
+
+        Returns
+        -------
+        matplotlib.figure.Figure
+        """
+        import matplotlib.pyplot as plt
+
+        s = self.table.dropna(subset=["Mean"]).iloc[::-1]  # el mejor arriba
+        if ax is None:
+            _, ax = plt.subplots(figsize=(8, 0.42 * len(s) + 1.6))
+        ypos = np.arange(len(s))
+        if show_folds:
+            for y0, mid in zip(ypos, s.index):
+                vals = self.folds.loc[mid].dropna().values
+                jitter = np.linspace(-0.15, 0.15, len(vals)) if len(vals) > 1 else [0]
+                ax.scatter(vals, y0 + np.asarray(jitter), s=14, color="#9ecae1", zorder=2,
+                           label="Fold value" if y0 == 0 else None)
+        ax.errorbar(s["Mean"], ypos, xerr=[s["Mean"] - s["Lower"], s["Upper"] - s["Mean"]],
+                    fmt="o", color="#08519c", ecolor="#3182bd", elinewidth=2, capsize=4,
+                    markersize=6, zorder=3, label=f"Mean and {self.confidence:.0%} CI")
+        ax.set_yticks(ypos, s["Model"])
+        ax.set_xlabel(self.metric)
+        ax.set_ylabel("Model")
+        k = self.folds.shape[1]
+        ax.set_title(f"{self.metric} by model ({k}-fold cross-validation, {self.confidence:.0%} CI)")
+        ax.grid(axis="x", alpha=0.3)
+        ax.legend(loc="lower right" if _METRICS[self.metric].greater_is_better else "lower left",
+                  fontsize=8)
+        ax.figure.tight_layout()
+        return ax.figure
+
+    def __repr__(self) -> str:
+        return repr(self.table)
+
+    def _repr_html_(self) -> str:
+        return self.table._repr_html_()
+
+
+def _cv_fold(pipe, X, y01, train, test, sw, metric):
+    model = _fit(pipe, X.iloc[train], y01[train], None if sw is None else sw[train])
+    return _score_model(model, X.iloc[test], y01[test], [metric])[metric]
+
+
+def cv_models(
+    X: pd.DataFrame,
+    y,
+    models=None,
+    metric: str = "Recall",
+    folds: int = 10,
+    seed: int | None = None,
+    preprocessor=None,
+    class_weight: bool = True,
+    pos_label=None,
+    confidence: float = 0.95,
+    plot: bool = True,
+    show: bool = True,
+    n_jobs: int | None = None,
+    errors: str = "ignore",
+    verbose: bool = False,
+) -> CVResult:
+    """Validación cruzada estratificada de los modelos para una métrica.
+
+    Cada modelo se entrena ``folds`` veces con sus hiperparámetros por defecto
+    y los mismos pesos de clase que en ``compare_models``, y se evalúa solo la
+    métrica indicada en el pliegue que queda fuera. Si se indica
+    ``preprocessor``, el preprocesado se ajusta dentro de cada pliegue solo con
+    los datos de entrenamiento del pliegue, sin fuga de información.
+
+    Para cada modelo se calcula la media, la desviación típica y el intervalo
+    de confianza ``media ± t(k-1) · SD / sqrt(k)`` con los ``k`` valores de los
+    pliegues, recortado al rango de la métrica.
+
+    Parameters
+    ----------
+    X : pandas.DataFrame
+        Predictoras de entrenamiento sin preprocesar (con ``preprocessor``) o ya
+        preprocesadas.
+    y : array-like
+        Respuesta con exactamente dos niveles.
+    models : list of str or ModelComparison, optional
+        Modelos a evaluar: una lista de identificadores o el resultado de
+        ``compare_models`` (se usan sus modelos). Por defecto, todos.
+    metric : str
+        Métrica a evaluar (ver ``list_binary_metrics``). Por defecto ``"Recall"``.
+    folds : int
+        Número de pliegues (10 por defecto).
+    seed : int, optional
+        Semilla de los pliegues y de los modelos aleatorios.
+    preprocessor : transformer, optional
+        Preprocesado que se ajusta dentro de cada pliegue, por ejemplo
+        ``preproces_df(...).pipeline`` (se clona sin lo aprendido).
+    class_weight : bool
+        Aplicar los pesos de clase.
+    pos_label : optional
+        Etiqueta de la clase positiva. Por defecto, la minoritaria.
     confidence : float
         Nivel de confianza de los intervalos (0.95 por defecto).
     plot : bool
-        Crear el gráfico de intervalos de confianza para ``sort``.
+        Crear el gráfico de intervalos de confianza.
     show : bool
-        Mostrar la tabla y el gráfico (en Jupyter se ven como tabla HTML y figura).
+        Mostrar la tabla y el gráfico.
     n_jobs : int, optional
         Pliegues que se entrenan en paralelo (``-1`` = todos los núcleos).
     errors : {"ignore", "raise"}
@@ -696,9 +856,9 @@ def compare_binary_models(
 
     Returns
     -------
-    BinaryComparison
-        Con ``table`` (medias por modelo), ``folds`` (valores por pliegue),
-        ``summary()`` (media, SD e intervalo), ``plot()`` y ``fit()``.
+    CVResult
+        Con ``table`` (media, SD e intervalo por modelo), ``folds`` (valor de
+        cada pliegue), ``figure`` y ``plot()``.
     """
     from joblib import Parallel, delayed
 
@@ -708,129 +868,66 @@ def compare_binary_models(
         raise ValueError("confidence debe estar entre 0 y 1.")
     if int(folds) < 2:
         raise ValueError("folds debe ser al menos 2.")
-    X = X if isinstance(X, pd.DataFrame) else pd.DataFrame(X)
-    y = pd.Series(y).reset_index(drop=True)
-    if len(X) != len(y):
-        raise ValueError(f"X tiene {len(X)} filas e y tiene {len(y)}.")
-    if y.isna().any():
-        raise ValueError("La respuesta tiene valores perdidos; elimínalos antes de comparar.")
-    X = X.reset_index(drop=True)
+    folds = int(folds)
+    X, y01, pos_label, weights, w01, sw_all = _prepare(X, y, pos_label, preprocessor, folds)
+    ids = _model_ids(models)
+    metric = _resolve_metric(metric)
+    spec_m = _METRICS[metric]
+    splits = list(StratifiedKFold(n_splits=folds, shuffle=True, random_state=seed).split(X, y01))
 
-    weights = binary_class_weights(y, pos_label)
-    counts = y.value_counts()
-    if pos_label is None:
-        pos_label = counts.index[-1]  # minoritaria
-    y01 = (y == pos_label).astype(int).to_numpy()
-    if counts.min() < folds:
-        raise ValueError(
-            f"La clase menos frecuente tiene {counts.min()} casos; hacen falta al menos folds={folds}."
-        )
-
-    # modelos
-    if models is None:
-        ids = list(_MODELS)
-    else:
-        unknown = [m for m in models if m not in _MODELS]
-        if unknown:
-            missing_opt = [m for m in unknown if m in _OPTIONAL]
-            hint = (f' {missing_opt} necesitan pip install "ml4legos[boosting]".' if missing_opt else "")
-            raise ValueError(f"Modelos desconocidos: {unknown}. Disponibles: {list(_MODELS)}.{hint}")
-        ids = list(dict.fromkeys(models))
-    ids = [m for m in ids if m not in set(exclude or [])]
-    if not ids:
-        raise ValueError("La lista de modelos está vacía.")
-
-    # métricas
-    sort = _resolve_metric(sort)
-    chosen = list(_METRICS) if metrics is None else [_resolve_metric(m) for m in metrics]
-    chosen = list(dict.fromkeys(chosen))
-    if sort not in chosen:
-        chosen.insert(0, sort)
-
-    # pesos en la codificación 0/1
-    w01 = {int(lab == pos_label): w for lab, w in weights.items()}
-    sw_all = np.where(y01 == 1, w01[1], w01[0])
-
-    cv = StratifiedKFold(n_splits=int(folds), shuffle=True, random_state=seed)
-    splits = list(cv.split(X, y01))
-
-    rows, fold_rows, pipelines, failures, weighting = [], [], {}, {}, {}
+    fold_values, times, failures, weighting = {}, {}, {}, {}
     for mid in ids:
-        spec = _MODELS[mid]
-        est = spec.factory(seed)
-        how = spec.weighting if class_weight else "none"
-        if how == "class_weight":
-            est.set_params(**{spec.weight_param: dict(w01)})
-        elif how == "priors":
-            est.set_params(priors=[0.5, 0.5])
-        steps = [("model", est)]
-        if preprocessor is not None:
-            steps.insert(0, ("preprocessor", clone(preprocessor)))
-        pipe = Pipeline(steps)
-        sw = sw_all if how == "sample_weight" else None
+        pipe, how = _pipeline(mid, seed, class_weight, w01, preprocessor)
         weighting[mid] = how
-
+        sw = sw_all if how == "sample_weight" else None
         start = time.perf_counter()
         try:
-            results = Parallel(n_jobs=n_jobs)(
-                delayed(_evaluate_fold)(pipe, X, y01, tr, te, sw, chosen) for tr, te in splits
+            vals = Parallel(n_jobs=n_jobs)(
+                delayed(_cv_fold)(pipe, X, y01, tr, te, sw, metric) for tr, te in splits
             )
         except Exception as exc:  # noqa: BLE001
             if errors == "raise":
                 raise
             failures[mid] = f"{type(exc).__name__}: {exc}"
-            if verbose:
-                print(f"[ml4legos] {spec.name} ha fallado: {exc}")
             continue
-        total = time.perf_counter() - start
-
-        per_fold = pd.DataFrame(results)
-        per_fold.insert(0, "Fold", np.arange(1, len(results) + 1))
-        per_fold.insert(0, "ID", mid)
-        fold_rows.append(per_fold)
-        row = {"ID": mid, "Model": spec.name, **per_fold[chosen].mean().to_dict(),
-               "Time (s)": round(total, 2)}
-        rows.append(row)
-        pipelines[mid] = pipe
+        fold_values[mid] = vals
+        times[mid] = round(time.perf_counter() - start, 2)
         if verbose:
-            print(f"[ml4legos] {spec.name}: {sort} = {row[sort]:.4f} ({total:.1f} s)")
+            print(f"[ml4legos] {_MODELS[mid].name}: {metric} = {np.nanmean(vals):.4f}")
+    if not fold_values:
+        raise RuntimeError(f"No se ha podido evaluar ningún modelo. Errores: {failures}")
 
-    if not rows:
-        raise RuntimeError(
-            "No se ha podido evaluar ningún modelo. Repite con errors='raise' para ver el fallo. "
-            f"Errores: {failures}"
-        )
+    folds_df = pd.DataFrame(fold_values, index=[f"Fold {i}" for i in range(1, folds + 1)]).T
+    folds_df.index.name = "ID"
+    mean, sd, k = folds_df.mean(axis=1), folds_df.std(axis=1, ddof=1), folds_df.count(axis=1)
+    tq = stats.t.ppf(0.5 + confidence / 2, np.maximum(k - 1, 1))
+    half = tq * sd / np.sqrt(k)
+    lower, upper = mean - half, mean + half
+    if spec_m.bounds is not None:
+        lower, upper = lower.clip(*spec_m.bounds), upper.clip(*spec_m.bounds)
+    table = pd.DataFrame({
+        "Model": [_MODELS[m].name for m in folds_df.index], "Mean": mean, "SD": sd,
+        "Lower": lower, "Upper": upper, "Folds": k, "Time (s)": pd.Series(times),
+    })
+    table.index.name = "ID"
+    table = table.sort_values("Mean", ascending=not spec_m.greater_is_better,
+                              na_position="last").round(4)
+    folds_df = folds_df.loc[table.index].round(4)
 
-    asc = not _METRICS[sort].greater_is_better
-    table = (pd.DataFrame(rows).set_index("ID")
-             .sort_values(sort, ascending=asc, na_position="last")
-             .round(4))
-    folds_df = pd.concat(fold_rows).set_index(["ID", "Fold"])
-
-    result = BinaryComparison(
-        table=table, folds=folds_df, sort=sort, metrics=chosen, pos_label=pos_label,
+    result = CVResult(
+        table=table, folds=folds_df, metric=metric, confidence=confidence, pos_label=pos_label,
         class_weights=weights if class_weight else None,
-        weighting=pd.Series(weighting, name="Class weights"), pipelines=pipelines,
-        errors=failures, confidence=confidence,
-        _fit_data=(X, y01, sw_all if class_weight else None),
+        weighting=pd.Series(weighting, name="Class weights"), errors=failures,
     )
-
     if show:
         from .eda import _show_table
 
-        wtxt = ", ".join(f"{k}: {v:.4g}" for k, v in weights.items())
-        info = (f"Positive class: {pos_label} | "
-                + (f"class weights {{{wtxt}}}" if class_weight else "no class weights")
-                + f" | {folds}-fold stratified CV")
-        print(info)
-        _show_table(table, f"Model comparison (mean of {folds} folds), sorted by {sort}")
-        if failures:
-            print("\nModels that failed:")
-            for k, v in failures.items():
-                print(f"  {k}: {v}")
-        nan_cols = [c for c in chosen if table[c].isna().any()]
-        if nan_cols:
-            print(f"\nNaN: the model does not provide probabilities for {nan_cols}.")
+        prep = "preprocessing fitted in each fold" if preprocessor is not None else "no preprocessing step"
+        _header(pos_label, weights, class_weight, f"{folds}-fold stratified CV, {prep}")
+        _show_table(table, f"{metric}: mean, SD and {confidence:.0%} CI over {folds} folds")
+        _report_failures(failures)
+        if table["Mean"].isna().any():
+            print(f"\nNaN: the model does not provide probabilities for {metric}.")
     if plot:
         import matplotlib.pyplot as plt
 

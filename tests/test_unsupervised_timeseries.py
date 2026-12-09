@@ -104,10 +104,10 @@ def test_timeseries_workflow(series):
 
 
 def test_errors(series):
-    from ml4legos import compare_models
+    from ml4legos import compare_task_models
 
     with pytest.raises(ValueError, match="compare_clusterings"):
-        compare_models(pd.DataFrame({"a": [1, 2]}), [0, 1], "clustering")
+        compare_task_models(pd.DataFrame({"a": [1, 2]}), [0, 1], "clustering")
     with pytest.raises(ValueError, match="corta"):
         backtest(NaiveForecaster(), series[:10], horizon=6, folds=3)
     with pytest.raises(RuntimeError, match="setup"):

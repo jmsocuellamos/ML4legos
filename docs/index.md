@@ -12,21 +12,20 @@ y series temporales.
 
 ```python
 import pandas as pd
-from ml4legos import dea_df, split_sample, make_preprocessor, compare_models
+from ml4legos import dea_df, split_sample, preproces_df, compare_models, cv_models
 
 df = pd.read_csv("datos.csv")
 df["clase"] = df["clase"].astype("category")       # 1. asignar los tipos
 
 informe = dea_df(df, target="clase")               # 2. análisis descriptivo
 
-X_train, X_test, y_train, y_test = split_sample(   # 3. dividir ANTES de preprocesar
-    df, "clase", train_size=0.8, seed=42, return_xy=True
-)
+train, test = split_sample(df, "clase", train_size=0.8, seed=42)   # 3. dividir ANTES de preprocesar
 
-prep = make_preprocessor(X_train)                  # 4. preprocesado (se ajusta solo con train)
-board = compare_models(X_train, y_train, "classification", preprocessor=prep, folds=5)
-board.table()                                      # 5. métricas de cada modelo
-board.best                                         #    mejor Pipeline ya entrenado
+r = preproces_df(train, test, "clase")             # 4. preprocesado (se ajusta solo con train)
+
+comp = compare_models(r.X_train, r.y_train)        # 5. todos los modelos con el 80 % de entrenamiento
+cv = cv_models(train.drop(columns="clase"), train["clase"],   # 6. validación cruzada (10 pliegues)
+               preprocessor=r.pipeline, metric="Recall")      #    con el preprocesado en cada pliegue
 ```
 
 O con el flujo por tarea, que hace la división y el preprocesado por dentro:
