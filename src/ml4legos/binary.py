@@ -797,7 +797,7 @@ class _Ctx:
         return self.store[name]
 
     def default_metric(self):
-        return {"binary": "Recall", "multiclass": "Balanced Accuracy", "regression": "R2"}[self.kind]
+        return {"binary": "Recall", "multiclass": "Balanced Accuracy", "regression": "SMAPE"}[self.kind]
 
     def models(self):
         if self.kind == "regression":
@@ -825,7 +825,8 @@ class _Ctx:
         cls = KFold if self.kind == "regression" else StratifiedKFold
         return list(cls(n_splits=folds, shuffle=True, random_state=seed).split(self.X, self.y))
 
-    def header(self, extra):
+    def header(self, metric, extra):
+        print(f"Metric: {metric}")
         if self.kind == "regression":
             print(f"Regression (n = {len(self.y)}) | {extra}")
         else:
@@ -961,7 +962,7 @@ def compare_models(
 
     En regresión (respuesta numérica continua) se usan los modelos de
     ``list_regression_models`` y las métricas de ``list_regression_metrics``,
-    y se ordena por R2.
+    y se ordena por SMAPE.
 
     Parameters
     ----------
@@ -977,8 +978,9 @@ def compare_models(
         Modelos que se quitan de la lista.
     sort : str
         Métrica para ordenar la tabla (ver ``list_binary_metrics`` o
-        ``list_multiclass_metrics``). Por defecto ``"Recall"`` con dos clases y
-        ``"Balanced Accuracy"`` con más de dos. Se admiten
+        ``list_multiclass_metrics`` o ``list_regression_metrics``). Por defecto
+        ``"Recall"`` con dos clases, ``"Balanced Accuracy"`` con más de dos y
+        ``"SMAPE"`` en regresión. Se admiten
         nombres de scikit-learn como ``"roc_auc"``.
     metrics : list of str, optional
         Métricas que aparecen en la tabla. Por defecto, todas.
@@ -1058,7 +1060,7 @@ def compare_models(
     if show:
         from .eda import _show_table
 
-        ctx.header(f"training sample (n = {len(y01)}), no folds")
+        ctx.header(sort, f"training sample (n = {len(y01)}), no folds")
         _show_table(table, f"Model comparison on the training sample, sorted by {sort}")
         _report_failures(failures)
         nan_cols = [c for c in chosen if table[c].isna().any()]
@@ -1186,7 +1188,7 @@ def cv_models(
 
     En clasificación los pliegues son estratificados; en regresión, aleatorios
     (``KFold`` con barajado). La métrica por defecto es Recall en binaria,
-    Balanced Accuracy en multiclase y R2 en regresión.
+    Balanced Accuracy en multiclase y SMAPE en regresión.
 
     Cada modelo se entrena ``folds`` veces con sus hiperparámetros por defecto
     y los mismos pesos de clase que en ``compare_models``, y se evalúa solo la
@@ -1210,8 +1212,9 @@ def cv_models(
         ``compare_models`` (se usan sus modelos). Por defecto, todos.
     metric : str
         Métrica a evaluar (ver ``list_binary_metrics`` o
-        ``list_multiclass_metrics``). Por defecto ``"Recall"`` con dos clases y
-        ``"Balanced Accuracy"`` con más de dos.
+        ``list_multiclass_metrics`` o ``list_regression_metrics``). Por defecto
+        ``"Recall"`` con dos clases, ``"Balanced Accuracy"`` con más de dos y
+        ``"SMAPE"`` en regresión.
     folds : int
         Número de pliegues (10 por defecto).
     seed : int, optional
@@ -1317,7 +1320,7 @@ def cv_models(
 
         prep = "preprocessing fitted in each fold" if preprocessor is not None else "no preprocessing step"
         cvname = f"{folds}-fold CV" if ctx.kind == "regression" else f"{folds}-fold stratified CV"
-        ctx.header(f"{cvname}, {prep}")
+        ctx.header(metric, f"{cvname}, {prep}")
         _show_table(table, f"{metric}: mean, SD and {confidence:.0%} CI over {folds} folds")
         _report_failures(failures)
         if table["Mean"].isna().any():

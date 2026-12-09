@@ -192,17 +192,23 @@ def test_regression_catalogs():
     from ml4legos import list_regression_metrics, list_regression_models
 
     models = list_regression_models()
-    for mid in ["lr", "ridge", "lasso", "enet", "knn", "svr_rbf", "dt", "rf", "gbr", "hgb"]:
+    for mid in ["lr", "ridge", "lasso", "enet", "ransac", "knn", "svr_rbf", "dt", "rf", "gbr", "hgb"]:
         assert mid in models.index
-    assert {"MAE", "RMSE", "R2", "MAPE"} <= set(list_regression_metrics().index)
+    assert not {"lars", "llars", "omp", "br", "ard", "huber", "theilsen", "quantile", "poisson",
+                "gamma"} & set(models.index)
+    assert list(list_regression_metrics().index) == ["MAE", "MSE", "RMSE", "MAPE", "SMAPE", "R2",
+                                                      "Adjusted R2"]
 
 
 def test_compare_models_regression(reg_data):
     X, y = reg_data
     res = compare_models(X, y, models=["lr", "ridge", "dt", "knn"], seed=0, show=False)
-    assert res.task == "regression" and res.sort == "R2"
-    assert res.table["R2"].is_monotonic_decreasing
-    assert res.table.loc["dt", "R2"] == 1.0 and res.table.loc["dt", "MAE"] == 0.0
+    assert res.task == "regression" and res.sort == "SMAPE"
+    assert res.table["SMAPE"].is_monotonic_increasing
+    assert res.table.loc["dt", "R2"] == 1.0 and res.table.loc["dt", "SMAPE"] == 0.0
+    # R2 ajustado con p = 5 predictoras y n = 200
+    r2 = res.table.loc["lr", "R2"]
+    assert res.table.loc["lr", "Adjusted R2"] == pytest.approx(1 - (1 - r2) * 199 / 194, abs=1e-4)
     sel = compare_models(X, y, models=["lr", "dt"], sort="neg_root_mean_squared_error",
                          metrics=["MAE"], show=False)
     assert sel.sort == "RMSE" and sel.table["RMSE"].is_monotonic_increasing
@@ -212,8 +218,10 @@ def test_compare_models_regression(reg_data):
 def test_cv_models_regression(reg_data):
     X, y = reg_data
     res = cv_models(X, y, models=["lr", "dt", "knn"], seed=0, show=False)
-    assert res.task == "regression" and res.metric == "R2" and res.folds.shape == (3, 10)
-    assert (res.table["Upper"] <= 1).all()
+    assert res.task == "regression" and res.metric == "SMAPE" and res.folds.shape == (3, 10)
+    assert (res.table["Lower"] >= 0).all() and res.table["Mean"].is_monotonic_increasing
+    a = cv_models(X, y, models=["lr"], metric="r2_ajustado", folds=3, seed=0, show=False, plot=False)
+    assert a.metric == "Adjusted R2" and (a.table["Upper"] <= 1).all()
     r = cv_models(X, y, models=["lr", "dt"], metric="RMSE", folds=4, seed=0, show=False)
     assert r.table["Mean"].is_monotonic_increasing and (r.table["Lower"] >= 0).all()
     assert r.figure.axes[0].get_xlabel() == "RMSE"
@@ -224,3 +232,12 @@ def test_task_override():
     y = pd.Series(np.arange(100) % 3)  # números enteros con 3 valores: clasificación
     assert compare_models(X, y, models=["lr"], show=False).task == "multiclass"
     assert compare_models(X, y, models=["lr"], task="regression", show=False).task == "regression"
+
+
+def test_header_shows_metric(data, reg_data, capsys):
+    X, y = data
+    compare_models(X, y, models=["lr"], show=True)
+    assert "Metric: Recall" in capsys.readouterr().out
+    Xr, yr = reg_data
+    cv_models(Xr, yr, models=["lr"], folds=3, show=True, plot=False)
+    assert "Metric: SMAPE" in capsys.readouterr().out

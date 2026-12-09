@@ -21,23 +21,7 @@ from sklearn.ensemble import (
     HistGradientBoostingRegressor,
     RandomForestRegressor,
 )
-from sklearn.linear_model import (
-    ARDRegression,
-    BayesianRidge,
-    ElasticNet,
-    GammaRegressor,
-    HuberRegressor,
-    Lars,
-    Lasso,
-    LassoLars,
-    LinearRegression,
-    OrthogonalMatchingPursuit,
-    PoissonRegressor,
-    QuantileRegressor,
-    RANSACRegressor,
-    Ridge,
-    TheilSenRegressor,
-)
+from sklearn.linear_model import ElasticNet, Lasso, LinearRegression, RANSACRegressor, Ridge
 from sklearn.neighbors import KNeighborsRegressor
 from sklearn.svm import SVR, LinearSVR
 from sklearn.tree import DecisionTreeRegressor
@@ -139,18 +123,7 @@ def _register_defaults() -> None:
     reg("ridge", "Ridge", lambda s: Ridge(random_state=s), "Linear (penalized)")
     reg("lasso", "Lasso", lambda s: Lasso(random_state=s), "Linear (penalized)")
     reg("enet", "Elastic-Net", lambda s: ElasticNet(random_state=s), "Linear (penalized)")
-    reg("lars", "Least Angle Regression", lambda s: Lars(random_state=s), "Linear (penalized)")
-    reg("llars", "Lasso Least Angle Regression", lambda s: LassoLars(random_state=s), "Linear (penalized)")
-    reg("omp", "Orthogonal Matching Pursuit", lambda s: OrthogonalMatchingPursuit(), "Linear (penalized)")
-    reg("br", "Bayesian Ridge", lambda s: BayesianRidge(), "Linear (Bayesian)")
-    reg("ard", "Automatic Relevance Determination", lambda s: ARDRegression(), "Linear (Bayesian)")
-    reg("huber", "Huber Regressor", lambda s: HuberRegressor(), "Linear (robust)")
     reg("ransac", "RANSAC", lambda s: RANSACRegressor(random_state=s), "Linear (robust)")
-    reg("theilsen", "Theil-Sen", lambda s: TheilSenRegressor(random_state=s), "Linear (robust)")
-    reg("quantile", "Quantile Regression (median)", lambda s: QuantileRegressor(), "Linear (robust)")
-    reg("poisson", "Poisson GLM", lambda s: PoissonRegressor(), "Linear (GLM)",
-        note="solo con y >= 0")
-    reg("gamma", "Gamma GLM", lambda s: GammaRegressor(), "Linear (GLM)", note="solo con y > 0")
     reg("knn", "K Neighbors", lambda s: KNeighborsRegressor(), "Neighbors")
     reg("svr_linear", "SVR (linear)", lambda s: LinearSVR(random_state=s), "SVM")
     reg("svr_rbf", "SVR (RBF kernel)", lambda s: SVR(), "SVM",
@@ -184,10 +157,23 @@ def _register_defaults() -> None:
         pass
 
 
-def _rmsle(y, p):
-    if np.min(y) < 0 or np.min(p) < 0:
-        return np.nan  # no definido con valores negativos
-    return float(np.sqrt(skm.mean_squared_log_error(y, p)))
+def _smape(y, p):
+    y, p = np.asarray(y, dtype=float), np.asarray(p, dtype=float)
+    den = np.abs(y) + np.abs(p)
+    ratio = np.divide(2 * np.abs(y - p), den, out=np.zeros_like(den), where=den > 0)
+    return float(np.mean(ratio))
+
+
+def _adjusted_r2(y, p, n_features):
+    n = len(y)
+    r2 = skm.r2_score(y, p)
+    if n - n_features - 1 <= 0:
+        return np.nan
+    return float(1 - (1 - r2) * (n - 1) / (n - n_features - 1))
+
+
+_NEEDS_P = {"Adjusted R2"}
+"""Métricas que necesitan además el número de predictoras que usa el modelo."""
 
 
 def _register_default_metrics() -> None:
@@ -199,20 +185,18 @@ def _register_default_metrics() -> None:
     reg("RMSE", lambda y, p: float(np.sqrt(skm.mean_squared_error(y, p))),
         description="Raíz del error cuadrático medio (en las unidades de y)",
         aliases=("root_mean_squared_error", "neg_root_mean_squared_error"))
-    reg("RMSLE", _rmsle, description="Raíz del error cuadrático medio de log(1 + y); NaN si hay negativos",
-        aliases=("root_mean_squared_log_error",))
     reg("MAPE", skm.mean_absolute_percentage_error,
         description="Error absoluto medio relativo a y (0.1 = 10 %)",
         aliases=("mean_absolute_percentage_error",))
-    reg("MedAE", skm.median_absolute_error, description="Mediana del error absoluto",
-        aliases=("median_absolute_error",))
-    reg("Max Error", skm.max_error, description="Mayor error absoluto", aliases=("max_error",))
+    reg("SMAPE", _smape,
+        description="Error porcentual absoluto simétrico: media de 2|y - ŷ| / (|y| + |ŷ|), de 0 a 2 (0.1 = 10 %)",
+        aliases=("symmetric_mean_absolute_percentage_error", "smape"), bounds=(0.0, 2.0))
     reg("R2", skm.r2_score, greater_is_better=True,
         description="Coeficiente de determinación (1 = ajuste perfecto)", aliases=("r2_score", "r^2"),
         bounds=(None, 1.0))
-    reg("Explained Variance", skm.explained_variance_score, greater_is_better=True,
-        description="Proporción de varianza explicada", aliases=("explained_variance",),
-        bounds=(None, 1.0))
+    reg("Adjusted R2", _adjusted_r2, greater_is_better=True,
+        description="R2 corregido por el número de predictoras p: 1 - (1 - R2)(n - 1)/(n - p - 1)",
+        aliases=("adjusted_r2", "r2_adjusted", "adj_r2", "r2_ajustado"), bounds=(None, 1.0))
 
 
 def list_regression_models() -> pd.DataFrame:
@@ -263,6 +247,12 @@ def resolve_metric(name: str) -> str:
     return _REG_ALIASES[key]
 
 
+def _n_features(model, X) -> int:
+    """Número de predictoras que recibe el estimador final (tras el preprocesado)."""
+    est = model[-1] if hasattr(model, "steps") else model
+    return int(getattr(est, "n_features_in_", np.shape(X)[1]))
+
+
 def score(model, X, y, metrics) -> dict:
     import warnings
 
@@ -274,6 +264,9 @@ def score(model, X, y, metrics) -> dict:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             try:
+                if name in _NEEDS_P:
+                    row[name] = float(_REG_METRICS[name].func(y, pred, _n_features(model, X)))
+                    continue
                 row[name] = float(_REG_METRICS[name].func(y, pred))
             except ValueError:
                 row[name] = np.nan

@@ -5,8 +5,9 @@ Registro de las funciones que se van incorporando a la librería, de la más rec
 ## 2026-12-09
 
 - **Regresión** ([referencia](referencia/regresion.md)): `compare_models` y `cv_models` admiten respuestas
-  numéricas continuas, con 27 modelos (`list_regression_models`) y 9 métricas (`list_regression_metrics`);
-  R2 por defecto. El cuaderno de viviendas incluye el paso 6.
+  numéricas continuas, con 17 modelos (`list_regression_models`) y 7 métricas (`list_regression_metrics`,
+  con SMAPE y R2 ajustado); SMAPE por defecto. El cuaderno de viviendas incluye el paso 6.
+- La salida de `compare_models` y `cv_models` empieza indicando la métrica usada.
 - **Clasificación multiclase**: `compare_models` y `cv_models` admiten respuestas con más de dos clases,
   con métricas promediadas *macro* (`list_multiclass_metrics`), **sin pesos de clase** y con
   **Balanced Accuracy** como métrica por defecto en `compare_models` y `cv_models`;
