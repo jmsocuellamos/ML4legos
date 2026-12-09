@@ -16,10 +16,10 @@ Ayuda completa (instalación, guía y referencia de todas las funciones): https:
 pip install git+https://github.com/jmsocuellamos/ML4legos.git
 ```
 
-En Colab, igual con `!pip install ...`. Cuadernos de ejemplo:
-[01 · split_sample](https://colab.research.google.com/github/jmsocuellamos/ML4legos/blob/main/notebooks/01_instalacion_y_split_sample.ipynb),
-[02 · dea_df](https://colab.research.google.com/github/jmsocuellamos/ML4legos/blob/main/notebooks/02_analisis_descriptivo_dea_df.ipynb),
-[03 · preproces_df](https://colab.research.google.com/github/jmsocuellamos/ML4legos/blob/main/notebooks/03_preprocesado_preproces_df.ipynb).
+En Colab, igual con `!pip install ...`. Ejemplos completos (instalación, carga de datos, análisis
+descriptivo, división y preprocesado):
+[ictus · clasificación](https://colab.research.google.com/github/jmsocuellamos/ML4legos/blob/main/notebooks/ejemplo_ictus_clasificacion.ipynb),
+[viviendas · regresión](https://colab.research.google.com/github/jmsocuellamos/ML4legos/blob/main/notebooks/ejemplo_viviendas_regresion.ipynb).
 
 ## Instalación (modo desarrollo)
 
@@ -124,6 +124,6 @@ BSD-3-Clause, la misma que scikit-learn. Ver `LICENSE`.
 - `tests/`: pruebas con pytest.
 - `examples/`: ejemplos de uso.
 - `docs/` y `mkdocs.yml`: documentación de ayuda (se publica sola en GitHub Pages).
-- `notebooks/`: cuadernos de ejemplo para Colab (`01_instalacion_y_split_sample.ipynb`, `02_analisis_descriptivo_dea_df.ipynb`).
+- `notebooks/`: cuadernos de ejemplo para Colab (un ejemplo completo por conjunto de datos).
 - `datos/`: conjuntos de datos de ejemplo y su catálogo (ver `datos/README.md`).
 - `herramientas/`: utilidades de mantenimiento, como regenerar el catálogo de datos.

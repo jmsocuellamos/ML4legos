@@ -2,6 +2,12 @@
 
 Registro de las funciones que se van incorporando a la librería, de la más reciente a la más antigua.
 
+## 2026-12-09
+
+- Los cuadernos 01, 02 y 03 se sustituyen por un **ejemplo completo por conjunto de datos**
+  (`ejemplo_ictus_clasificacion` y `ejemplo_viviendas_regresion`) con todo el proceso: instalación,
+  carga, análisis descriptivo, división y preprocesado.
+
 ## 2026-12-07
 
 - **Escalado multidimensional**: `dimred` admite `cmds` (clásico), `mds` (métrico) y `nmds` (no
