@@ -701,6 +701,9 @@ def _prepare(X, y, pos_label, preprocessor, min_per_class=1, check_continuous=Tr
         y01 = cat.cat.codes.to_numpy().astype(int)
     w01 = {classes.index(lab): w for lab, w in weights.items()}
     sw_all = np.array([w01[c] for c in y01])
+    classes = [c.item() if isinstance(c, np.generic) else c for c in classes]
+    if isinstance(pos_label, np.generic):
+        pos_label = pos_label.item()
     return X, y01, pos_label, weights, w01, sw_all, classes
 
 
@@ -1207,9 +1210,12 @@ def cv_models(
         preprocesadas.
     y : array-like
         Respuesta con dos o más niveles.
-    models : list of str or ModelComparison, optional
-        Modelos a evaluar: una lista de identificadores o el resultado de
-        ``compare_models`` (se usan sus modelos). Por defecto, todos.
+    models : list or ModelComparison, optional
+        Modelos a evaluar: una lista de identificadores del catálogo y/o de
+        modelos ya configurados (``TrainedModel`` de ``model_train`` o
+        ``model_ensemble``, que conservan su propio preprocesado y
+        hiperparámetros), o el resultado de ``compare_models`` (se usan sus
+        modelos). Por defecto, todos los del catálogo.
     metric : str
         Métrica a evaluar (ver ``list_binary_metrics`` o
         ``list_multiclass_metrics`` o ``list_regression_metrics``). Por defecto
@@ -1262,17 +1268,42 @@ def cv_models(
     if int(folds) < 2:
         raise ValueError("folds debe ser al menos 2.")
     folds = int(folds)
-    ctx = _context(X, y, task, pos_label, preprocessor, class_weight, folds)
+    own_prep = isinstance(models, (list, tuple)) and len(models) > 0 and all(
+        getattr(m, "has_preprocessor", False) for m in models)
+    ctx = _context(X, y, task, pos_label, preprocessor if preprocessor is not None or not own_prep else True,
+                   class_weight, folds)
     X, y01 = ctx.X, ctx.y
     registry = ctx.models()
-    ids = _model_ids(models, None, registry)
+    # Modelos ya configurados (TrainedModel de model_train o model_ensemble).
+    objects = {}
+    if isinstance(models, (list, tuple)):
+        plain = []
+        for m in models:
+            if hasattr(m, "unfitted") and hasattr(m, "task"):
+                if m.task != ctx.kind:
+                    raise ValueError(f"{m.name} se entrenó para un problema {m.task}; estos datos son {ctx.kind}.")
+                key = m.id if m.id not in objects else f"{m.id}_{len(objects) + 1}"
+                objects[key] = m
+                plain.append(key)
+            else:
+                plain.append(m)
+        catalog_ids = [i for i in plain if i not in objects]
+        if catalog_ids:
+            _model_ids(catalog_ids, None, registry)  # comprueba que existen
+        ids = list(dict.fromkeys(plain))
+    else:
+        ids = _model_ids(models, None, registry)
+    names = {i: (objects[i].name if i in objects else registry[0][i].name) for i in ids}
     metric = ctx.resolve(metric or ctx.default_metric())
     spec_m = ctx.spec(metric)
     splits = ctx.splitter(folds, seed)
 
     fold_values, times, failures, weighting = {}, {}, {}, {}
     for mid in ids:
-        pipe, how = ctx.pipeline(mid, seed, preprocessor)
+        if mid in objects:
+            pipe, how = objects[mid].unfitted(), objects[mid].weighting
+        else:
+            pipe, how = ctx.pipeline(mid, seed, preprocessor)
         weighting[mid] = how
         sw = ctx.sw_all if how == "sample_weight" else None
         start = time.perf_counter()
@@ -1288,7 +1319,7 @@ def cv_models(
         fold_values[mid] = vals
         times[mid] = round(time.perf_counter() - start, 2)
         if verbose:
-            print(f"[ml4legos] {registry[0][mid].name}: {metric} = {np.nanmean(vals):.4f}")
+            print(f"[ml4legos] {names[mid]}: {metric} = {np.nanmean(vals):.4f}")
     if not fold_values:
         raise RuntimeError(f"No se ha podido evaluar ningún modelo. Errores: {failures}")
 
@@ -1301,7 +1332,7 @@ def cv_models(
     if spec_m.bounds is not None:
         lower, upper = lower.clip(*spec_m.bounds), upper.clip(*spec_m.bounds)
     table = pd.DataFrame({
-        "Model": [registry[0][m].name for m in folds_df.index], "Mean": mean, "SD": sd,
+        "Model": [names[m] for m in folds_df.index], "Mean": mean, "SD": sd,
         "Lower": lower, "Upper": upper, "Folds": k, "Time (s)": pd.Series(times),
     })
     table.index.name = "ID"
@@ -1318,7 +1349,7 @@ def cv_models(
     if show:
         from .eda import _show_table
 
-        prep = "preprocessing fitted in each fold" if preprocessor is not None else "no preprocessing step"
+        prep = "preprocessing fitted in each fold" if preprocessor is not None or own_prep else "no preprocessing step"
         cvname = f"{folds}-fold CV" if ctx.kind == "regression" else f"{folds}-fold stratified CV"
         ctx.header(metric, f"{cvname}, {prep}")
         _show_table(table, f"{metric}: mean, SD and {confidence:.0%} CI over {folds} folds")
