@@ -7,6 +7,7 @@ Registro de las funciones que se van incorporando a la librería, de la más rec
 - **Nuevas** [`model_train` y `model_ensemble`](referencia/entrenamiento.md): entrenar el modelo elegido
   (del catálogo o un estimador propio) y combinar modelos por votación o stacking, con las métricas de
   cada modelo y de la combinación. `cv_models` admite ahora modelos entrenados y combinaciones.
+  Incluye el [fundamento teórico](referencia/entrenamiento.md#fundamento-teorico-de-la-combinacion-de-modelos) de la votación y el apilado.
 - **Regresión** ([referencia](referencia/regresion.md)): `compare_models` y `cv_models` admiten respuestas
   numéricas continuas, con 17 modelos (`list_regression_models`) y 7 métricas (`list_regression_metrics`,
   con SMAPE y R2 ajustado); SMAPE por defecto. El cuaderno de viviendas incluye el paso 6.
