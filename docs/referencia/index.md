@@ -10,9 +10,10 @@ Todo lo que aparece aquí se importa directamente desde `ml4legos`, por ejemplo
 | `preproces_df` | Preprocesar train y test en una llamada (sin fuga): `X`/`y` separados y pipeline ajustado | [Preprocesado](preprocesado.md) |
 | `make_preprocessor` | Preprocesado automático (imputación, escalado, one-hot) como `Pipeline` | [Preprocesado](preprocesado.md) |
 | `build_preprocessor`, `infer_column_types` | Preprocesado con columnas indicadas a mano; detección de tipos | [Preprocesado](preprocesado.md) |
-| `compare_models` | Clasificación (binaria o multiclase): entrenar todos los modelos (o una lista) con la muestra de entrenamiento y comparar sus métricas | [Clasificación](binaria.md) |
-| `cv_models` | Clasificación (binaria o multiclase): validación cruzada de una métrica con preprocesado en cada pliegue; intervalos de confianza y gráfico | [Clasificación](binaria.md) |
+| `compare_models` | Clasificación (binaria o multiclase) y [regresión](regresion.md): entrenar todos los modelos (o una lista) con la muestra de entrenamiento y comparar sus métricas | [Clasificación](binaria.md) |
+| `cv_models` | Clasificación (binaria o multiclase) y [regresión](regresion.md): validación cruzada de una métrica con preprocesado en cada pliegue; intervalos de confianza y gráfico | [Clasificación](binaria.md) |
 | `list_binary_models`, `list_binary_metrics` | Modelos y métricas disponibles para clasificación binaria | [Clasificación](binaria.md) |
+| `list_regression_models`, `list_regression_metrics`, `register_regression_model`, `register_regression_metric` | Modelos y métricas de regresión para `compare_models` y `cv_models` | [Regresión](regresion.md) |
 | `list_multiclass_metrics` | Métricas disponibles para clasificación multiclase | [Clasificación](binaria.md) |
 | `class_weights`, `binary_class_weights`, `register_binary_model`, `register_binary_metric`, `register_multiclass_metric` | Pesos de clase; añadir modelos y métricas | [Clasificación](binaria.md) |
 | `compare_task_models` | Comparar modelos de cualquier tarea supervisada por validación cruzada (lo usan `Classification` y `Regression`) | [Comparar modelos](comparar.md) |

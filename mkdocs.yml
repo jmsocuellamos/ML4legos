@@ -70,6 +70,7 @@ nav:
       - Análisis descriptivo: referencia/eda.md
       - Preprocesado: referencia/preprocesado.md
       - Clasificación binaria y multiclase: referencia/binaria.md
+      - Regresión: referencia/regresion.md
       - Comparar modelos: referencia/comparar.md
       - Modelos y métricas: referencia/catalogo.md
       - Flujos por tarea: referencia/flujos.md

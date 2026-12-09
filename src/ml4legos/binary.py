@@ -654,21 +654,7 @@ def _fit(pipe, X, y01, sw):
         return clone(pipe).fit(X, y01, **params)
 
 
-def _prepare(X, y, pos_label, preprocessor, min_per_class=1):
-    X = X if isinstance(X, pd.DataFrame) else pd.DataFrame(X)
-    y = pd.Series(y).reset_index(drop=True)
-    if len(X) != len(y):
-        raise ValueError(f"X tiene {len(X)} filas e y tiene {len(y)}.")
-    if y.isna().any():
-        raise ValueError("La respuesta tiene valores perdidos; elimínalos antes de entrenar.")
-    if y.nunique() < 2:
-        raise ValueError("La respuesta debe tener al menos dos niveles.")
-    if pd.api.types.is_float_dtype(y) and y.nunique() > 20:
-        raise ValueError(
-            "La respuesta parece continua (más de 20 valores distintos): compare_models y cv_models "
-            "son para clasificación. Para regresión usa compare_task_models."
-        )
-    X = X.reset_index(drop=True)
+def _check_numeric_X(X, preprocessor):
     if preprocessor is None:
         bad = [c for c in X.columns if not pd.api.types.is_numeric_dtype(X[c])]
         if bad or X.isna().any().any():
@@ -677,6 +663,24 @@ def _prepare(X, y, pos_label, preprocessor, min_per_class=1):
                 f"({bad[:5] or 'perdidos'}). Pasa los datos preprocesados (preproces_df) o "
                 "indica preprocessor= para que se preprocesen dentro del entrenamiento."
             )
+
+
+def _prepare(X, y, pos_label, preprocessor, min_per_class=1, check_continuous=True):
+    X = X if isinstance(X, pd.DataFrame) else pd.DataFrame(X)
+    y = pd.Series(y).reset_index(drop=True)
+    if len(X) != len(y):
+        raise ValueError(f"X tiene {len(X)} filas e y tiene {len(y)}.")
+    if y.isna().any():
+        raise ValueError("La respuesta tiene valores perdidos; elimínalos antes de entrenar.")
+    if y.nunique() < 2:
+        raise ValueError("La respuesta debe tener al menos dos niveles.")
+    if check_continuous and pd.api.types.is_float_dtype(y) and y.nunique() > 20:
+        raise ValueError(
+            "La respuesta parece continua (más de 20 valores distintos): compare_models y cv_models "
+            "son para clasificación. Para regresión usa compare_task_models."
+        )
+    X = X.reset_index(drop=True)
+    _check_numeric_X(X, preprocessor)
     counts = y.value_counts()
     if counts.min() < min_per_class:
         raise ValueError(
@@ -700,19 +704,20 @@ def _prepare(X, y, pos_label, preprocessor, min_per_class=1):
     return X, y01, pos_label, weights, w01, sw_all, classes
 
 
-def _model_ids(models, exclude=None) -> list[str]:
+def _model_ids(models, exclude=None, registry=None) -> list[str]:
+    _MODELS_, _OPTIONAL_ = registry or (_MODELS, _OPTIONAL)
     if isinstance(models, (ModelComparison, CVResult)):
         models = list(models.table.index)
     if models is None:
-        ids = list(_MODELS)
+        ids = list(_MODELS_)
     else:
         if isinstance(models, str):
             models = [models]
-        unknown = [m for m in models if m not in _MODELS]
+        unknown = [m for m in models if m not in _MODELS_]
         if unknown:
-            missing_opt = [m for m in unknown if m in _OPTIONAL]
+            missing_opt = [m for m in unknown if m in _OPTIONAL_]
             hint = (f' {missing_opt} necesitan pip install "ml4legos[boosting]".' if missing_opt else "")
-            raise ValueError(f"Modelos desconocidos: {unknown}. Disponibles: {list(_MODELS)}.{hint}")
+            raise ValueError(f"Modelos desconocidos: {unknown}. Disponibles: {list(_MODELS_)}.{hint}")
         ids = list(dict.fromkeys(models))
     ids = [m for m in ids if m not in set(exclude or [])]
     if not ids:
@@ -745,6 +750,112 @@ def _defaults(multi, class_weight, chosen_metric):
             )
         return False, chosen_metric or "Balanced Accuracy"
     return (True if class_weight is None else bool(class_weight)), chosen_metric or "Recall"
+
+
+def _is_regression(y: pd.Series, task: str | None) -> bool:
+    if task is not None:
+        if task not in ("classification", "regression"):
+            raise ValueError("task debe ser 'classification', 'regression' o None (automático).")
+        return task == "regression"
+    if isinstance(y.dtype, pd.CategoricalDtype) or pd.api.types.is_bool_dtype(y):
+        return False
+    return pd.api.types.is_numeric_dtype(y) and y.nunique() > 20
+
+
+@dataclass
+class _Ctx:
+    """Todo lo que depende del tipo de problema (binaria, multiclase o regresión)."""
+
+    kind: str
+    X: pd.DataFrame
+    y: np.ndarray
+    classes: list
+    pos_label: object = None
+    weights: dict | None = None
+    w01: dict | None = None
+    sw_all: np.ndarray | None = None
+    class_weight: bool = False
+
+    @property
+    def multi(self):
+        return self.kind == "multiclass"
+
+    @property
+    def store(self):
+        if self.kind == "regression":
+            from .regression import _REG_METRICS
+            return _REG_METRICS
+        return _registry(self.multi)[0]
+
+    def resolve(self, name):
+        if self.kind == "regression":
+            from .regression import resolve_metric
+            return resolve_metric(name)
+        return _resolve_metric(name, self.multi)
+
+    def spec(self, name):
+        return self.store[name]
+
+    def default_metric(self):
+        return {"binary": "Recall", "multiclass": "Balanced Accuracy", "regression": "R2"}[self.kind]
+
+    def models(self):
+        if self.kind == "regression":
+            from .regression import _OPTIONAL as opt, _REG_MODELS
+            return _REG_MODELS, opt
+        return _MODELS, _OPTIONAL
+
+    def pipeline(self, mid, seed, preprocessor):
+        if self.kind == "regression":
+            steps = [("model", self.models()[0][mid].factory(seed))]
+            if preprocessor is not None:
+                steps.insert(0, ("preprocessor", clone(preprocessor)))
+            return Pipeline(steps), "none"
+        return _pipeline(mid, seed, self.class_weight, self.w01, preprocessor)
+
+    def score(self, model, X, y, metrics):
+        if self.kind == "regression":
+            from .regression import score
+            return score(model, X, y, metrics)
+        return _score_model(model, X, y, metrics, self.multi, len(self.classes))
+
+    def splitter(self, folds, seed):
+        from sklearn.model_selection import KFold
+
+        cls = KFold if self.kind == "regression" else StratifiedKFold
+        return list(cls(n_splits=folds, shuffle=True, random_state=seed).split(self.X, self.y))
+
+    def header(self, extra):
+        if self.kind == "regression":
+            print(f"Regression (n = {len(self.y)}) | {extra}")
+        else:
+            _header(self.pos_label, self.weights, self.class_weight, extra, self.classes)
+
+
+def _context(X, y, task, pos_label, preprocessor, class_weight, min_per_class=1) -> _Ctx:
+    ys = pd.Series(y).reset_index(drop=True)
+    if _is_regression(ys, task):
+        Xd = X if isinstance(X, pd.DataFrame) else pd.DataFrame(X)
+        if len(Xd) != len(ys):
+            raise ValueError(f"X tiene {len(Xd)} filas e y tiene {len(ys)}.")
+        if ys.isna().any():
+            raise ValueError("La respuesta tiene valores perdidos; elimínalos antes de entrenar.")
+        if not pd.api.types.is_numeric_dtype(ys):
+            raise ValueError("En regresión la respuesta debe ser numérica.")
+        if class_weight:
+            raise ValueError("En regresión no hay pesos de clase. Quita class_weight=True.")
+        if pos_label is not None:
+            raise ValueError("pos_label solo tiene sentido en clasificación binaria.")
+        Xd = Xd.reset_index(drop=True)
+        _check_numeric_X(Xd, preprocessor)
+        return _Ctx("regression", Xd, ys.to_numpy(dtype=float), [])
+    if task == "classification" and pd.api.types.is_float_dtype(ys) and ys.nunique() > 20:
+        pass  # el usuario fuerza clasificación
+    Xp, y01, pos_label, weights, w01, sw_all, classes = _prepare(
+        X, ys, pos_label, preprocessor, min_per_class, check_continuous=False)
+    kind = "multiclass" if len(classes) > 2 else "binary"
+    cw, _ = _defaults(kind == "multiclass", class_weight, "x")
+    return _Ctx(kind, Xp, y01, classes, pos_label, weights, w01, sw_all, cw)
 
 
 def _header(pos_label, weights, class_weight, extra, classes=None):
@@ -801,6 +912,7 @@ class ModelComparison:
     models: dict[str, Pipeline]
     errors: dict[str, str] = field(default_factory=dict)
     classes: list = field(default_factory=list)
+    task: str = "binary"
 
     def top(self, n: int = 5) -> list[str]:
         """Identificadores de los ``n`` primeros modelos de la tabla (para ``cv_models``)."""
@@ -824,11 +936,12 @@ def compare_models(
     class_weight: bool | None = None,
     pos_label=None,
     preprocessor=None,
+    task: str | None = None,
     show: bool = True,
     errors: str = "ignore",
     verbose: bool = False,
 ) -> ModelComparison:
-    """Entrena los modelos de clasificación con toda la muestra de entrenamiento.
+    """Entrena los modelos de clasificación o regresión con toda la muestra de entrenamiento.
 
     Comparación inicial, sin pliegues: cada modelo se entrena con sus
     hiperparámetros por defecto con ``X`` e ``y`` completos (por ejemplo, el
@@ -845,6 +958,10 @@ def compare_models(
     Con más de dos clases no se usan pesos, se usan las métricas de
     ``list_multiclass_metrics`` (promedios *macro*) y se ordena por Balanced
     Accuracy, que da el mismo peso a todas las clases.
+
+    En regresión (respuesta numérica continua) se usan los modelos de
+    ``list_regression_models`` y las métricas de ``list_regression_metrics``,
+    y se ordena por R2.
 
     Parameters
     ----------
@@ -877,6 +994,10 @@ def compare_models(
     preprocessor : transformer, optional
         Preprocesado que se coloca delante de cada modelo (por ejemplo
         ``preproces_df(...).pipeline``; se clona sin lo aprendido).
+    task : {"classification", "regression"}, optional
+        Tipo de problema. Por defecto se deduce de ``y``: regresión si es
+        numérica con más de 20 valores distintos; clasificación si es factor,
+        texto, booleana o numérica con pocos valores.
     show : bool
         Mostrar la tabla (en Jupyter, como tabla HTML).
     errors : {"ignore", "raise"}
@@ -893,57 +1014,58 @@ def compare_models(
     """
     if errors not in ("ignore", "raise"):
         raise ValueError("errors debe ser 'ignore' o 'raise'.")
-    X, y01, pos_label, weights, w01, sw_all, classes = _prepare(X, y, pos_label, preprocessor)
-    multi, k = len(classes) > 2, len(classes)
-    ids = _model_ids(models, exclude)
-    class_weight, sort = _defaults(multi, class_weight, sort)
-    sort = _resolve_metric(sort, multi)
-    store = _registry(multi)[0]
-    chosen = list(store) if metrics is None else [_resolve_metric(m, multi) for m in metrics]
+    ctx = _context(X, y, task, pos_label, preprocessor, class_weight)
+    X, y01 = ctx.X, ctx.y
+    registry = ctx.models()
+    ids = _model_ids(models, exclude, registry)
+    sort = ctx.resolve(sort or ctx.default_metric())
+    chosen = list(ctx.store) if metrics is None else [ctx.resolve(m) for m in metrics]
     chosen = list(dict.fromkeys(chosen))
     if sort not in chosen:
         chosen.insert(0, sort)
 
     rows, fitted, failures, weighting = [], {}, {}, {}
     for mid in ids:
-        pipe, how = _pipeline(mid, seed, class_weight, w01, preprocessor)
+        pipe, how = ctx.pipeline(mid, seed, preprocessor)
         weighting[mid] = how
         start = time.perf_counter()
         try:
-            model = _fit(pipe, X, y01, sw_all if how == "sample_weight" else None)
-            row = _score_model(model, X, y01, chosen, multi, k)
+            model = _fit(pipe, X, y01, ctx.sw_all if how == "sample_weight" else None)
+            row = ctx.score(model, X, y01, chosen)
         except Exception as exc:  # noqa: BLE001
             if errors == "raise":
                 raise
             failures[mid] = f"{type(exc).__name__}: {exc}"
             continue
-        row = {"ID": mid, "Model": _MODELS[mid].name, **row,
+        row = {"ID": mid, "Model": registry[0][mid].name, **row,
                "Time (s)": round(time.perf_counter() - start, 2)}
         rows.append(row)
         fitted[mid] = model
         if verbose:
-            print(f"[ml4legos] {_MODELS[mid].name}: {sort} = {row[sort]:.4f}")
+            print(f"[ml4legos] {registry[0][mid].name}: {sort} = {row[sort]:.4f}")
     if not rows:
         raise RuntimeError(f"No se ha podido entrenar ningún modelo. Errores: {failures}")
 
-    asc = not _spec(sort, multi).greater_is_better
+    asc = not ctx.spec(sort).greater_is_better
     table = (pd.DataFrame(rows).set_index("ID")
              .sort_values(sort, ascending=asc, na_position="last").round(4))
     result = ModelComparison(
-        table=table, sort=sort, metrics=chosen, pos_label=pos_label,
-        class_weights=weights if class_weight else None,
+        table=table, sort=sort, metrics=chosen, pos_label=ctx.pos_label,
+        class_weights=ctx.weights if ctx.class_weight else None,
         weighting=pd.Series(weighting, name="Class weights"), models=fitted, errors=failures,
-        classes=classes,
+        classes=ctx.classes, task=ctx.kind,
     )
     if show:
         from .eda import _show_table
 
-        _header(pos_label, weights, class_weight, f"training sample (n = {len(y01)}), no folds", classes)
+        ctx.header(f"training sample (n = {len(y01)}), no folds")
         _show_table(table, f"Model comparison on the training sample, sorted by {sort}")
         _report_failures(failures)
         nan_cols = [c for c in chosen if table[c].isna().any()]
         if nan_cols:
-            print(f"\nNaN: the model does not provide probabilities for {nan_cols}.")
+            why = ("not defined for these values" if ctx.kind == "regression"
+                   else "the model does not provide probabilities")
+            print(f"\nNaN ({why}): {nan_cols}.")
     return result
 
 
@@ -987,6 +1109,7 @@ class CVResult:
     errors: dict[str, str] = field(default_factory=dict)
     figure: object = None
     classes: list = field(default_factory=list)
+    task: str = "binary"
 
     def plot(self, ax=None, show_folds: bool = True):
         """Gráfico ordenado de la métrica con el intervalo de confianza de cada modelo.
@@ -1023,7 +1146,7 @@ class CVResult:
         k = self.folds.shape[1]
         ax.set_title(f"{self.metric} by model ({k}-fold cross-validation, {self.confidence:.0%} CI)")
         ax.grid(axis="x", alpha=0.3)
-        greater = _spec(self.metric, len(self.classes) > 2).greater_is_better
+        greater = _Ctx(self.task, None, None, self.classes).spec(self.metric).greater_is_better
         ax.legend(loc="lower right" if greater else "lower left",
                   fontsize=8)
         ax.figure.tight_layout()
@@ -1036,9 +1159,9 @@ class CVResult:
         return self.table._repr_html_()
 
 
-def _cv_fold(pipe, X, y01, train, test, sw, metric, multi=False, k=2):
+def _cv_fold(pipe, X, y01, train, test, sw, metric, ctx):
     model = _fit(pipe, X.iloc[train], y01[train], None if sw is None else sw[train])
-    return _score_model(model, X.iloc[test], y01[test], [metric], multi, k)[metric]
+    return ctx.score(model, X.iloc[test], y01[test], [metric])[metric]
 
 
 def cv_models(
@@ -1052,13 +1175,18 @@ def cv_models(
     class_weight: bool | None = None,
     pos_label=None,
     confidence: float = 0.95,
+    task: str | None = None,
     plot: bool = True,
     show: bool = True,
     n_jobs: int | None = None,
     errors: str = "ignore",
     verbose: bool = False,
 ) -> CVResult:
-    """Validación cruzada estratificada de los modelos para una métrica.
+    """Validación cruzada de los modelos para una métrica.
+
+    En clasificación los pliegues son estratificados; en regresión, aleatorios
+    (``KFold`` con barajado). La métrica por defecto es Recall en binaria,
+    Balanced Accuracy en multiclase y R2 en regresión.
 
     Cada modelo se entrena ``folds`` veces con sus hiperparámetros por defecto
     y los mismos pesos de clase que en ``compare_models``, y se evalúa solo la
@@ -1100,6 +1228,10 @@ def cv_models(
         minoritaria.
     confidence : float
         Nivel de confianza de los intervalos (0.95 por defecto).
+    task : {"classification", "regression"}, optional
+        Tipo de problema. Por defecto se deduce de ``y``: regresión si es
+        numérica con más de 20 valores distintos; clasificación si es factor,
+        texto, booleana o numérica con pocos valores.
     plot : bool
         Crear el gráfico de intervalos de confianza.
     show : bool
@@ -1127,23 +1259,23 @@ def cv_models(
     if int(folds) < 2:
         raise ValueError("folds debe ser al menos 2.")
     folds = int(folds)
-    X, y01, pos_label, weights, w01, sw_all, classes = _prepare(X, y, pos_label, preprocessor, folds)
-    multi, k = len(classes) > 2, len(classes)
-    ids = _model_ids(models)
-    class_weight, metric = _defaults(multi, class_weight, metric)
-    metric = _resolve_metric(metric, multi)
-    spec_m = _spec(metric, multi)
-    splits = list(StratifiedKFold(n_splits=folds, shuffle=True, random_state=seed).split(X, y01))
+    ctx = _context(X, y, task, pos_label, preprocessor, class_weight, folds)
+    X, y01 = ctx.X, ctx.y
+    registry = ctx.models()
+    ids = _model_ids(models, None, registry)
+    metric = ctx.resolve(metric or ctx.default_metric())
+    spec_m = ctx.spec(metric)
+    splits = ctx.splitter(folds, seed)
 
     fold_values, times, failures, weighting = {}, {}, {}, {}
     for mid in ids:
-        pipe, how = _pipeline(mid, seed, class_weight, w01, preprocessor)
+        pipe, how = ctx.pipeline(mid, seed, preprocessor)
         weighting[mid] = how
-        sw = sw_all if how == "sample_weight" else None
+        sw = ctx.sw_all if how == "sample_weight" else None
         start = time.perf_counter()
         try:
             vals = Parallel(n_jobs=n_jobs)(
-                delayed(_cv_fold)(pipe, X, y01, tr, te, sw, metric, multi, k) for tr, te in splits
+                delayed(_cv_fold)(pipe, X, y01, tr, te, sw, metric, ctx) for tr, te in splits
             )
         except Exception as exc:  # noqa: BLE001
             if errors == "raise":
@@ -1153,7 +1285,7 @@ def cv_models(
         fold_values[mid] = vals
         times[mid] = round(time.perf_counter() - start, 2)
         if verbose:
-            print(f"[ml4legos] {_MODELS[mid].name}: {metric} = {np.nanmean(vals):.4f}")
+            print(f"[ml4legos] {registry[0][mid].name}: {metric} = {np.nanmean(vals):.4f}")
     if not fold_values:
         raise RuntimeError(f"No se ha podido evaluar ningún modelo. Errores: {failures}")
 
@@ -1166,7 +1298,7 @@ def cv_models(
     if spec_m.bounds is not None:
         lower, upper = lower.clip(*spec_m.bounds), upper.clip(*spec_m.bounds)
     table = pd.DataFrame({
-        "Model": [_MODELS[m].name for m in folds_df.index], "Mean": mean, "SD": sd,
+        "Model": [registry[0][m].name for m in folds_df.index], "Mean": mean, "SD": sd,
         "Lower": lower, "Upper": upper, "Folds": k, "Time (s)": pd.Series(times),
     })
     table.index.name = "ID"
@@ -1175,19 +1307,23 @@ def cv_models(
     folds_df = folds_df.loc[table.index].round(4)
 
     result = CVResult(
-        table=table, folds=folds_df, metric=metric, confidence=confidence, pos_label=pos_label,
-        class_weights=weights if class_weight else None,
-        weighting=pd.Series(weighting, name="Class weights"), errors=failures, classes=classes,
+        table=table, folds=folds_df, metric=metric, confidence=confidence, pos_label=ctx.pos_label,
+        class_weights=ctx.weights if ctx.class_weight else None,
+        weighting=pd.Series(weighting, name="Class weights"), errors=failures, classes=ctx.classes,
+        task=ctx.kind,
     )
     if show:
         from .eda import _show_table
 
         prep = "preprocessing fitted in each fold" if preprocessor is not None else "no preprocessing step"
-        _header(pos_label, weights, class_weight, f"{folds}-fold stratified CV, {prep}", classes)
+        cvname = f"{folds}-fold CV" if ctx.kind == "regression" else f"{folds}-fold stratified CV"
+        ctx.header(f"{cvname}, {prep}")
         _show_table(table, f"{metric}: mean, SD and {confidence:.0%} CI over {folds} folds")
         _report_failures(failures)
         if table["Mean"].isna().any():
-            print(f"\nNaN: the model does not provide probabilities for {metric}.")
+            why = ("not defined for these values" if ctx.kind == "regression"
+                   else "the model does not provide probabilities")
+            print(f"\nNaN ({why}): {metric}.")
     if plot:
         import matplotlib.pyplot as plt
 

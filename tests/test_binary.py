@@ -112,8 +112,8 @@ def test_errors(data):
         compare_models(X, y, models=["nope"], show=False)
     with pytest.raises(ValueError, match="Métrica"):
         cv_models(X, y, metric="nope", show=False)
-    with pytest.raises(ValueError, match="continua"):
-        compare_models(X, pd.Series(np.linspace(0, 1, 300)), show=False)
+    with pytest.raises(ValueError, match="pesos de clase"):
+        compare_models(X, pd.Series(np.linspace(0, 1, 300)), class_weight=True, show=False)
 
 
 def test_custom_metric(data):
@@ -177,3 +177,50 @@ def test_cv_models_multiclass(multi):
     assert d.metric == "Balanced Accuracy" and d.class_weights is None
     b = cv_models(X, y, models=["ridge"], metric="Brier", folds=3, seed=0, show=False, plot=False)
     assert 0 <= b.table.loc["ridge", "Mean"] <= 2
+
+
+# --------------------------------------------------------------------------- regresión
+@pytest.fixture
+def reg_data():
+    from sklearn.datasets import make_regression
+
+    X, y = make_regression(n_samples=200, n_features=5, noise=10, random_state=0)
+    return pd.DataFrame(X, columns=[f"x{i}" for i in range(5)]), pd.Series(y + 500, name="y")
+
+
+def test_regression_catalogs():
+    from ml4legos import list_regression_metrics, list_regression_models
+
+    models = list_regression_models()
+    for mid in ["lr", "ridge", "lasso", "enet", "knn", "svr_rbf", "dt", "rf", "gbr", "hgb"]:
+        assert mid in models.index
+    assert {"MAE", "RMSE", "R2", "MAPE"} <= set(list_regression_metrics().index)
+
+
+def test_compare_models_regression(reg_data):
+    X, y = reg_data
+    res = compare_models(X, y, models=["lr", "ridge", "dt", "knn"], seed=0, show=False)
+    assert res.task == "regression" and res.sort == "R2"
+    assert res.table["R2"].is_monotonic_decreasing
+    assert res.table.loc["dt", "R2"] == 1.0 and res.table.loc["dt", "MAE"] == 0.0
+    sel = compare_models(X, y, models=["lr", "dt"], sort="neg_root_mean_squared_error",
+                         metrics=["MAE"], show=False)
+    assert sel.sort == "RMSE" and sel.table["RMSE"].is_monotonic_increasing
+    assert list(sel.table.columns) == ["Model", "RMSE", "MAE", "Time (s)"]
+
+
+def test_cv_models_regression(reg_data):
+    X, y = reg_data
+    res = cv_models(X, y, models=["lr", "dt", "knn"], seed=0, show=False)
+    assert res.task == "regression" and res.metric == "R2" and res.folds.shape == (3, 10)
+    assert (res.table["Upper"] <= 1).all()
+    r = cv_models(X, y, models=["lr", "dt"], metric="RMSE", folds=4, seed=0, show=False)
+    assert r.table["Mean"].is_monotonic_increasing and (r.table["Lower"] >= 0).all()
+    assert r.figure.axes[0].get_xlabel() == "RMSE"
+
+
+def test_task_override():
+    X = pd.DataFrame({"x": np.arange(100.0)})
+    y = pd.Series(np.arange(100) % 3)  # números enteros con 3 valores: clasificación
+    assert compare_models(X, y, models=["lr"], show=False).task == "multiclass"
+    assert compare_models(X, y, models=["lr"], task="regression", show=False).task == "regression"
