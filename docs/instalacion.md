@@ -43,6 +43,7 @@ pytest                                              # comprueba que todo funcion
 | `boosting` | xgboost, lightgbm, catboost | modelos de *boosting* en `compare_models` y `cv_models` |
 | `manifold` | umap-learn | UMAP en reducción de dimensión |
 | `timeseries` | statsmodels | modelos ETS y ARIMA en series temporales |
+| `tuning` | optuna | búsqueda bayesiana en `optimize_model` (`method="bayes"`) |
 | `all` | todo lo anterior | |
 | `docs` | mkdocs-material, mkdocstrings | generar esta documentación |
 

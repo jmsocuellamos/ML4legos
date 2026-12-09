@@ -48,6 +48,13 @@ from .regression import (
     register_regression_model,
 )
 from .training import ENSEMBLE_METHODS, TrainedModel, model_ensemble, model_train
+from .tuning import (
+    SEARCH_METHODS,
+    OptimizationResult,
+    list_search_spaces,
+    optimize_model,
+    search_space,
+)
 from .projection import (
     Projection,
     biplot,
@@ -67,6 +74,11 @@ from .workflow import Classification, Clustering, DimensionalityReduction, Regre
 __version__ = "0.1.0"
 
 __all__ = [
+    "SEARCH_METHODS",
+    "OptimizationResult",
+    "list_search_spaces",
+    "optimize_model",
+    "search_space",
     "ENSEMBLE_METHODS",
     "TrainedModel",
     "model_ensemble",

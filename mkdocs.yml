@@ -72,6 +72,7 @@ nav:
       - Clasificación binaria y multiclase: referencia/binaria.md
       - Regresión: referencia/regresion.md
       - Entrenar y combinar modelos: referencia/entrenamiento.md
+      - Optimizar hiperparámetros: referencia/optimizacion.md
       - Comparar modelos: referencia/comparar.md
       - Modelos y métricas: referencia/catalogo.md
       - Flujos por tarea: referencia/flujos.md

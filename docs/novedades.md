@@ -4,6 +4,11 @@ Registro de las funciones que se van incorporando a la librería, de la más rec
 
 ## 2026-12-09
 
+- **Nueva** [`optimize_model`](referencia/optimizacion.md): optimiza los hiperparámetros de un modelo
+  entrenado por validación cruzada con búsqueda en rejilla, aleatoria, por mitades sucesivas o bayesiana
+  (Optuna), y compara el modelo de partida con el optimizado. `model_train` admite `params=` para
+  entrenar el modelo con los hiperparámetros encontrados. Nuevo extra `tuning` (Optuna).
+
 - **Nuevas** [`model_train` y `model_ensemble`](referencia/entrenamiento.md): entrenar el modelo elegido
   (del catálogo o un estimador propio) y combinar modelos por votación o stacking, con las métricas de
   cada modelo y de la combinación. `cv_models` admite ahora modelos entrenados y combinaciones.

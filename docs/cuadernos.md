@@ -7,7 +7,8 @@ Hay un cuaderno completo por cada conjunto de datos, con todo el proceso en orde
 **1)** instalación de la librería, **2)** carga de los datos, **3)** análisis descriptivo preliminar
 (`dea_df`), **4)** división de la muestra (`split_sample`), **5)** preprocesado (`preproces_df`) y
 **6)** entrenamiento y comparación de modelos (`compare_models` y `cv_models`) y **7)** entrenamiento del
-modelo elegido y combinación de modelos (`model_train` y `model_ensemble`).
+modelo elegido y combinación de modelos (`model_train` y `model_ensemble`) y **8)** optimización de
+hiperparámetros (`optimize_model`).
 
 | Cuaderno | Datos | Problema | Colab |
 |---|---|---|---|

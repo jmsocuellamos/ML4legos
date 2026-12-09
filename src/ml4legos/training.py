@@ -221,6 +221,7 @@ def model_train(
     pos_label=None,
     task: str | None = None,
     metrics: list[str] | None = None,
+    params: dict | None = None,
     show: bool = True,
 ) -> TrainedModel:
     """Entrena el modelo indicado con la muestra de entrenamiento.
@@ -259,6 +260,9 @@ def model_train(
         Tipo de problema; por defecto se deduce de ``y``.
     metrics : list of str, optional
         Métricas que se calculan sobre la muestra de entrenamiento. Por defecto, todas.
+    params : dict, optional
+        Hiperparámetros que cambian los valores por defecto (nombres de
+        scikit-learn, sin prefijo), por ejemplo los de ``optimize_model(...).params``.
     show : bool
         Mostrar las métricas.
 
@@ -282,6 +286,12 @@ def model_train(
         pipe = Pipeline(steps)
     else:
         raise ValueError("model debe ser un identificador del catálogo o un estimador de scikit-learn.")
+    if params:
+        valid = pipe.named_steps["model"].get_params(deep=True)
+        unknown = [p for p in params if p not in valid]
+        if unknown:
+            raise ValueError(f"Hiperparámetros desconocidos para {name}: {unknown}.")
+        pipe.set_params(**{f"model__{k}": v for k, v in params.items()})
 
     start = time.perf_counter()
     fitted = _fit(pipe, ctx.X, ctx.y, ctx.sw_all if how == "sample_weight" else None)
