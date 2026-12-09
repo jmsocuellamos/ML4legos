@@ -430,15 +430,19 @@ def _factor_factor(df, pred, target, plot):
 
         fig, (ax_s, ax_h) = plt.subplots(1, 2, figsize=(min(18, 6 + 0.9 * len(rows) + 0.9 * len(cols) + 4), 4.8),
                                          gridspec_kw={"width_ratios": [1.2, 1]})
-        cmap = plt.get_cmap("tab10" if len(cols) <= 10 else "tab20")
+        # tonos azules, del claro al oscuro, uno por nivel del objetivo
+        blues = plt.get_cmap("Blues")
+        shades = [blues(0.3 + 0.6 * j / max(1, len(cols) - 1)) for j in range(len(cols))]
         bottom = np.zeros(len(rows))
         pos = np.arange(len(rows))
         for j, c in enumerate(cols):
             vals = row_pct[c].fillna(0).values
-            ax_s.bar(pos, vals, bottom=bottom, color=cmap(j % cmap.N), edgecolor="white", label=str(c))
+            ax_s.bar(pos, vals, bottom=bottom, color=shades[j], edgecolor="white", label=str(c))
             for x, v, b in zip(pos, vals, bottom):
                 if v >= 4:
-                    ax_s.text(x, b + v / 2, f"{v:.1f}%", ha="center", va="center", fontsize=8)
+                    dark = 0.3 + 0.6 * j / max(1, len(cols) - 1) > 0.6
+                    ax_s.text(x, b + v / 2, f"{v:.1f}%", ha="center", va="center", fontsize=8,
+                              color="white" if dark else "black")
             bottom += vals
         ax_s.set_xticks(pos, [f"{r}\n(n={n})" for r, n in zip(rows, counts.sum(axis=1))])
         ax_s.set_ylabel(f"Percent of {target} within {pred} (%)")
@@ -451,21 +455,16 @@ def _factor_factor(df, pred, target, plot):
         ax_s.set_title(f"{target} by {pred} (row percentages){sub}")
         ax_s.spines[["top", "right"]].set_visible(False)
 
-        # Mapa de calor: % del total en cada casilla y residuos estandarizados como color
-        if expected is not None:
-            resid = (counts - expected) / np.sqrt(np.where(expected > 0, expected, np.nan))
-            lim = max(2.0, float(np.nanmax(np.abs(resid.values))))
-            im = ax_h.imshow(resid.values.T, cmap="RdBu_r", vmin=-lim, vmax=lim, aspect="auto")
-            fig.colorbar(im, ax=ax_h, label="Pearson residual")
-            title_h = f"Contingency table {pred} x {target}\n(count, % of total; color = residual)"
-        else:
-            im = ax_h.imshow(counts.values.T, cmap="Blues", aspect="auto")
-            title_h = f"Contingency table {pred} x {target}\n(count, % of total)"
+        # Mapa de calor en tonos azules: número de casos y % de cada nivel del objetivo dentro de cada
+        # nivel de la predictora (porcentajes por fila de la tabla de contingencia)
+        pct = row_pct.fillna(0)
+        im = ax_h.imshow(pct.values.T, cmap="Blues", vmin=0, vmax=100, aspect="auto")
+        fig.colorbar(im, ax=ax_h, label=f"% within {pred}")
+        title_h = f"Contingency table {pred} x {target}\n(count and % within each level of {pred})"
         for i in range(len(rows)):
             for j in range(len(cols)):
-                dark = expected is not None and abs(resid.iat[i, j]) > 0.6 * lim
-                ax_h.text(i, j, f"{counts.iat[i, j]}\n{total_pct.iat[i, j]:.1f}%", ha="center", va="center",
-                          fontsize=8, color="white" if dark else "black")
+                ax_h.text(i, j, f"{counts.iat[i, j]}\n{pct.iat[i, j]:.1f}%", ha="center", va="center",
+                          fontsize=8, color="white" if pct.iat[i, j] > 60 else "black")
         # Objetivo en el eje y y predictora en el eje x, como en el resto de gráficos.
         ax_h.set_xticks(range(len(rows)), [str(r) for r in rows])
         ax_h.set_yticks(range(len(cols)), [str(c) for c in cols])
@@ -508,7 +507,7 @@ def dea_df(
          Kruskal-Wallis, gráfico de medias ± desviación típica y de cajas;
        - factor vs factor: tabla de contingencia con porcentajes por fila, test
          ji-cuadrado con la V de Cramer, gráfico de barras apiladas al 100 % y
-         mapa de calor de la tabla coloreado por los residuos.
+         mapa de calor de la tabla en tonos azules (% dentro de cada nivel de la predictora).
 
     Los tipos de las columnas deben estar asignados antes: numéricas con dtype
     numérico y factores con dtype ``category``, ``object``, ``string`` o ``bool``.

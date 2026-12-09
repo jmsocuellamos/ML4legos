@@ -14,7 +14,7 @@ Análisis exploratorio del DataFrame respecto de su variable objetivo. Módulo `
 | numérico | numérica | Pearson y Spearman | Dispersión con recta ajustada |
 | numérico | factor | Resumen por nivel, ANOVA, Kruskal-Wallis | Cajas verticales |
 | factor | numérica | Resumen por nivel, ANOVA, Kruskal-Wallis | Cajas horizontales |
-| factor | factor | Contingencia con % de fila, ji-cuadrado, V de Cramer | Barras apiladas al 100 % y mapa de calor de residuos |
+| factor | factor | Contingencia con % de fila, ji-cuadrado, V de Cramer | Barras apiladas al 100 % y mapa de calor en tonos azules |
 
 ::: ml4legos.eda.dea_df
 
