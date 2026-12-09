@@ -2,7 +2,8 @@
 
 Las funciones detectan el número de clases de la respuesta: con dos usan las
 métricas binarias (``list_binary_metrics``, clase positiva = minoritaria) y con
-más de dos las multiclase (``list_multiclass_metrics``, promedios *macro*).
+más de dos las multiclase (``list_multiclass_metrics``, promedios *macro*), sin
+pesos de clase y con Balanced Accuracy como métrica por defecto.
 
 Dos pasos:
 
@@ -18,9 +19,10 @@ Dos pasos:
 
 Pesos de clase
 --------------
-Por defecto la categoría mayoritaria recibe peso 1 y cada una de las demás
-``n_mayoritaria / n_k`` (con dos clases, ``a = n_mayoritaria / n_minoritaria``
-para la minoritaria). Según el modelo, el peso se aplica así:
+En clasificación binaria, por defecto la categoría mayoritaria recibe peso 1 y la
+minoritaria ``a = n_mayoritaria / n_minoritaria``. En multiclase no se usan
+pesos (la métrica por defecto, Balanced Accuracy, ya trata igual a todas las
+clases). Según el modelo, el peso se aplica así:
 
 * ``class_weight`` (o ``class_weights`` en CatBoost) cuando el modelo lo admite.
 * ``sample_weight`` en ``fit`` cuando el modelo no tiene ``class_weight``
@@ -733,6 +735,18 @@ def _pipeline(mid, seed, class_weight, w01, preprocessor):
     return Pipeline(steps), how
 
 
+def _defaults(multi, class_weight, chosen_metric):
+    """Pesos y métrica por defecto según el número de clases."""
+    if multi:
+        if class_weight:
+            raise ValueError(
+                "En clasificación multiclase no se usan pesos de clase: la métrica por defecto, "
+                "Balanced Accuracy, ya da el mismo peso a todas las clases. Quita class_weight=True."
+            )
+        return False, chosen_metric or "Balanced Accuracy"
+    return (True if class_weight is None else bool(class_weight)), chosen_metric or "Recall"
+
+
 def _header(pos_label, weights, class_weight, extra, classes=None):
     wtxt = ", ".join(f"{k}: {v:.4g}" for k, v in weights.items())
     first = (f"Positive class: {pos_label}" if classes is None or len(classes) == 2
@@ -804,10 +818,10 @@ def compare_models(
     y,
     models: list[str] | None = None,
     exclude: list[str] | None = None,
-    sort: str = "Recall",
+    sort: str | None = None,
     metrics: list[str] | None = None,
     seed: int | None = None,
-    class_weight: bool = True,
+    class_weight: bool | None = None,
     pos_label=None,
     preprocessor=None,
     show: bool = True,
@@ -823,13 +837,14 @@ def compare_models(
     adaptan mucho a los datos (árboles, vecinos...); para estimar el
     comportamiento con datos nuevos usa después ``cv_models``.
 
-    Salvo ``class_weight=False``, la clase mayoritaria recibe peso 1 y cada una
-    de las demás ``n_mayoritaria / n_k`` (con dos clases, la minoritaria pesa
-    ``a = n_mayoritaria / n_minoritaria``); ver ``list_binary_models`` para cómo
-    se aplica en cada modelo.
+    Con dos clases, salvo ``class_weight=False``, la mayoritaria recibe peso 1 y
+    la minoritaria ``a = n_mayoritaria / n_minoritaria`` (ver
+    ``list_binary_models`` para cómo se aplica en cada modelo), se usan las
+    métricas de ``list_binary_metrics`` y se ordena por Recall.
 
-    Con dos clases se usan las métricas de ``list_binary_metrics``; con más de
-    dos, las de ``list_multiclass_metrics`` (promedios *macro*).
+    Con más de dos clases no se usan pesos, se usan las métricas de
+    ``list_multiclass_metrics`` (promedios *macro*) y se ordena por Balanced
+    Accuracy, que da el mismo peso a todas las clases.
 
     Parameters
     ----------
@@ -845,14 +860,17 @@ def compare_models(
         Modelos que se quitan de la lista.
     sort : str
         Métrica para ordenar la tabla (ver ``list_binary_metrics`` o
-        ``list_multiclass_metrics``). Por defecto ``"Recall"``. Se admiten
+        ``list_multiclass_metrics``). Por defecto ``"Recall"`` con dos clases y
+        ``"Balanced Accuracy"`` con más de dos. Se admiten
         nombres de scikit-learn como ``"roc_auc"``.
     metrics : list of str, optional
         Métricas que aparecen en la tabla. Por defecto, todas.
     seed : int, optional
         Semilla de los modelos aleatorios.
-    class_weight : bool
-        Aplicar los pesos de clase.
+    class_weight : bool, optional
+        Solo con dos clases: aplicar los pesos de clase (por defecto sí). En
+        clasificación multiclase no se usan pesos: la métrica por defecto,
+        Balanced Accuracy, ya da el mismo peso a todas las clases.
     pos_label : optional
         Solo con dos clases: etiqueta de la clase positiva (la que miden
         Recall, Precision...). Por defecto, la clase minoritaria.
@@ -878,6 +896,7 @@ def compare_models(
     X, y01, pos_label, weights, w01, sw_all, classes = _prepare(X, y, pos_label, preprocessor)
     multi, k = len(classes) > 2, len(classes)
     ids = _model_ids(models, exclude)
+    class_weight, sort = _defaults(multi, class_weight, sort)
     sort = _resolve_metric(sort, multi)
     store = _registry(multi)[0]
     chosen = list(store) if metrics is None else [_resolve_metric(m, multi) for m in metrics]
@@ -1026,11 +1045,11 @@ def cv_models(
     X: pd.DataFrame,
     y,
     models=None,
-    metric: str = "Recall",
+    metric: str | None = None,
     folds: int = 10,
     seed: int | None = None,
     preprocessor=None,
-    class_weight: bool = True,
+    class_weight: bool | None = None,
     pos_label=None,
     confidence: float = 0.95,
     plot: bool = True,
@@ -1063,7 +1082,8 @@ def cv_models(
         ``compare_models`` (se usan sus modelos). Por defecto, todos.
     metric : str
         Métrica a evaluar (ver ``list_binary_metrics`` o
-        ``list_multiclass_metrics``). Por defecto ``"Recall"``.
+        ``list_multiclass_metrics``). Por defecto ``"Recall"`` con dos clases y
+        ``"Balanced Accuracy"`` con más de dos.
     folds : int
         Número de pliegues (10 por defecto).
     seed : int, optional
@@ -1071,8 +1091,10 @@ def cv_models(
     preprocessor : transformer, optional
         Preprocesado que se ajusta dentro de cada pliegue, por ejemplo
         ``preproces_df(...).pipeline`` (se clona sin lo aprendido).
-    class_weight : bool
-        Aplicar los pesos de clase.
+    class_weight : bool, optional
+        Solo con dos clases: aplicar los pesos de clase (por defecto sí). En
+        clasificación multiclase no se usan pesos: la métrica por defecto,
+        Balanced Accuracy, ya da el mismo peso a todas las clases.
     pos_label : optional
         Solo con dos clases: etiqueta de la clase positiva. Por defecto, la
         minoritaria.
@@ -1108,6 +1130,7 @@ def cv_models(
     X, y01, pos_label, weights, w01, sw_all, classes = _prepare(X, y, pos_label, preprocessor, folds)
     multi, k = len(classes) > 2, len(classes)
     ids = _model_ids(models)
+    class_weight, metric = _defaults(multi, class_weight, metric)
     metric = _resolve_metric(metric, multi)
     spec_m = _spec(metric, multi)
     splits = list(StratifiedKFold(n_splits=folds, shuffle=True, random_state=seed).split(X, y01))

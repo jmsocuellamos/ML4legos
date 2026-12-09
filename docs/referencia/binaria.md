@@ -7,7 +7,8 @@ las métricas que correspondan. Módulo
 
 1. **`compare_models`**: entrena todos los modelos (o los de una lista) con sus hiperparámetros por
    defecto con **toda la muestra de entrenamiento**, sin pliegues, y da una tabla con los modelos en las
-   filas y las métricas en las columnas, ordenada por Recall (o la métrica elegida). Las métricas se
+   filas y las métricas en las columnas, ordenada por Recall en binaria, Balanced Accuracy en multiclase
+   (o la métrica elegida). Las métricas se
    calculan sobre la propia muestra de entrenamiento: son medidas de ajuste, optimistas en los modelos
    que memorizan los datos (un árbol sin podar acierta el 100 %).
 2. **`cv_models`**: validación cruzada estratificada (10 pliegues por defecto) de **una sola métrica**,
@@ -64,7 +65,7 @@ XGBoost, LightGBM y CatBoost se instalan con `pip install "ml4legos[boosting]"`.
 
 ## Pesos de clase
 
-Con `class_weight=True` (por defecto) la clase mayoritaria recibe peso 1 y la minoritaria
+Solo en clasificación binaria. Con `class_weight=True` (por defecto) la clase mayoritaria recibe peso 1 y la minoritaria
 $a = n_{\text{mayoritaria}} / n_{\text{minoritaria}}$ (función `binary_class_weights`). LDA, QDA y
 Naive Bayes, que no admiten pesos, usan como probabilidades a priori la proporción de cada clase en la
 muestra de entrenamiento. K vecinos se entrena sin pesos.
@@ -93,12 +94,15 @@ Las SVM no calculan probabilidades: AUC y PR-AUC usan su `decision_function` y B
 ## Clasificación multiclase
 
 Con más de dos clases se usan los mismos modelos (con `liblinear` cambiado a `saga` en Lasso, porque
-`liblinear` solo admite dos clases) y estas métricas (`list_multiclass_metrics()`):
+`liblinear` solo admite dos clases), **sin pesos de clase**, y la métrica por defecto, tanto en
+`compare_models` como en `cv_models`, es **Balanced Accuracy**: la media de la sensibilidad de cada clase,
+que ya da el mismo peso a todas las clases sea cual sea su tamaño. Métricas disponibles
+(`list_multiclass_metrics()`):
 
 | Métrica | Qué mide |
 |---|---|
 | Accuracy | Proporción de aciertos |
-| Balanced Accuracy | Media de la sensibilidad de cada clase |
+| Balanced Accuracy | Media de la sensibilidad de cada clase (por defecto, ordena la tabla y se usa en `cv_models`) |
 | Recall | Sensibilidad media de las clases (*macro*); coincide con Balanced Accuracy |
 | Specificity | Especificidad media de las clases (*macro*) |
 | Precision | Precisión media de las clases (*macro*) |
@@ -111,9 +115,9 @@ Con más de dos clases se usan los mismos modelos (con `liblinear` cambiado a `s
 
 Cada métrica por clase se calcula para esa clase frente al resto y luego se promedia sin ponderar
 (*macro*): todas las clases cuentan igual, sea cual sea su tamaño. Las SVM no calculan probabilidades,
-así que AUC, PR-AUC y Brier quedan como NaN. Los pesos de clase generalizan los de la binaria: la clase
-mayoritaria pesa 1 y cada clase $k$ pesa $n_{\text{mayoritaria}} / n_k$ (función `class_weights`). Los
-modelos predicen códigos `0, ..., K-1`; las etiquetas correspondientes están en `.classes`.
+así que AUC, PR-AUC y Brier quedan como NaN. Pasar `class_weight=True` con más de dos clases da un
+error. La función `class_weights` sigue disponible para calcular los pesos $n_{\text{mayoritaria}} / n_k$
+si se quieren usar fuera de estas funciones. Los modelos predicen códigos `0, ..., K-1`; las etiquetas correspondientes están en `.classes`.
 
 ## Intervalos de confianza
 

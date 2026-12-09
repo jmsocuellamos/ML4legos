@@ -5,8 +5,9 @@ Registro de las funciones que se van incorporando a la librería, de la más rec
 ## 2026-12-09
 
 - **Clasificación multiclase**: `compare_models` y `cv_models` admiten respuestas con más de dos clases,
-  con métricas promediadas *macro* (`list_multiclass_metrics`), pesos de clase $n_{\text{may}}/n_k$
-  (`class_weights`) y `register_multiclass_metric`. Nuevo cuaderno `ejemplo_vehiculos_multiclase`.
+  con métricas promediadas *macro* (`list_multiclass_metrics`), **sin pesos de clase** y con
+  **Balanced Accuracy** como métrica por defecto en `compare_models` y `cv_models`;
+  `register_multiclass_metric` para métricas propias. Nuevo cuaderno `ejemplo_vehiculos_multiclase`.
 - **Clasificación binaria** ([referencia](referencia/binaria.md)), en dos funciones:
     - `compare_models`: entrena 19 modelos (o una lista) con sus hiperparámetros por defecto y toda la
       muestra de entrenamiento, sin pliegues, con pesos de clase 1 / (n mayoritaria / n minoritaria); tabla

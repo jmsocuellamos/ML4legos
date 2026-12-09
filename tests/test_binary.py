@@ -153,6 +153,11 @@ def test_compare_models_multiclass(multi):
                          seed=0, show=False)
     assert list(res.table.columns[1:-1]) == list(list_multiclass_metrics().index)
     assert res.classes == ["a", "b", "c"]
+    assert res.sort == "Balanced Accuracy" and res.class_weights is None
+    assert set(res.weighting) == {"none"}
+    assert res.table["Balanced Accuracy"].is_monotonic_decreasing
+    with pytest.raises(ValueError, match="multiclase"):
+        compare_models(X, y, models=["lr"], class_weight=True, show=False)
     assert "lasso" in res.table.index  # liblinear se cambia a saga
     assert np.isnan(res.table.loc["svm_linear", "AUC"])
     # Recall macro = Balanced Accuracy
@@ -168,5 +173,7 @@ def test_cv_models_multiclass(multi):
                     seed=0, show=False)
     assert res.metric == "AUC" and res.folds.shape == (3, 5)
     assert (res.table["Upper"] <= 1).all()
+    d = cv_models(X, y, models=["ridge"], folds=3, seed=0, show=False, plot=False)
+    assert d.metric == "Balanced Accuracy" and d.class_weights is None
     b = cv_models(X, y, models=["ridge"], metric="Brier", folds=3, seed=0, show=False, plot=False)
     assert 0 <= b.table.loc["ridge", "Mean"] <= 2
