@@ -10,6 +10,9 @@ Todo lo que aparece aquí se importa directamente desde `ml4legos`, por ejemplo
 | `preproces_df` | Preprocesar train y test en una llamada (sin fuga): `X`/`y` separados y pipeline ajustado | [Preprocesado](preprocesado.md) |
 | `make_preprocessor` | Preprocesado automático (imputación, escalado, one-hot) como `Pipeline` | [Preprocesado](preprocesado.md) |
 | `build_preprocessor`, `infer_column_types` | Preprocesado con columnas indicadas a mano; detección de tipos | [Preprocesado](preprocesado.md) |
+| `compare_binary_models` | Entrenar y comparar todos los modelos de clasificación binaria (tabla de métricas y gráfico con intervalos de confianza) | [Clasificación binaria](binaria.md) |
+| `list_binary_models`, `list_binary_metrics` | Modelos y métricas disponibles para clasificación binaria | [Clasificación binaria](binaria.md) |
+| `binary_class_weights`, `register_binary_model`, `register_binary_metric` | Pesos de clase; añadir modelos y métricas binarias | [Clasificación binaria](binaria.md) |
 | `compare_models` | Comparar modelos supervisados por validación cruzada | [Comparar modelos](comparar.md) |
 | `Leaderboard` | Resultado de una comparación: tabla, mejor modelo, gráfico | [Comparar modelos](comparar.md) |
 | `register_model`, `list_models` | Añadir modelos al catálogo y listarlos | [Modelos y métricas](catalogo.md) |
@@ -20,7 +23,7 @@ Todo lo que aparece aquí se importa directamente desde `ml4legos`, por ejemplo
 | `dimred` | Ajustar PCA, Kernel PCA, análisis factorial, ICA, NMF, Isomap, t-SNE, UMAP, MDS... con una salida común | [Componentes principales y manifold](proyecciones.md) |
 | `variance_table`, `plot_variance`, `choose_n_components` | Varianza explicada, gráfico de sedimentación y nº de componentes | [Componentes principales y manifold](proyecciones.md) |
 | `plot_loadings`, `plot_variables`, `plot_scores`, `biplot` | Cargas, círculo de correlaciones, individuos y biplot | [Componentes principales y manifold](proyecciones.md) |
-| `plot_projections`, `plot_variable_map` | Varios métodos lado a lado; proyección coloreada por cada variable |
+| `plot_projections`, `plot_variable_map` | Varios métodos lado a lado; proyección coloreada por cada variable | [Componentes principales y manifold](proyecciones.md) |
 | `stress_table`, `plot_stress`, `plot_shepard`, `plot_point_stress` | Ajuste del escalado multidimensional (Stress-1, RSQ, GOF) | [Componentes principales y manifold](proyecciones.md) |
 | `compare_embeddings`, `plot_embedding` | Reducción de dimensión y *manifold learning* | [Reducción de dimensión](reduccion.md) |
 | `compare_forecasters`, `backtest`, predictores | Series temporales | [Series temporales](series.md) |

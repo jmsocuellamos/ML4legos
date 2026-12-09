@@ -4,6 +4,12 @@ Registro de las funciones que se van incorporando a la librería, de la más rec
 
 ## 2026-12-09
 
+- **Nueva** [`compare_binary_models`](referencia/binaria.md): entrena con validación cruzada
+  estratificada (5 pliegues por defecto) 20 modelos de clasificación binaria con sus hiperparámetros por
+  defecto y pesos de clase 1 / (n mayoritaria / n minoritaria). Tabla con 16 métricas a elegir, ordenada
+  por la métrica indicada (Recall por defecto), y gráfico ordenado con intervalos de confianza. Nuevas
+  `list_binary_models`, `list_binary_metrics`, `binary_class_weights`, `register_binary_model` y
+  `register_binary_metric`. El extra `boosting` incluye ahora CatBoost.
 - Los cuadernos 01, 02 y 03 se sustituyen por un **ejemplo completo por conjunto de datos**
   (`ejemplo_ictus_clasificacion` y `ejemplo_viviendas_regresion`) con todo el proceso: instalación,
   carga, análisis descriptivo, división y preprocesado.

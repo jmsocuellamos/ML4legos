@@ -27,6 +27,15 @@ from .eda import dea_df
 from .evaluation import register_metric
 from .models import list_models, register_model
 from .mds import plot_point_stress, plot_shepard, plot_stress, stress_table
+from .binary import (
+    BinaryComparison,
+    binary_class_weights,
+    compare_binary_models,
+    list_binary_metrics,
+    list_binary_models,
+    register_binary_metric,
+    register_binary_model,
+)
 from .projection import (
     Projection,
     biplot,
@@ -46,6 +55,13 @@ from .workflow import Classification, Clustering, DimensionalityReduction, Regre
 __version__ = "0.1.0"
 
 __all__ = [
+    "BinaryComparison",
+    "binary_class_weights",
+    "compare_binary_models",
+    "list_binary_metrics",
+    "list_binary_models",
+    "register_binary_metric",
+    "register_binary_model",
     "Classification",
     "Regression",
     "Clustering",

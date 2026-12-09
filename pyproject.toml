@@ -20,7 +20,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-boosting = ["xgboost>=2.0", "lightgbm>=4.0"]
+boosting = ["xgboost>=2.0", "lightgbm>=4.0", "catboost>=1.2"]
 manifold = ["umap-learn>=0.5"]
 timeseries = ["statsmodels>=0.14"]
 all = ["ml4legos[boosting,manifold,timeseries]"]
