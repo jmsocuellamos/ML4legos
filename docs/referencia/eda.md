@@ -16,6 +16,10 @@ Análisis exploratorio del DataFrame respecto de su variable objetivo. Módulo `
 | factor | numérica | Resumen por nivel, ANOVA, Kruskal-Wallis | Cajas horizontales |
 | factor | factor | Contingencia con % de fila, ji-cuadrado, V de Cramer | Barras apiladas al 100 % y mapa de calor en tonos azules |
 
+Los diagramas de cajas muestran solo la caja (cuartiles), los bigotes, la **mediana** (línea) y la
+**media** (rombo), sin los puntos de las observaciones ni los atípicos. El número de atípicos del target
+numérico aparece en su tabla resumen.
+
 ::: ml4legos.eda.dea_df
 
 ::: ml4legos.eda.EDAReport

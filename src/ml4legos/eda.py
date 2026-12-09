@@ -242,7 +242,7 @@ def _plot_numeric_target(s: pd.Series):
     ax_b.boxplot(x, orientation="horizontal", widths=0.6, patch_artist=True, showmeans=True,
                  boxprops={"facecolor": _BAR, "alpha": 0.6}, medianprops={"color": "black", "lw": 1.5},
                  meanprops={"marker": "D", "markerfacecolor": _ACCENT, "markeredgecolor": "black"},
-                 flierprops={"marker": "o", "markersize": 3, "alpha": 0.5})
+                 showfliers=False)
     ax_b.set_yticks([])
     ax_b.set_xlabel(s.name)
     ax_b.spines[["top", "right", "left"]].set_visible(False)
@@ -367,13 +367,7 @@ def _num_factor(df, num, fac, plot, fac_is_target=False):
                    orientation="horizontal" if horizontal else "vertical",
                    boxprops={"facecolor": _BAR, "alpha": 0.5}, medianprops={"color": "black", "lw": 1.5},
                    meanprops={"marker": "D", "markerfacecolor": _ACCENT, "markeredgecolor": "black"},
-                   flierprops={"marker": "o", "markersize": 3, "alpha": 0.4})
-        if len(d) <= 2000:  # puntos individuales con algo de ruido
-            rng = np.random.default_rng(0)
-            for k, g in zip(pos, groups):
-                jitter = k + rng.uniform(-0.15, 0.15, len(g))
-                xs, ys = (g, jitter) if horizontal else (jitter, g)
-                ax.scatter(xs, ys, s=6, alpha=0.3, color="black")
+                   showfliers=False)
         if horizontal:
             ax.set_yticks(pos, labels)
             ax.set_xlabel(num)
