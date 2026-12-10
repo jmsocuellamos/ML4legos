@@ -45,7 +45,10 @@ def test_search_space_and_list():
     with pytest.raises(ValueError, match="sin penalizar"):
         search_space("lr")
     t = list_search_spaces()
-    assert {"Hyperparameter", "Values", "Type", "Scale"} <= set(t.columns)
+    assert {"Hyperparameter", "Range", "Type", "Scale", "Grid values", "n"} <= set(t.columns)
+    # rejilla de 5 valores en los intervalos numéricos
+    num = t[t["Type"] != "cat"]
+    assert (num["n"] >= 4).all() and (num["n"] <= 5).all()
 
 
 def test_grid_binary_with_weights(binary):
@@ -106,3 +109,14 @@ def test_errors(binary):
     o = optimize_model(ens, X, y, params={"dt__model__max_depth": [2, 3]}, method="grid", folds=3,
                        show=False, plot=False)
     assert set(o.params) == {"dt__model__max_depth"}
+
+
+def test_reproducible(binary):
+    X, y = binary
+    m = model_train(X, y, "rf", show=False)  # semilla 42 por defecto
+    space = {"n_estimators": (10, 30), "max_depth": (2, 6)}
+    for method in ("random", "bayes"):
+        a = optimize_model(m, X, y, method=method, params=space, n_iter=4, folds=3, show=False, plot=False)
+        b = optimize_model(m, X, y, method=method, params=space, n_iter=4, folds=3, show=False, plot=False)
+        assert a.params == b.params
+        pd.testing.assert_frame_equal(a.table.drop(columns="Time (s)"), b.table.drop(columns="Time (s)"))

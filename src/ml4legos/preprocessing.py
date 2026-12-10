@@ -141,7 +141,7 @@ def numeric_pipeline(
     fill_value: float | None = None,
     knn_neighbors: int = 5,
     missing_indicator: bool = False,
-    seed: int | None = None,
+    seed: int | None = 42,
 ) -> Pipeline:
     """Pipeline para las predictoras numéricas: imputación y estandarización.
 
@@ -195,7 +195,7 @@ def categorical_pipeline(
     fill_value: str = "missing",
     onehot_drop: str | None = "first",
     max_categories: int | None = None,
-    seed: int | None = None,
+    seed: int | None = 42,
 ) -> Pipeline:
     """Pipeline para las predictoras categóricas: imputación y codificación.
 
@@ -254,7 +254,7 @@ def build_preprocessor(
     max_categories: int | None = None,
     knn_neighbors: int = 5,
     missing_indicator: bool = False,
-    seed: int | None = None,
+    seed: int | None = 42,
 ) -> Pipeline:
     """Pipeline sin ajustar con el preprocesado de las columnas indicadas.
 
@@ -370,7 +370,7 @@ def preproces_df(
     numeric_features: list[str] | None = None,
     categorical_features: list[str] | None = None,
     ignore_features: list[str] | None = None,
-    seed: int | None = None,
+    seed: int | None = 42,
     verbose: bool = False,
 ) -> PreprocessResult:
     """Preprocesa entrenamiento y test en una sola llamada, sin fuga de información.

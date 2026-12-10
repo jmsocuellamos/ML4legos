@@ -222,7 +222,7 @@ def compare_forecasters(
     exclude: list[str] | None = None,
     sort: str = "RMSE",
     n_select: int = 1,
-    seed: int | None = None,
+    seed: int | None = 42,
     errors: str = "ignore",
     verbose: bool = False,
 ) -> Leaderboard:

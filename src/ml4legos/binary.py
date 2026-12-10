@@ -936,7 +936,7 @@ def compare_models(
     exclude: list[str] | None = None,
     sort: str | None = None,
     metrics: list[str] | None = None,
-    seed: int | None = None,
+    seed: int | None = 42,
     class_weight: bool | None = None,
     pos_label=None,
     preprocessor=None,
@@ -987,7 +987,7 @@ def compare_models(
         nombres de scikit-learn como ``"roc_auc"``.
     metrics : list of str, optional
         Métricas que aparecen en la tabla. Por defecto, todas.
-    seed : int, optional
+    seed : int, default 42
         Semilla de los modelos aleatorios.
     class_weight : bool, optional
         Solo con dos clases: aplicar los pesos de clase (por defecto sí). En
@@ -1175,7 +1175,7 @@ def cv_models(
     models=None,
     metric: str | None = None,
     folds: int = 10,
-    seed: int | None = None,
+    seed: int | None = 42,
     preprocessor=None,
     class_weight: bool | None = None,
     pos_label=None,
@@ -1223,7 +1223,7 @@ def cv_models(
         ``"SMAPE"`` en regresión.
     folds : int
         Número de pliegues (10 por defecto).
-    seed : int, optional
+    seed : int, default 42
         Semilla de los pliegues y de los modelos aleatorios.
     preprocessor : transformer, optional
         Preprocesado que se ajusta dentro de cada pliegue, por ejemplo

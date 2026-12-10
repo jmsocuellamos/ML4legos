@@ -24,7 +24,7 @@ class _Workflow:
         target: str,
         train_size: float = 0.7,
         folds: int = 10,
-        seed: int | None = None,
+        seed: int | None = 42,
         numeric_features: list[str] | None = None,
         categorical_features: list[str] | None = None,
         ignore_features: list[str] | None = None,
@@ -164,7 +164,7 @@ class _Unsupervised:
 
     def __init__(
         self,
-        seed: int | None = None,
+        seed: int | None = 42,
         numeric_features: list[str] | None = None,
         categorical_features: list[str] | None = None,
         ignore_features: list[str] | None = None,
@@ -305,7 +305,7 @@ class TimeSeries:
         time_column: str | None = None,
         lags: int | None = None,
         sp: int | None = None,
-        seed: int | None = None,
+        seed: int | None = 42,
     ) -> None:
         self.target = target
         self.horizon = horizon

@@ -58,7 +58,7 @@ LOG = "log"
 #   [v1, v2, ...]       valores concretos (categórico)
 _TREE = {"max_depth": (2, 20), "min_samples_leaf": (1, 50)}
 _FOREST = {"n_estimators": (100, 500), "max_depth": (3, 30), "min_samples_leaf": (1, 20),
-           "max_features": ["sqrt", "log2", 0.5]}
+           "max_features": ["sqrt", "log2", 0.3, 0.5, 0.7]}
 _GB = {"n_estimators": (50, 500), "learning_rate": (0.01, 0.3, LOG), "max_depth": (2, 8),
        "subsample": (0.5, 1.0)}
 _HGB = {"max_iter": (50, 500), "learning_rate": (0.01, 0.3, LOG), "max_leaf_nodes": (15, 127),
@@ -70,14 +70,14 @@ _LGBM = {"n_estimators": (50, 500), "learning_rate": (0.01, 0.3, LOG), "num_leav
          "colsample_bytree": (0.5, 1.0)}
 _CAT = {"iterations": (100, 1000), "learning_rate": (0.01, 0.3, LOG), "depth": (4, 10),
         "l2_leaf_reg": (1.0, 10.0, LOG)}
-_KNN = {"n_neighbors": (1, 50), "weights": ["uniform", "distance"], "p": [1, 2]}
+_KNN = {"n_neighbors": (1, 50), "weights": ["uniform", "distance"], "p": [1, 2, 3, 4, 5]}
 
 _SPACES = {
     "classification": {
         "ridge": {"C": (1e-3, 1e3, LOG)},
         "lasso": {"C": (1e-3, 1e3, LOG)},
         "enet": {"C": (1e-3, 1e3, LOG), "l1_ratio": (0.0, 1.0)},
-        "lda": {"solver": ["lsqr"], "shrinkage": (0.0, 1.0)},
+        "lda": {"solver": ["lsqr", "eigen"], "shrinkage": (0.0, 1.0)},
         "qda": {"reg_param": (0.0, 1.0)},
         "nb": {"var_smoothing": (1e-12, 1e-2, LOG)},
         "knn": _KNN,
@@ -101,7 +101,7 @@ _SPACES = {
         "knn": _KNN,
         "svr_linear": {"C": (1e-3, 1e3, LOG)},
         "svr_rbf": {"C": (1e-2, 1e5, LOG), "gamma": (1e-4, 10.0, LOG)},
-        "dt": {**_TREE, "criterion": ["squared_error", "absolute_error"]},
+        "dt": {**_TREE, "criterion": ["squared_error", "friedman_mse", "absolute_error"]},
         "rf": _FOREST,
         "et": _FOREST,
         "ada": {"n_estimators": (50, 500), "learning_rate": (0.01, 2.0, LOG),
@@ -144,26 +144,33 @@ def search_space(model_id: str, task: str = "classification") -> dict:
     return {k: (list(v) if isinstance(v, list) else v) for k, v in spaces[model_id].items()}
 
 
-def list_search_spaces(task: str = "classification") -> pd.DataFrame:
+def list_search_spaces(task: str = "classification", grid_points: int = 5) -> pd.DataFrame:
     """Tabla con los espacios de búsqueda por defecto del catálogo.
 
     Parameters
     ----------
     task : {"classification", "regression"}
         Tipo de problema.
+    grid_points : int
+        Valores de cada intervalo numérico en la búsqueda en rejilla (como en
+        ``optimize_model``).
 
     Returns
     -------
     pandas.DataFrame
-        Una fila por modelo e hiperparámetro, con el rango o los valores y la escala.
+        Una fila por modelo e hiperparámetro: tipo, intervalo (o valores) que
+        recorren las búsquedas aleatoria, por mitades y bayesiana, escala y
+        valores concretos de la rejilla (``method="grid"``).
     """
     rows = []
     for mid, space in _SPACES[_group(task)].items():
         for p, spec in space.items():
             kind, lo, hi, log, values = _parse(p, spec)
-            rows.append({"ID": mid, "Hyperparameter": p,
-                         "Values": values if kind == "cat" else f"[{lo}, {hi}]",
-                         "Type": kind, "Scale": "log" if log else ("" if kind == "cat" else "linear")})
+            grid = _grid_values(p, spec, grid_points)
+            rows.append({"ID": mid, "Hyperparameter": p, "Type": kind,
+                         "Range": "values" if kind == "cat" else f"[{lo}, {hi}]",
+                         "Scale": "log" if log else ("" if kind == "cat" else "linear"),
+                         "Grid values": grid, "n": len(grid)})
     return pd.DataFrame(rows).set_index("ID")
 
 
@@ -385,7 +392,9 @@ def optimize_model(
     folds : int
         Pliegues de la validación cruzada (10 por defecto, como ``cv_models``).
     seed : int, optional
-        Semilla de los pliegues y de la búsqueda. Por defecto, la del modelo.
+        Semilla de los pliegues, de la búsqueda (aleatoria, por mitades y
+        bayesiana) y del modelo si no tenía. Por defecto, la del modelo (42 si
+        no tenía), para que los resultados sean reproducibles.
     confidence : float
         Nivel de los intervalos de confianza.
     n_jobs : int, optional
@@ -412,7 +421,7 @@ def optimize_model(
     if int(folds) < 2:
         raise ValueError("folds debe ser al menos 2.")
     folds = int(folds)
-    seed = model.seed if seed is None else seed
+    seed = (model.seed if model.seed is not None else 42) if seed is None else seed
 
     if params is None:
         if model.id in ("custom", "voting", "stacking"):
@@ -421,6 +430,10 @@ def optimize_model(
     if not params:
         raise ValueError("params está vacío.")
     pipe0 = model.unfitted()
+    # semilla fija en el propio modelo (y en los de una combinación) para que sea reproducible
+    for key, val in pipe0.named_steps["model"].get_params(deep=True).items():
+        if key.split("__")[-1] in ("random_state", "random_seed") and val is None:
+            pipe0.set_params(**{f"model__{key}": seed})
     valid = pipe0.named_steps["model"].get_params(deep=True)
     unknown = [p for p in params if p not in valid]
     if unknown:

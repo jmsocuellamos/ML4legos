@@ -2,6 +2,12 @@
 
 Registro de las funciones que se van incorporando a la librería, de la más reciente a la más antigua.
 
+## 2026-12-10
+
+- `list_search_spaces` muestra los valores de la rejilla (5 por intervalo numérico) y se amplían las
+  listas de valores categóricos donde es posible (`p` de K vecinos, `max_features` de los bosques).
+- Todas las funciones usan `seed=42` por defecto; `optimize_model` fija además la semilla del modelo.
+
 ## 2026-12-09
 
 - **Nueva** [`optimize_model`](referencia/optimizacion.md): optimiza los hiperparámetros de un modelo

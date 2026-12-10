@@ -101,7 +101,7 @@ def compare_clusterings(
     exclude: list[str] | None = None,
     sort: str = "Silhouette",
     n_select: int = 1,
-    seed: int | None = None,
+    seed: int | None = 42,
     errors: str = "ignore",
     verbose: bool = False,
 ) -> Leaderboard:
@@ -173,7 +173,7 @@ def choose_k(
     preprocessor=None,
     k_range=range(2, 11),
     model: str = "kmeans",
-    seed: int | None = None,
+    seed: int | None = 42,
 ) -> pd.DataFrame:
     """Prueba varios números de grupos con un modelo y devuelve las métricas por k.
 

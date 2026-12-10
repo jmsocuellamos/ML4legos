@@ -216,7 +216,7 @@ def model_train(
     y,
     model,
     preprocessor=None,
-    seed: int | None = None,
+    seed: int | None = 42,
     class_weight: bool | None = None,
     pos_label=None,
     task: str | None = None,
@@ -248,7 +248,7 @@ def model_train(
         Preprocesado que se coloca delante del modelo (por ejemplo
         ``preproces_df(...).pipeline``; se clona y se vuelve a ajustar con ``X``).
         Así el modelo entrenado recibe directamente datos sin preprocesar.
-    seed : int, optional
+    seed : int, default 42
         Semilla de los modelos aleatorios del catálogo.
     class_weight : bool, optional
         Solo en clasificación binaria: aplicar los pesos de clase (por defecto
@@ -337,7 +337,7 @@ def model_ensemble(
     final_estimator=None,
     folds: int = 5,
     preprocessor=None,
-    seed: int | None = None,
+    seed: int | None = 42,
     class_weight: bool | None = None,
     pos_label=None,
     task: str | None = None,
@@ -388,7 +388,7 @@ def model_ensemble(
         Solo ``method="stacking"``: pliegues para obtener las predicciones de los modelos.
     preprocessor : transformer, optional
         Preprocesado para los modelos que se indican por identificador.
-    seed : int, optional
+    seed : int, default 42
         Semilla de los modelos indicados por identificador y de los pliegues.
     class_weight : bool, optional
         Pesos de clase para los modelos indicados por identificador (binaria).

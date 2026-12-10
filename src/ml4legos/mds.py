@@ -146,7 +146,7 @@ def stress_table(
     dimensions=range(1, 7),
     distance: str = "euclidean",
     scale: str | None = "standard",
-    seed: int | None = None,
+    seed: int | None = 42,
     **params,
 ) -> pd.DataFrame:
     """Stress-1, RSQ (y GOF en el clásico) según el número de dimensiones.

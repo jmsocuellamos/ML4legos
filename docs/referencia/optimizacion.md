@@ -36,7 +36,9 @@ nuevo = model_train(X, y, "gbc", preprocessor=r.pipeline, seed=42, params=opt.pa
 ## Espacios de búsqueda
 
 `search_space(id, task)` da el espacio por defecto de cada modelo del catálogo y `list_search_spaces(task)`
-los muestra todos. Cada hiperparámetro se indica como:
+los muestra todos, con el intervalo (`Range`) que recorren las búsquedas aleatoria, por mitades y bayesiana
+y los valores concretos de la rejilla (`Grid values`): `grid_points=5` valores en cada intervalo numérico
+(en escala logarítmica si procede) y todos los valores de los categóricos. Cada hiperparámetro se indica como:
 
 - `(mín, máx)`: intervalo uniforme (de enteros si los dos extremos son enteros);
 - `(mín, máx, "log")`: intervalo en escala logarítmica;
@@ -52,6 +54,13 @@ opt = optimize_model(modelo, X, y, method="bayes", params=espacio, n_iter=40)
 Los modelos propios (`model_train` con un estimador) y las combinaciones necesitan `params=`. En las
 combinaciones los nombres llevan delante el modelo, por ejemplo `{"gbc__model__max_depth": (2, 6)}`.
 La regresión sin penalizar (`lr`) no tiene hiperparámetros que optimizar.
+
+## Reproducibilidad
+
+Todas las funciones de la librería usan `seed=42` por defecto. En `optimize_model` la semilla fija los
+pliegues, el muestreo de combinaciones (`RandomizedSearchCV`, `HalvingRandomSearchCV` y el muestreador
+TPE de Optuna) y la semilla del propio modelo si no tenía, así que dos ejecuciones con los mismos datos dan
+exactamente el mismo resultado.
 
 ## Fundamento teórico de la optimización de hiperparámetros
 

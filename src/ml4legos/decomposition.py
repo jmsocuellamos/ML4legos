@@ -72,7 +72,7 @@ def compare_embeddings(
     sort: str = "Trustworthiness",
     n_select: int = 1,
     n_neighbors: int = 5,
-    seed: int | None = None,
+    seed: int | None = 42,
     errors: str = "ignore",
     verbose: bool = False,
 ) -> Leaderboard:

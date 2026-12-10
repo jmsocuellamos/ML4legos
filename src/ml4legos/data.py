@@ -63,7 +63,7 @@ def split_sample(
     target: str,
     train_size: float = 0.8,
     stratify: bool = True,
-    seed: int | None = None,
+    seed: int | None = 42,
     validation_size: float = 0.0,
     return_xy: bool = False,
     verbose: bool = False,

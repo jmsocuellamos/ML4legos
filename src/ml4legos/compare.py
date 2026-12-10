@@ -83,7 +83,7 @@ def compare_task_models(
     sort: str | None = None,
     n_select: int = 1,
     folds: int = 10,
-    seed: int | None = None,
+    seed: int | None = 42,
     cv=None,
     n_jobs: int | None = None,
     errors: str = "ignore",
