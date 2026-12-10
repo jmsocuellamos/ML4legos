@@ -4,6 +4,8 @@ Registro de las funciones que se van incorporando a la librería, de la más rec
 
 ## 2026-12-10
 
+- `optimize_model` ya no dibuja gráficos: muestra las tablas de comparación, de hiperparámetros y de las
+  mejores combinaciones. Nuevo `search_table()` (sustituye a `plot()` y `plot_search()`).
 - `list_search_spaces` muestra los valores de la rejilla (5 por intervalo numérico) y se amplían las
   listas de valores categóricos donde es posible (`p` de K vecinos, `max_features` de los bosques).
 - Todas las funciones usan `seed=42` por defecto; `optimize_model` fija además la semilla del modelo.

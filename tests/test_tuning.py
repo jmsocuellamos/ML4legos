@@ -54,7 +54,7 @@ def test_search_space_and_list():
 def test_grid_binary_with_weights(binary):
     X, y = binary
     m = model_train(X, y, "ridge", seed=0, show=False)
-    o = optimize_model(m, X, y, method="grid", grid_points=4, folds=3, show=False, plot=False)
+    o = optimize_model(m, X, y, method="grid", grid_points=4, folds=3, show=False)
     assert list(o.table.index) == ["base", "optimized"]
     assert len(o.search) == 4 and set(o.params) == {"C"}
     assert o.model.class_weights == m.class_weights
@@ -62,15 +62,18 @@ def test_grid_binary_with_weights(binary):
     # el mismo modelo se puede volver a entrenar con model_train(params=)
     m2 = model_train(X, y, "ridge", seed=0, params=o.params, show=False)
     assert np.allclose(m2.pipeline.predict_proba(X), o.model.pipeline.predict_proba(X))
-    fig = o.plot_search()
-    assert fig is not None
+    st = o.search_table()
+    assert list(st.columns) == ["Model", "Recall", "SD", "Hyperparameters"]
+    assert st["Recall"].is_monotonic_decreasing and st.index[0] == 1
+    assert "C=" in st["Hyperparameters"].iloc[0]
+    assert len(o.search_table(2)) == 2
 
 
 def test_random_multiclass_custom_space(multi):
     X, y = multi
     m = model_train(X, y, "rf", seed=0, show=False)
     o = optimize_model(m, X, y, params={"n_estimators": (10, 40), "max_depth": [2, 4, None]},
-                       n_iter=4, folds=3, show=False, plot=False)
+                       n_iter=4, folds=3, show=False)
     assert o.metric == "Balanced Accuracy" and len(o.search) == 4
     assert list(o.hyperparameters.columns) == ["Base", "Optimized"]
 
@@ -78,10 +81,11 @@ def test_random_multiclass_custom_space(multi):
 def test_bayes_and_halving_regression(reg):
     X, y = reg
     m = model_train(X, y, "ridge", seed=0, show=False)
-    o = optimize_model(m, X, y, method="bayes", n_iter=5, folds=3, metric="RMSE", show=False, plot=False)
+    o = optimize_model(m, X, y, method="bayes", n_iter=5, folds=3, metric="RMSE", show=False)
     assert o.metric == "RMSE" and len(o.search) == 5
     assert o.improved == (o.table.loc["optimized", "Mean"] < o.table.loc["base", "Mean"])
-    h = optimize_model(m, X, y, method="halving", n_iter=6, folds=3, show=False, plot=False)
+    assert o.search_table()["RMSE"].is_monotonic_increasing  # error: de menor a mayor
+    h = optimize_model(m, X, y, method="halving", n_iter=6, folds=3, show=False)
     assert "Round" in h.search.columns
 
 
@@ -91,7 +95,7 @@ def test_preprocessor_and_sample_weight():
     X, y = df[["num", "cat"]], df["y"]
     m = model_train(X, y, "ada", preprocessor=make_preprocessor(X), seed=0, show=False)
     assert m.weighting == "sample_weight"
-    o = optimize_model(m, X, y, n_iter=3, folds=3, show=False, plot=False)
+    o = optimize_model(m, X, y, n_iter=3, folds=3, show=False)
     assert "preprocessor" in o.model.pipeline.named_steps
 
 
@@ -99,15 +103,15 @@ def test_errors(binary):
     X, y = binary
     m = model_train(X, y, "ridge", show=False)
     with pytest.raises(ValueError, match="desconocidos"):
-        optimize_model(m, X, y, params={"nope": [1, 2]}, show=False, plot=False)
+        optimize_model(m, X, y, params={"nope": [1, 2]}, show=False)
     with pytest.raises(ValueError, match="method"):
-        optimize_model(m, X, y, method="foo", show=False, plot=False)
+        optimize_model(m, X, y, method="foo", show=False)
     custom = model_train(X, y, RandomForestClassifier(n_estimators=10), show=False)
     with pytest.raises(ValueError, match="params="):
-        optimize_model(custom, X, y, show=False, plot=False)
+        optimize_model(custom, X, y, show=False)
     ens = model_ensemble([m, "dt"], X, y, show=False)
     o = optimize_model(ens, X, y, params={"dt__model__max_depth": [2, 3]}, method="grid", folds=3,
-                       show=False, plot=False)
+                       show=False)
     assert set(o.params) == {"dt__model__max_depth"}
 
 
@@ -116,7 +120,7 @@ def test_reproducible(binary):
     m = model_train(X, y, "rf", show=False)  # semilla 42 por defecto
     space = {"n_estimators": (10, 30), "max_depth": (2, 6)}
     for method in ("random", "bayes"):
-        a = optimize_model(m, X, y, method=method, params=space, n_iter=4, folds=3, show=False, plot=False)
-        b = optimize_model(m, X, y, method=method, params=space, n_iter=4, folds=3, show=False, plot=False)
+        a = optimize_model(m, X, y, method=method, params=space, n_iter=4, folds=3, show=False)
+        b = optimize_model(m, X, y, method=method, params=space, n_iter=4, folds=3, show=False)
         assert a.params == b.params
         pd.testing.assert_frame_equal(a.table.drop(columns="Time (s)"), b.table.drop(columns="Time (s)"))

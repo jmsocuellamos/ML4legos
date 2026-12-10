@@ -24,14 +24,14 @@ from __future__ import annotations
 
 import time
 import warnings
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
 from scipy import stats
 from sklearn.base import clone
 
-from .binary import CVResult, _context, _cv_fold, _fit
+from .binary import _context, _cv_fold, _fit
 from .training import TrainedModel, _show
 
 __all__ = [
@@ -251,7 +251,8 @@ class OptimizationResult:
     base : TrainedModel
         Modelo de partida.
     search : pandas.DataFrame
-        Combinaciones probadas, en orden, con su media de la métrica por validación cruzada.
+        Combinaciones probadas, en el orden de la búsqueda, con su media de la
+        métrica por validación cruzada (ordenadas de mejor a peor en ``search_table()``).
     metric : str
         Métrica optimizada.
     method : str
@@ -277,53 +278,25 @@ class OptimizationResult:
     search_time: float = 0.0
     greater_is_better: bool = True
     confidence: float = 0.95
-    _cv: CVResult | None = field(default=None, repr=False)
 
-    def plot(self, ax=None):
-        """Intervalos de confianza de la métrica para los dos modelos (como ``cv_models``).
-
-        Parameters
-        ----------
-        ax : matplotlib.axes.Axes, optional
-            Ejes donde dibujar.
-
-        Returns
-        -------
-        matplotlib.figure.Figure
-        """
-        return self._cv.plot(ax=ax)
-
-    def plot_search(self, ax=None):
-        """Evolución de la búsqueda: métrica de cada combinación y la mejor hasta el momento.
+    def search_table(self, n: int | None = None) -> pd.DataFrame:
+        """Tabla de las combinaciones probadas, de la mejor a la peor.
 
         Parameters
         ----------
-        ax : matplotlib.axes.Axes, optional
-            Ejes donde dibujar.
+        n : int, optional
+            Número de filas (las ``n`` mejores). Por defecto, todas.
 
         Returns
         -------
-        matplotlib.figure.Figure
+        pandas.DataFrame
+            Una fila por combinación con el modelo, la media y la SD de la métrica
+            en la validación cruzada y los valores de los hiperparámetros. Está
+            ordenada de mejor a peor (de mayor a menor si la métrica es mejor cuanto
+            mayor, como Recall; de menor a mayor si es un error, como SMAPE). En la
+            búsqueda por mitades, primero las combinaciones evaluadas con más datos.
         """
-        import matplotlib.pyplot as plt
-
-        if ax is None:
-            fig, ax = plt.subplots(figsize=(8, 4))
-        else:
-            fig = ax.figure
-        s = self.search["Mean"].reset_index(drop=True)
-        best = s.cummax() if self.greater_is_better else s.cummin()
-        ax.scatter(s.index + 1, s, s=14, color="#9ecae1", label="combination")
-        ax.plot(best.index + 1, best, color="#08519c", label="best so far")
-        base = self.table["Mean"].iloc[[i for i, x in enumerate(self.table.index) if x == "base"]]
-        if len(base):
-            ax.axhline(float(base.iloc[0]), color="grey", ls="--", lw=1, label="base model")
-        ax.set_xlabel("Combination (in search order)")
-        ax.set_ylabel(f"{self.metric} (CV mean)")
-        ax.set_title(f"{self.method} search: {self.metric}")
-        ax.legend(frameon=False)
-        fig.tight_layout()
-        return fig
+        return _search_table(self.search, self.base.name, self.metric, self.greater_is_better, n)
 
     def __repr__(self) -> str:
         return f"OptimizationResult({self.metric!r}, method={self.method!r})\n{self.table!r}"
@@ -355,7 +328,7 @@ def optimize_model(
     n_jobs: int | None = None,
     timeout: float | None = None,
     show: bool = True,
-    plot: bool = True,
+    show_top: int = 10,
 ) -> OptimizationResult:
     """Optimiza los hiperparámetros de un modelo entrenado por validación cruzada.
 
@@ -403,16 +376,16 @@ def optimize_model(
         Solo ``"bayes"``: tiempo máximo de búsqueda en segundos.
     show : bool
         Mostrar las tablas.
-    plot : bool
-        Dibujar los intervalos de confianza de los dos modelos.
+    show_top : int
+        Combinaciones que se muestran en la tabla de la búsqueda (las mejores).
 
     Returns
     -------
     OptimizationResult
         Con ``table`` (comparación), ``params`` (hiperparámetros óptimos),
         ``hyperparameters`` (antes y después), ``model`` (modelo optimizado
-        entrenado), ``search`` (combinaciones probadas), ``plot()`` y
-        ``plot_search()``.
+        entrenado), ``search`` (combinaciones probadas) y ``search_table()``
+        (combinaciones ordenadas de mejor a peor).
     """
     if not isinstance(model, TrainedModel):
         raise ValueError("model debe ser el resultado de model_train o model_ensemble.")
@@ -495,7 +468,8 @@ def optimize_model(
             search = pd.DataFrame({
                 **{k: res[f"param_model__{k}"].to_numpy() for k in params},
                 "Mean": sign * res["mean_test_score"].to_numpy(),
-                "SD": res["std_test_score"].to_numpy(),
+                # SD muestral (n - 1), como en cv_models y en la tabla comparativa
+                "SD": res["std_test_score"].to_numpy() * np.sqrt(folds / (folds - 1)),
             })
             if method == "halving":
                 search["Samples"] = res["n_resources"].to_numpy()
@@ -558,15 +532,11 @@ def optimize_model(
         weighting=model.weighting, seed=seed, members=model.members, _w01=model._w01,
     )
 
-    cvres = CVResult(table=table, folds=folds_df, metric=metric, confidence=confidence,
-                     pos_label=ctx.pos_label, class_weights=model.class_weights,
-                     weighting=pd.Series({"base": model.weighting, "optimized": model.weighting}),
-                     errors={}, classes=ctx.classes, task=ctx.kind)
     result = OptimizationResult(
         table=table, params=best, hyperparameters=hyper, model=tuned, base=model, search=search,
         metric=metric, method=method, folds=folds_df, improved=improved,
         search_time=round(search_time, 1),
-        greater_is_better=spec.greater_is_better, confidence=confidence, _cv=cvres,
+        greater_is_better=spec.greater_is_better, confidence=confidence,
     )
     if show:
         from .eda import _show_table
@@ -578,17 +548,29 @@ def optimize_model(
         print(f"Search: {label}, {len(search)} evaluations in {search_time:.1f} s")
         _show_table(table, f"{metric}: base vs optimized model ({confidence:.0%} CI over {folds} folds)")
         _show_table(hyper, "Hyperparameters")
+        if show_top:
+            top = result.search_table(show_top)
+            _show_table(top, f"Search: best {len(top)} of {len(search)} combinations "
+                             f"({'highest' if spec.greater_is_better else 'lowest'} {metric} first)")
         if not improved:
             print(f"\nThe search did not improve the base model in {metric}: keep the base model "
                   "or widen the search space (params=, n_iter=).")
-    if plot:
-        import matplotlib.pyplot as plt
-
-        fig = cvres.plot()
-        if show:
-            plt.show()
-        plt.close(fig)
     return result
+
+
+def _search_table(search, name, metric, greater, n=None):
+    params = [c for c in search.columns if c not in ("Mean", "SD", "Samples", "Round")]
+    df = search.copy()
+    df["Model"] = [f"{name} #{i}" for i in df.index]
+    df["Hyperparameters"] = [", ".join(f"{p}={_fmt(_py(r[p]))}" for p in params) for _, r in df.iterrows()]
+    keys, asc = ["Mean"], [not greater]
+    if "Samples" in df:
+        keys, asc = ["Samples", "Mean"], [False, not greater]
+    df = df.sort_values(keys, ascending=asc, na_position="last")
+    cols = ["Model", "Mean", "SD"] + (["Samples"] if "Samples" in df else []) + ["Hyperparameters"]
+    out = df[cols].rename(columns={"Mean": metric}).reset_index(drop=True)
+    out.index = pd.RangeIndex(1, len(out) + 1, name="Rank")
+    return out if n is None else out.head(n)
 
 
 def _py(v):
@@ -619,7 +601,7 @@ def _bayes(pipe0, ctx, params, splits, sw, metric, sign, n_iter, seed, n_jobs, t
         try:
             scores = Parallel(n_jobs=n_jobs)(
                 delayed(_cv_fold)(pipe, ctx.X, ctx.y, tr, te, sw, metric, ctx) for tr, te in splits)
-            m, s = float(np.nanmean(scores)), float(np.nanstd(scores))
+            m, s = float(np.nanmean(scores)), float(np.nanstd(scores, ddof=1))
         except Exception:  # noqa: BLE001
             m, s = np.nan, np.nan
         rows.append({**values, "Mean": m, "SD": s})

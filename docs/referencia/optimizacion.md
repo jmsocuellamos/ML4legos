@@ -17,12 +17,17 @@ opt.table                              # modelo sin optimizar frente a optimizad
 opt.hyperparameters                    # valor de cada hiperparámetro antes y después
 opt.params                             # hiperparámetros óptimos
 opt.model                              # modelo optimizado, entrenado con toda la muestra
-opt.search                             # todas las combinaciones probadas
-opt.plot(); opt.plot_search()
+opt.search_table()                     # combinaciones de la mejor a la peor, con sus hiperparámetros
 
 # el mismo modelo optimizado, entrenado de nuevo
 nuevo = model_train(X, y, "gbc", preprocessor=r.pipeline, seed=42, params=opt.params)
 ```
+
+La salida muestra tres tablas: la comparación del modelo de partida con el optimizado, los
+hiperparámetros antes y después y las mejores combinaciones de la búsqueda (`show_top=10`).
+`search_table()` da todas: una fila por combinación (el modelo y su número), la media y la SD de la
+métrica y los valores de los hiperparámetros, de la mejor a la peor (de mayor a menor en métricas como
+Recall y de menor a mayor en errores como SMAPE).
 
 ## Métodos de búsqueda
 
