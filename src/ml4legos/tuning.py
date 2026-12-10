@@ -8,8 +8,6 @@ optimizado ya entrenado.
 
 Métodos de búsqueda (``method=``):
 
-* ``"grid"``: rejilla completa (``GridSearchCV``). Prueba todas las
-  combinaciones; el número crece de forma exponencial con los hiperparámetros.
 * ``"random"``: búsqueda aleatoria (``RandomizedSearchCV``), ``n_iter``
   combinaciones al azar del espacio. Método por defecto.
 * ``"halving"``: búsqueda aleatoria por mitades sucesivas
@@ -43,7 +41,6 @@ __all__ = [
 ]
 
 SEARCH_METHODS = {
-    "grid": "Rejilla completa (GridSearchCV): todas las combinaciones de una rejilla de valores",
     "random": "Búsqueda aleatoria (RandomizedSearchCV): n_iter combinaciones al azar",
     "halving": "Búsqueda aleatoria por mitades sucesivas (HalvingRandomSearchCV)",
     "bayes": "Optimización bayesiana con Optuna (TPE): n_iter combinaciones elegidas según las anteriores",
@@ -144,33 +141,27 @@ def search_space(model_id: str, task: str = "classification") -> dict:
     return {k: (list(v) if isinstance(v, list) else v) for k, v in spaces[model_id].items()}
 
 
-def list_search_spaces(task: str = "classification", grid_points: int = 5) -> pd.DataFrame:
+def list_search_spaces(task: str = "classification") -> pd.DataFrame:
     """Tabla con los espacios de búsqueda por defecto del catálogo.
 
     Parameters
     ----------
     task : {"classification", "regression"}
         Tipo de problema.
-    grid_points : int
-        Valores de cada intervalo numérico en la búsqueda en rejilla (como en
-        ``optimize_model``).
 
     Returns
     -------
     pandas.DataFrame
-        Una fila por modelo e hiperparámetro: tipo, intervalo (o valores) que
-        recorren las búsquedas aleatoria, por mitades y bayesiana, escala y
-        valores concretos de la rejilla (``method="grid"``).
+        Una fila por modelo e hiperparámetro: tipo, intervalo (o lista de
+        valores) que recorre la búsqueda y escala.
     """
     rows = []
     for mid, space in _SPACES[_group(task)].items():
         for p, spec in space.items():
             kind, lo, hi, log, values = _parse(p, spec)
-            grid = _grid_values(p, spec, grid_points)
             rows.append({"ID": mid, "Hyperparameter": p, "Type": kind,
-                         "Range": "values" if kind == "cat" else f"[{lo}, {hi}]",
-                         "Scale": "log" if log else ("" if kind == "cat" else "linear"),
-                         "Grid values": grid, "n": len(grid)})
+                         "Range": values if kind == "cat" else f"[{lo}, {hi}]",
+                         "Scale": "log" if log else ("" if kind == "cat" else "linear")})
     return pd.DataFrame(rows).set_index("ID")
 
 
@@ -196,18 +187,6 @@ def _parse(name, spec):
         return "dist", None, None, False, spec
     raise ValueError(f"{name}: usa (mín, máx), (mín, máx, 'log'), una lista de valores o una "
                      "distribución de scipy.stats.")
-
-
-def _grid_values(name, spec, points):
-    kind, lo, hi, log, values = _parse(name, spec)
-    if kind == "cat":
-        return values
-    if kind == "dist":
-        raise ValueError(f"{name}: la búsqueda en rejilla necesita valores o intervalos, no distribuciones.")
-    vals = np.geomspace(lo, hi, points) if log else np.linspace(lo, hi, points)
-    if kind == "int":
-        return sorted({int(round(v)) for v in vals})
-    return [float(f"{v:.4g}") for v in vals]
 
 
 def _distribution(name, spec):
@@ -321,7 +300,6 @@ def optimize_model(
     metric: str | None = None,
     params: dict | None = None,
     n_iter: int = 50,
-    grid_points: int = 5,
     folds: int = 10,
     seed: int | None = None,
     confidence: float = 0.95,
@@ -347,7 +325,7 @@ def optimize_model(
         modelo lleva su propio preprocesado).
     y : array-like
         Respuesta de entrenamiento.
-    method : {"random", "grid", "halving", "bayes"}
+    method : {"random", "halving", "bayes"}
         Método de búsqueda (``SEARCH_METHODS``). ``"random"`` por defecto.
     metric : str, optional
         Métrica que se optimiza. Por defecto, la de ``cv_models``: Recall en
@@ -360,8 +338,6 @@ def optimize_model(
     n_iter : int
         Combinaciones que se prueban con ``"random"`` y ``"bayes"`` (y candidatos
         iniciales con ``"halving"``).
-    grid_points : int
-        Con ``"grid"``: valores de cada intervalo numérico.
     folds : int
         Pliegues de la validación cruzada (10 por defecto, como ``cv_models``).
     seed : int, optional
@@ -439,17 +415,9 @@ def optimize_model(
         if method == "bayes":
             search = _bayes(pipe0, ctx, params, splits, sw, metric, sign, n_iter, seed, n_jobs, timeout)
         else:
-            from sklearn.model_selection import GridSearchCV, RandomizedSearchCV
+            from sklearn.model_selection import RandomizedSearchCV
 
-            if method == "grid":
-                grid = {k: _grid_values(k, v, grid_points) for k, v in pref.items()}
-                n_comb = int(np.prod([len(v) for v in grid.values()]))
-                if show:
-                    print(f"[ml4legos] grid with {n_comb} combinations x {folds} folds = "
-                          f"{n_comb * folds} fits")
-                srch = GridSearchCV(pipe0, grid, scoring=scorer, cv=splits, n_jobs=n_jobs, refit=False,
-                                    error_score=np.nan)
-            elif method == "random":
+            if method == "random":
                 dist = {k: _distribution(k, v) for k, v in pref.items()}
                 srch = RandomizedSearchCV(pipe0, dist, n_iter=n_iter, scoring=scorer, cv=splits,
                                           n_jobs=n_jobs, refit=False, random_state=seed,
@@ -543,7 +511,7 @@ def optimize_model(
 
         cvname = f"{folds}-fold CV" if ctx.kind == "regression" else f"{folds}-fold stratified CV"
         ctx.header(metric, f"{cvname} on the training sample (n = {len(ctx.y)})")
-        label = {"grid": "grid search", "random": "random search", "halving": "successive halving",
+        label = {"random": "random search", "halving": "successive halving",
                  "bayes": "Bayesian optimization (Optuna TPE)"}[method]
         print(f"Search: {label}, {len(search)} evaluations in {search_time:.1f} s")
         _show_table(table, f"{metric}: base vs optimized model ({confidence:.0%} CI over {folds} folds)")
@@ -563,9 +531,10 @@ def _search_table(search, name, metric, greater, n=None):
     df = search.copy()
     df["Model"] = [f"{name} #{i}" for i in df.index]
     df["Hyperparameters"] = [", ".join(f"{p}={_fmt(_py(r[p]))}" for p in params) for _, r in df.iterrows()]
-    keys, asc = ["Mean"], [not greater]
+    df["_order"] = np.arange(len(df))  # empates: en el orden de la búsqueda (como la elección del mejor)
+    keys, asc = ["Mean", "_order"], [not greater, True]
     if "Samples" in df:
-        keys, asc = ["Samples", "Mean"], [False, not greater]
+        keys, asc = ["Samples"] + keys, [False] + asc
     df = df.sort_values(keys, ascending=asc, na_position="last")
     cols = ["Model", "Mean", "SD"] + (["Samples"] if "Samples" in df else []) + ["Hyperparameters"]
     out = df[cols].rename(columns={"Mean": metric}).reset_index(drop=True)

@@ -45,16 +45,13 @@ def test_search_space_and_list():
     with pytest.raises(ValueError, match="sin penalizar"):
         search_space("lr")
     t = list_search_spaces()
-    assert {"Hyperparameter", "Range", "Type", "Scale", "Grid values", "n"} <= set(t.columns)
-    # rejilla de 5 valores en los intervalos numéricos
-    num = t[t["Type"] != "cat"]
-    assert (num["n"] >= 4).all() and (num["n"] <= 5).all()
+    assert {"Hyperparameter", "Range", "Type", "Scale"} <= set(t.columns)
 
 
-def test_grid_binary_with_weights(binary):
+def test_random_binary_with_weights(binary):
     X, y = binary
     m = model_train(X, y, "ridge", seed=0, show=False)
-    o = optimize_model(m, X, y, method="grid", grid_points=4, folds=3, show=False)
+    o = optimize_model(m, X, y, n_iter=4, folds=3, show=False)
     assert list(o.table.index) == ["base", "optimized"]
     assert len(o.search) == 4 and set(o.params) == {"C"}
     assert o.model.class_weights == m.class_weights
@@ -106,11 +103,13 @@ def test_errors(binary):
         optimize_model(m, X, y, params={"nope": [1, 2]}, show=False)
     with pytest.raises(ValueError, match="method"):
         optimize_model(m, X, y, method="foo", show=False)
+    with pytest.raises(ValueError, match="method"):
+        optimize_model(m, X, y, method="grid", show=False)
     custom = model_train(X, y, RandomForestClassifier(n_estimators=10), show=False)
     with pytest.raises(ValueError, match="params="):
         optimize_model(custom, X, y, show=False)
     ens = model_ensemble([m, "dt"], X, y, show=False)
-    o = optimize_model(ens, X, y, params={"dt__model__max_depth": [2, 3]}, method="grid", folds=3,
+    o = optimize_model(ens, X, y, params={"dt__model__max_depth": [2, 3]}, n_iter=2, folds=3,
                        show=False)
     assert set(o.params) == {"dt__model__max_depth"}
 

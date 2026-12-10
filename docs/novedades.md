@@ -6,14 +6,15 @@ Registro de las funciones que se van incorporando a la librería, de la más rec
 
 - `optimize_model` ya no dibuja gráficos: muestra las tablas de comparación, de hiperparámetros y de las
   mejores combinaciones. Nuevo `search_table()` (sustituye a `plot()` y `plot_search()`).
-- `list_search_spaces` muestra los valores de la rejilla (5 por intervalo numérico) y se amplían las
-  listas de valores categóricos donde es posible (`p` de K vecinos, `max_features` de los bosques).
+- `optimize_model` deja la búsqueda aleatoria, por mitades sucesivas y bayesiana; se quita la búsqueda en
+  rejilla (`method="grid"`). Se amplían las listas de valores categóricos donde es posible (`p` de K
+  vecinos, `max_features` de los bosques).
 - Todas las funciones usan `seed=42` por defecto; `optimize_model` fija además la semilla del modelo.
 
 ## 2026-12-09
 
 - **Nueva** [`optimize_model`](referencia/optimizacion.md): optimiza los hiperparámetros de un modelo
-  entrenado por validación cruzada con búsqueda en rejilla, aleatoria, por mitades sucesivas o bayesiana
+  entrenado por validación cruzada con búsqueda aleatoria, por mitades sucesivas o bayesiana
   (Optuna), y compara el modelo de partida con el optimizado. `model_train` admite `params=` para
   entrenar el modelo con los hiperparámetros encontrados. Nuevo extra `tuning` (Optuna).
 
