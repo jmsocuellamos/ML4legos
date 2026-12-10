@@ -4,6 +4,9 @@ Registro de las funciones que se van incorporando a la librería, de la más rec
 
 ## 2026-12-10
 
+- **Nuevas** [`predict_model` y `evaluate_predict`](referencia/prediccion.md): predicción de la muestra de
+  test o de perfiles nuevos con comparación de métricas train/test, informe de clasificación, curva ROC,
+  curva de aprendizaje y curva de sensibilidad y especificidad para elegir el umbral.
 - `optimize_model` ya no dibuja gráficos: muestra las tablas de comparación, de hiperparámetros y de las
   mejores combinaciones. Nuevo `search_table()` (sustituye a `plot()` y `plot_search()`).
 - `optimize_model` deja la búsqueda aleatoria, por mitades sucesivas y bayesiana; se quita la búsqueda en

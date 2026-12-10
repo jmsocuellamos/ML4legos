@@ -48,6 +48,7 @@ from .regression import (
     register_regression_model,
 )
 from .training import ENSEMBLE_METHODS, TrainedModel, model_ensemble, model_train
+from .prediction import EvaluationReport, PredictionResult, evaluate_predict, predict_model
 from .tuning import (
     SEARCH_METHODS,
     OptimizationResult,
@@ -74,6 +75,10 @@ from .workflow import Classification, Clustering, DimensionalityReduction, Regre
 __version__ = "0.1.0"
 
 __all__ = [
+    "EvaluationReport",
+    "PredictionResult",
+    "evaluate_predict",
+    "predict_model",
     "SEARCH_METHODS",
     "OptimizationResult",
     "list_search_spaces",

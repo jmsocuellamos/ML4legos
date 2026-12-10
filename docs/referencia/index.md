@@ -16,6 +16,8 @@ Todo lo que aparece aquí se importa directamente desde `ml4legos`, por ejemplo
 | `model_train`, `TrainedModel` | Entrenar el modelo elegido (catálogo o estimador propio) para predecir y ajustar hiperparámetros | [Entrenar y combinar](entrenamiento.md) |
 | `model_ensemble` | Combinar modelos por votación o stacking (binaria, multiclase y regresión) con todas sus métricas | [Entrenar y combinar](entrenamiento.md) |
 | `optimize_model`, `search_space`, `list_search_spaces` | Optimizar los hiperparámetros de un modelo entrenado por validación cruzada (rejilla, aleatoria, por mitades o bayesiana) y compararlo con el de partida | [Optimizar hiperparámetros](optimizacion.md) |
+| `predict_model`, `PredictionResult` | Predecir la muestra de test o el perfil de una observación nueva y comparar las métricas de entrenamiento y test | [Predecir y evaluar](prediccion.md) |
+| `evaluate_predict`, `EvaluationReport` | Evaluar en entrenamiento y test: métricas, informe de clasificación, curva ROC, curva de aprendizaje y umbral de clasificación | [Predecir y evaluar](prediccion.md) |
 | `list_regression_models`, `list_regression_metrics`, `register_regression_model`, `register_regression_metric` | Modelos y métricas de regresión para `compare_models` y `cv_models` | [Regresión](regresion.md) |
 | `list_multiclass_metrics` | Métricas disponibles para clasificación multiclase | [Clasificación](binaria.md) |
 | `class_weights`, `binary_class_weights`, `register_binary_model`, `register_binary_metric`, `register_multiclass_metric` | Pesos de clase; añadir modelos y métricas | [Clasificación](binaria.md) |

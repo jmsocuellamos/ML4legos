@@ -73,6 +73,7 @@ nav:
       - Regresión: referencia/regresion.md
       - Entrenar y combinar modelos: referencia/entrenamiento.md
       - Optimizar hiperparámetros: referencia/optimizacion.md
+      - Predecir y evaluar: referencia/prediccion.md
       - Comparar modelos: referencia/comparar.md
       - Modelos y métricas: referencia/catalogo.md
       - Flujos por tarea: referencia/flujos.md
