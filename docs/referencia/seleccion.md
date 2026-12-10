@@ -36,10 +36,7 @@ La salida muestra:
 3. la lista de predictoras seleccionadas;
 4. la comparación, con los mismos pliegues, del modelo con todas las predictoras y con las seleccionadas;
 5. todas las métricas de los dos modelos sobre la muestra de entrenamiento;
-6. el gráfico de la evolución de la métrica: los puntos claros son la media de cada paso y la línea
-   escalonada, la mejor media alcanzada hasta ese paso (columna `Best so far`), que nunca empeora; la
-   línea punteada marca un error estándar desde la mejor media (los pasos por encima son prácticamente
-   equivalentes al mejor).
+6. el gráfico de la evolución de la métrica, con su intervalo de confianza.
 
 ## Modelos en los que se puede usar
 

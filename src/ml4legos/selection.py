@@ -304,8 +304,7 @@ class SelectionResult:
     table : pandas.DataFrame
         Evolución de la métrica al ir incluyendo las predictoras por orden de
         relevancia: ``Predictor`` (la que se añade), ``N`` (número de
-        predictoras), ``Mean``, ``Best so far`` (mejor media hasta ese paso),
-        ``SD``, ``Lower``, ``Upper`` y ``Selected``.
+        predictoras), ``Mean``, ``SD``, ``Lower``, ``Upper`` y ``Selected``.
     comparison : pandas.DataFrame
         Métrica por validación cruzada (mismos pliegues) del modelo con todas
         las predictoras y con las seleccionadas.
@@ -349,15 +348,9 @@ class SelectionResult:
     def plot(self, ax=None):
         """Evolución de la métrica al ir añadiendo las predictoras por orden de relevancia.
 
-        Los puntos claros son la media por validación cruzada con las
-        predictoras de cada paso; pueden bajar al añadir una predictora que no
-        aporta a datos nuevos. La línea escalonada es la **mejor media
-        alcanzada hasta ese paso** (columna ``Best so far`` de ``table``), que
-        nunca empeora. La línea horizontal punteada marca un error estándar
-        por debajo (o por encima, en los errores) de la mejor media: los pasos
-        que quedan dentro son prácticamente equivalentes al mejor. La línea
-        vertical marca el número de predictoras elegido. Los intervalos de
-        confianza están en ``table``.
+        Cada punto es la media por validación cruzada con su intervalo de
+        confianza; la banda marca el intervalo del modelo con todas las
+        predictoras y la línea vertical, el número de predictoras elegido.
 
         Parameters
         ----------
@@ -374,15 +367,12 @@ class SelectionResult:
         if ax is None:
             _, ax = plt.subplots(figsize=(max(7, 0.55 * len(t) + 3), 4.6))
         x = t["N"].to_numpy()
-        ax.plot(x, t["Mean"], "-o", color="#9ecae1", lw=1, markersize=5, zorder=2,
-                label="CV mean with these predictors")
-        ax.step(x, t["Best so far"], where="post", color="#08519c", lw=2.2, zorder=3,
-                label="Best mean so far")
-        best = t["Mean"].idxmax() if self.greater_is_better else t["Mean"].idxmin()
-        se = t.loc[best, "SD"] / np.sqrt(len(self.folds.columns))
-        ref = t.loc[best, "Mean"] - se if self.greater_is_better else t.loc[best, "Mean"] + se
-        ax.axhline(ref, color="#6baed6", ls=":", lw=1.4, zorder=1,
-                   label="One SE from the best mean")
+        allrow = t.iloc[-1]
+        ax.axhspan(allrow["Lower"], allrow["Upper"], color="#deebf7", zorder=0,
+                   label=f"All predictors ({self.confidence:.0%} CI)")
+        ax.fill_between(x, t["Lower"], t["Upper"], color="#9ecae1", alpha=0.5, zorder=1,
+                        label=f"{self.confidence:.0%} CI")
+        ax.plot(x, t["Mean"], "-o", color="#08519c", markersize=5, zorder=3, label="Mean")
         ax.axvline(self.n_selected, color="#3182bd", ls="--", lw=1.4, zorder=2,
                    label=f"Selected: {self.n_selected} predictors")
         ax.set_xticks(x, [f"+ {p}" for p in t["Predictor"]], rotation=45, ha="right")
@@ -588,10 +578,7 @@ def variable_selection(
         added = order[n - 1] if n > min_features else ", ".join(map(str, order[:min_features]))
         rows.append({"Predictor": added, "N": n, "Mean": mean[n], "SD": sd[n], "Lower": lower[n],
                      "Upper": upper[n], "Selected": "*" if n == n_sel else ""})
-    best_so_far = mean.cummax() if greater else mean.cummin()  # nunca empeora
-    table = pd.DataFrame(rows, index=pd.Index(range(1, len(rows) + 1), name="Step"))
-    table.insert(table.columns.get_loc("SD"), "Best so far", best_so_far.to_numpy())
-    table = table.round(4)
+    table = pd.DataFrame(rows, index=pd.Index(range(1, len(rows) + 1), name="Step")).round(4)
     path_time = time.perf_counter() - start
 
     # 4. comparación con los mismos pliegues y modelo final
