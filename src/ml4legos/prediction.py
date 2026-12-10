@@ -606,7 +606,6 @@ def evaluate_predict(
         _header(model, f"train (n = {len(y_tr)}) vs test (n = {len(y_te)}){thr}", len(y_te))
         _show_table(metrics, f"{model.name}: training vs test metrics")
         if rep.confusion is not None:
-            _show_table(rep.confusion, "Confusion matrix (% of each true class; rows = true, columns = predicted)")
             fig = rep.plot_confusion()
             rep.figures["confusion"] = fig
             plt.show()
