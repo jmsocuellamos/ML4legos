@@ -75,6 +75,7 @@ nav:
       - Optimizar hiperparámetros: referencia/optimizacion.md
       - Predecir y evaluar: referencia/prediccion.md
       - Selección de predictoras: referencia/seleccion.md
+      - Importancia y valores de Shapley: referencia/importancia.md
       - Comparar modelos: referencia/comparar.md
       - Modelos y métricas: referencia/catalogo.md
       - Flujos por tarea: referencia/flujos.md

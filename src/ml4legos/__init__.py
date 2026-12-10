@@ -49,6 +49,14 @@ from .regression import (
 )
 from .training import ENSEMBLE_METHODS, TrainedModel, model_ensemble, model_train
 from .prediction import EvaluationReport, PredictionResult, evaluate_predict, predict_model
+from .importance import (
+    ImportanceResult,
+    ShapResult,
+    list_importance_models,
+    list_shap_models,
+    shapley_values,
+    variable_importance,
+)
 from .selection import SELECTION_RULES, SelectionResult, list_selection_models, variable_selection
 from .tuning import (
     SEARCH_METHODS,
@@ -76,6 +84,12 @@ from .workflow import Classification, Clustering, DimensionalityReduction, Regre
 __version__ = "0.1.0"
 
 __all__ = [
+    "ImportanceResult",
+    "ShapResult",
+    "list_importance_models",
+    "list_shap_models",
+    "shapley_values",
+    "variable_importance",
     "SELECTION_RULES",
     "SelectionResult",
     "list_selection_models",

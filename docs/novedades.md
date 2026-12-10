@@ -4,6 +4,10 @@ Registro de las funciones que se van incorporando a la librería, de la más rec
 
 ## 2026-12-10
 
+- **Nuevas** [`variable_importance` y `shapley_values`](referencia/importancia.md): importancia de las
+  predictoras según el propio modelo y valores de Shapley con la librería `shap` (exactos en los modelos
+  de árboles y por permutaciones en el resto, también en las combinaciones), con gráficos de importancia,
+  de enjambre, de dependencia y de una observación. Nuevo extra `explain` (shap).
 - **Nueva** [`variable_selection`](referencia/seleccion.md): selección de predictoras por eliminación
   recursiva (RFE) con validación cruzada, con un modelo simple u optimizado. Muestra la métrica al ir
   añadiendo las predictoras por orden de relevancia, compara el modelo con todas y con las seleccionadas y

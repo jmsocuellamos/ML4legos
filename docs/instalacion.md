@@ -44,6 +44,7 @@ pytest                                              # comprueba que todo funcion
 | `manifold` | umap-learn | UMAP en reducción de dimensión |
 | `timeseries` | statsmodels | modelos ETS y ARIMA en series temporales |
 | `tuning` | optuna | búsqueda bayesiana en `optimize_model` (`method="bayes"`) |
+| `explain` | shap | valores de Shapley (`shapley_values`) |
 | `all` | todo lo anterior | |
 | `docs` | mkdocs-material, mkdocstrings | generar esta documentación |
 
