@@ -49,6 +49,7 @@ from .regression import (
 )
 from .training import ENSEMBLE_METHODS, TrainedModel, model_ensemble, model_train
 from .prediction import EvaluationReport, PredictionResult, evaluate_predict, predict_model
+from .selection import SELECTION_RULES, SelectionResult, list_selection_models, variable_selection
 from .tuning import (
     SEARCH_METHODS,
     OptimizationResult,
@@ -75,6 +76,10 @@ from .workflow import Classification, Clustering, DimensionalityReduction, Regre
 __version__ = "0.1.0"
 
 __all__ = [
+    "SELECTION_RULES",
+    "SelectionResult",
+    "list_selection_models",
+    "variable_selection",
     "EvaluationReport",
     "PredictionResult",
     "evaluate_predict",

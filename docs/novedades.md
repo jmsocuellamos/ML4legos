@@ -4,6 +4,11 @@ Registro de las funciones que se van incorporando a la librería, de la más rec
 
 ## 2026-12-10
 
+- **Nueva** [`variable_selection`](referencia/seleccion.md): selección de predictoras por eliminación
+  recursiva (RFE) con validación cruzada, con un modelo simple u optimizado. Muestra la métrica al ir
+  añadiendo las predictoras por orden de relevancia, compara el modelo con todas y con las seleccionadas y
+  devuelve el modelo entrenado con las seleccionadas. `list_selection_models` indica qué modelos admiten
+  el método. Incluye el [fundamento teórico](referencia/seleccion.md#fundamento-teorico-de-la-eliminacion-recursiva).
 - `evaluate_predict` muestra los gráficos de la matriz de confusión en porcentaje de cada clase real
   (tonos azules), en entrenamiento y test, antes del informe de clasificación; los valores están en
   `confusion` y el gráfico en `plot_confusion()`.

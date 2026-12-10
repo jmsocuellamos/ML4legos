@@ -8,8 +8,8 @@ Hay un cuaderno completo por cada conjunto de datos, con todo el proceso en orde
 (`dea_df`), **4)** división de la muestra (`split_sample`), **5)** preprocesado (`preproces_df`) y
 **6)** entrenamiento y comparación de modelos (`compare_models` y `cv_models`) y **7)** entrenamiento del
 modelo elegido y combinación de modelos (`model_train` y `model_ensemble`) y **8)** optimización de
-hiperparámetros (`optimize_model`) y **9)** predicción y evaluación con la muestra de test
-(`predict_model` y `evaluate_predict`).
+hiperparámetros (`optimize_model`), **9)** predicción y evaluación con la muestra de test
+(`predict_model` y `evaluate_predict`) y **10)** selección de predictoras (`variable_selection`).
 
 | Cuaderno | Datos | Problema | Colab |
 |---|---|---|---|
