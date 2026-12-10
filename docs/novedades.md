@@ -4,6 +4,8 @@ Registro de las funciones que se van incorporando a la librería, de la más rec
 
 ## 2026-12-10
 
+- `variable_selection`: el gráfico ya no tiene bandas de confianza; muestra la media de cada paso, la mejor
+  media alcanzada hasta ese paso (nueva columna `Best so far`) y la referencia de un error estándar.
 - **Nueva** [`variable_selection`](referencia/seleccion.md): selección de predictoras por eliminación
   recursiva (RFE) con validación cruzada, con un modelo simple u optimizado. Muestra la métrica al ir
   añadiendo las predictoras por orden de relevancia, compara el modelo con todas y con las seleccionadas y

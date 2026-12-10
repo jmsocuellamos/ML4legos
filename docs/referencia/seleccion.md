@@ -36,7 +36,10 @@ La salida muestra:
 3. la lista de predictoras seleccionadas;
 4. la comparación, con los mismos pliegues, del modelo con todas las predictoras y con las seleccionadas;
 5. todas las métricas de los dos modelos sobre la muestra de entrenamiento;
-6. el gráfico de la evolución de la métrica.
+6. el gráfico de la evolución de la métrica: los puntos claros son la media de cada paso y la línea
+   escalonada, la mejor media alcanzada hasta ese paso (columna `Best so far`), que nunca empeora; la
+   línea punteada marca un error estándar desde la mejor media (los pasos por encima son prácticamente
+   equivalentes al mejor).
 
 ## Modelos en los que se puede usar
 
@@ -113,6 +116,10 @@ scikit-learn, la eliminación se repite **dentro de cada pliegue** de la validac
 Por último, la eliminación con **toda** la muestra de entrenamiento da el orden de relevancia, y se
 seleccionan las $k^*$ primeras. La evaluación de cada $k$ dentro de los pliegues hace que la parte que se
 deja fuera no intervenga en la eliminación, así que $\bar M(k)$ no está sesgada por la propia selección.
+
+### ¿Por qué la métrica puede bajar al añadir una predictora?
+
+RFE ordena las predictoras por su **importancia dentro del modelo** (coeficientes o reducción de impureza), no por lo que cada una mejora la métrica. Además, la métrica de cada número de predictoras se calcula con las observaciones que se dejan fuera en cada pliegue: una predictora que el modelo usa (y por eso tiene importancia) puede no aportar nada a datos nuevos, o aportar ruido, y entonces la métrica baja. En entrenamiento el ajuste casi siempre mejora al añadir variables; fuera de la muestra no tiene por qué. Por eso la curva no es monótona y la selección se hace con su máximo (o con la regla del error estándar), no con la última predictora.
 
 ### Comparación final
 
