@@ -275,6 +275,10 @@ class EvaluationReport:
     ----------
     metrics : pandas.DataFrame
         Métricas en entrenamiento y test y su diferencia (Test - Train).
+    confusion : pandas.DataFrame or None
+        Clasificación: matriz de confusión en porcentaje de cada clase real
+        (filas = clase real, columnas = clase predicha; cada fila suma 100) en
+        entrenamiento y test.
     report : pandas.DataFrame or None
         Clasificación: informe de clasificación (precision, recall, f1-score y
         support por clase, accuracy, macro avg y weighted avg) en entrenamiento y test.
@@ -289,11 +293,12 @@ class EvaluationReport:
         Binaria: umbrales destacados (0.5, sensibilidad = especificidad y máximo
         de Youden) con sus métricas en test.
     figures : dict
-        Gráficos (``"roc"``, ``"learning_curve"``, ``"thresholds"``).
+        Gráficos (``"confusion"``, ``"roc"``, ``"learning_curve"``, ``"thresholds"``).
     """
 
     metrics: pd.DataFrame
     model: TrainedModel
+    confusion: pd.DataFrame | None = None
     report: pd.DataFrame | None = None
     roc: pd.DataFrame | None = None
     learning_curve: pd.DataFrame | None = None
@@ -301,6 +306,32 @@ class EvaluationReport:
     thresholds: pd.DataFrame | None = None
     threshold_summary: pd.DataFrame | None = None
     figures: dict = field(default_factory=dict)
+
+    def plot_confusion(self):
+        """Matrices de confusión en porcentaje (entrenamiento y test), en tonos azules."""
+        if self.confusion is None:
+            raise ValueError("La matriz de confusión solo existe en clasificación.")
+        import matplotlib.pyplot as plt
+
+        labels = list(self.confusion.index.get_level_values(1).unique())
+        k = len(labels)
+        size = max(3.6, 0.9 * k + 2)
+        fig, axes = plt.subplots(1, 2, figsize=(2 * size + 1, size))
+        for ax, sample in zip(axes, ("Train", "Test")):
+            M = self.confusion.loc[sample].to_numpy(dtype=float)
+            ax.imshow(M, cmap="Blues", vmin=0, vmax=100)
+            for i in range(k):
+                for j in range(k):
+                    ax.text(j, i, f"{M[i, j]:.1f}%", ha="center", va="center",
+                            color="white" if M[i, j] > 55 else "#08306b", fontsize=10)
+            ax.set_xticks(range(k), labels)
+            ax.set_yticks(range(k), labels)
+            ax.set_xlabel("Predicted class")
+            ax.set_ylabel("True class")
+            ax.set_title(f"{sample} (% of each true class)")
+        fig.suptitle(f"Confusion matrix: {self.model.name}")
+        fig.tight_layout()
+        return fig
 
     def plot_roc(self, ax=None):
         """Curva ROC en entrenamiento y test (clasificación binaria)."""
@@ -393,6 +424,19 @@ def _classification_report(model, y_tr, p_tr, y_te, p_te) -> pd.DataFrame:
     return out.round(4)
 
 
+def _confusion(model, y_tr, p_tr, y_te, p_te) -> pd.DataFrame:
+    from sklearn.metrics import confusion_matrix
+
+    labels = list(range(len(model.classes)))
+    names = [str(c) for c in model.classes]
+    parts = {}
+    for sample, (yt, yp) in {"Train": (y_tr, p_tr), "Test": (y_te, p_te)}.items():
+        M = confusion_matrix(yt, yp, labels=labels, normalize="true") * 100
+        parts[sample] = pd.DataFrame(M, index=pd.Index(names, name="True class"),
+                                     columns=pd.Index(names, name="Predicted class"))
+    return pd.concat(parts, names=["Sample"]).round(1)
+
+
 def _learning_curve(model, X_tr, y_tr, X_te, y_te, metric, sizes, repeats, seed, n_jobs):
     from joblib import Parallel, delayed
     from sklearn.model_selection import train_test_split
@@ -469,8 +513,9 @@ def evaluate_predict(
     """Evalúa un modelo entrenado en las muestras de entrenamiento y de test.
 
     * Todos los problemas: comparación de las métricas en entrenamiento y test.
-    * Clasificación: informe de clasificación (como ``classification_report``
-      de scikit-learn) en entrenamiento y test, y curva de aprendizaje.
+    * Clasificación: matriz de confusión en porcentaje (tonos azules), informe
+      de clasificación (como ``classification_report`` de scikit-learn) en
+      entrenamiento y test, y curva de aprendizaje.
     * Clasificación binaria: además, curva ROC y curva de sensibilidad y
       especificidad según el umbral de clasificación, con los umbrales
       destacados (0.5, sensibilidad = especificidad y máximo de Youden).
@@ -507,8 +552,8 @@ def evaluate_predict(
     Returns
     -------
     EvaluationReport
-        Con ``metrics``, ``report``, ``roc``, ``learning_curve``, ``thresholds``,
-        ``threshold_summary``, ``figures`` y los métodos ``plot_roc()``,
+        Con ``metrics``, ``confusion``, ``report``, ``roc``, ``learning_curve``, ``thresholds``,
+        ``threshold_summary``, ``figures`` y los métodos ``plot_confusion()``, ``plot_roc()``,
         ``plot_learning_curve()`` y ``plot_thresholds()``.
     """
     model = _as_model(model)
@@ -528,6 +573,7 @@ def evaluate_predict(
             warnings.simplefilter("ignore")
             p_tr = np.asarray(pred_model.predict(X_tr)).astype(int)
             p_te = np.asarray(pred_model.predict(X_te)).astype(int)
+        rep.confusion = _confusion(model, y_tr, p_tr, y_te, p_te)
         rep.report = _classification_report(model, y_tr, p_tr, y_te, p_te)
         if model.task == "binary":
             from sklearn.metrics import roc_curve
@@ -559,6 +605,12 @@ def evaluate_predict(
         thr = f", threshold {threshold}" if threshold is not None else ""
         _header(model, f"train (n = {len(y_tr)}) vs test (n = {len(y_te)}){thr}", len(y_te))
         _show_table(metrics, f"{model.name}: training vs test metrics")
+        if rep.confusion is not None:
+            _show_table(rep.confusion, "Confusion matrix (% of each true class; rows = true, columns = predicted)")
+            fig = rep.plot_confusion()
+            rep.figures["confusion"] = fig
+            plt.show()
+            plt.close(fig)
         if rep.report is not None:
             _show_table(rep.report, "Classification report (train vs test)")
         for key, fn, ok in (("roc", rep.plot_roc, rep.roc is not None),

@@ -4,6 +4,8 @@ Registro de las funciones que se van incorporando a la librería, de la más rec
 
 ## 2026-12-10
 
+- `evaluate_predict` muestra la matriz de confusión en porcentaje de cada clase real (tonos azules), en
+  entrenamiento y test, antes del informe de clasificación (`confusion`, `plot_confusion()`).
 - **Nuevas** [`predict_model` y `evaluate_predict`](referencia/prediccion.md): predicción de la muestra de
   test o de perfiles nuevos con comparación de métricas train/test, informe de clasificación, curva ROC,
   curva de aprendizaje y curva de sensibilidad y especificidad para elegir el umbral.

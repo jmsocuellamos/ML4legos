@@ -28,15 +28,17 @@ su preprocesado (`preprocessor=` en `model_train`). Sin `y` solo se dan las pred
 ```python
 ev = evaluate_predict(modelo, X_tr, y_tr, X_te, y_te, n_jobs=-1)
 ev.metrics            # métricas en entrenamiento y test
+ev.confusion          # matriz de confusión en % de cada clase real (train y test)
 ev.report             # informe de clasificación (train y test)
 ev.learning_curve     # curva de aprendizaje
 ev.threshold_summary  # umbrales destacados (binaria)
-ev.plot_roc(); ev.plot_learning_curve(); ev.plot_thresholds()
+ev.plot_confusion(); ev.plot_roc(); ev.plot_learning_curve(); ev.plot_thresholds()
 ```
 
 | Salida | Binaria | Multiclase | Regresión |
 |---|---|---|---|
 | Comparación de métricas train/test | sí | sí | sí |
+| Matriz de confusión en % (tonos azules), train y test | sí | sí | |
 | Informe de clasificación train/test | sí | sí | |
 | Curva ROC (train y test) | sí | | |
 | Curva de aprendizaje train-test | sí | sí | |
@@ -49,6 +51,8 @@ calcula la métrica (`learning_metric=`, por defecto la de `cv_models`) en la su
 ## Fundamento teórico de la evaluación
 
 **Entrenamiento frente a test.** Las métricas de entrenamiento miden cómo se ajusta el modelo a los datos que ha visto, y las de test, cómo **generaliza** a datos nuevos. La diferencia Test - Train estima el sobreajuste: si el modelo acierta mucho más en entrenamiento que en test, ha aprendido particularidades de la muestra que no se repiten. Si las dos son parecidas y bajas, el modelo es demasiado simple (subajuste). La muestra de test no ha intervenido en la selección ni en la optimización del modelo, así que da una estimación honesta de su rendimiento.
+
+**Matriz de confusión.** Cruza la clase real (filas) con la predicha (columnas). Aquí se da en porcentaje de cada clase real: cada fila suma 100 %, la diagonal es el porcentaje de aciertos de cada clase (su recall) y fuera de la diagonal se ve con qué clase se confunde cada una.
 
 **Informe de clasificación.** Para cada clase $k$, con $TP_k$ los casos de la clase $k$ bien clasificados, $FP_k$ los de otras clases asignados a $k$ y $FN_k$ los de la clase $k$ asignados a otra:
 

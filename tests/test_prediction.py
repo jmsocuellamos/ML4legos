@@ -76,6 +76,8 @@ def test_evaluate_binary_optimized_and_ensemble(binary):
     opt = optimize_model(m, Xtr, ytr, n_iter=3, folds=3, show=False)
     e = evaluate_predict(opt, Xtr, ytr, Xte, yte, train_sizes=(0.5, 1.0), repeats=2, show=False)
     assert ("precision", "Test") in e.report.columns and "accuracy" in e.report.index
+    assert np.allclose(e.confusion.loc["Test"].sum(axis=1), 100, atol=0.2)
+    assert e.plot_confusion() is not None
     assert set(e.roc["Sample"]) == {"Train", "Test"}
     assert list(e.threshold_summary.index) == ["Default (0.5)", "Sensitivity = Specificity", "Max Youden J"]
     assert len(e.learning_curve) == 2 and e.learning_metric == "Recall"
@@ -93,11 +95,12 @@ def test_evaluate_multiclass_and_regression(multi, reg):
     e = evaluate_predict(m, Xtr, ytr, Xte, yte, train_sizes=(0.5, 1.0), repeats=1, show=False)
     assert e.roc is None and e.thresholds is None
     assert {"a", "b", "c"} <= set(e.report.index) and e.learning_metric == "Balanced Accuracy"
+    assert e.confusion.loc["Train"].shape == (3, 3)
     X, y = reg
     Xtr, ytr, Xte, yte = _split(X, y, 150)
     r = model_train(Xtr, ytr, "ridge", show=False)
     er = evaluate_predict(r, Xtr, ytr, Xte, yte)  # con salida (comprueba la cabecera de regresión)
-    assert er.report is None and er.learning_curve is None and "SMAPE" in er.metrics.columns
+    assert er.report is None and er.confusion is None and er.learning_curve is None and "SMAPE" in er.metrics.columns
     pr = predict_model(r, Xte, yte)
     assert "Prob" not in " ".join(pr.predictions.columns)
 
