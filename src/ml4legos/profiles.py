@@ -121,10 +121,9 @@ class RadarResult:
     def plot(self, ncol: int = 4):
         """Un gráfico de radar por grupo, con el perfil del sujeto en su grupo.
 
-        La línea oscura es la mediana del grupo y la banda, el rango
-        intercuartílico (solo en las predictoras numéricas); la línea
-        discontinua gris es el perfil mediano de todas las observaciones y la
-        naranja, el sujeto.
+        La línea azul es el perfil del grupo (mediana de los percentiles en las
+        numéricas, porcentaje en los factores) y la naranja, el sujeto, en el
+        radar del grupo en el que cae su predicción.
 
         Parameters
         ----------
@@ -145,17 +144,13 @@ class RadarResult:
         ang = np.linspace(0, 2 * np.pi, len(axes_names), endpoint=False)
         close = lambda v: np.r_[v, v[:1]]  # noqa: E731
         angc = close(ang)
-        overall = self.table["All"].to_numpy(dtype=float)
         for k, ax in enumerate(axs.ravel()):
             if k >= len(groups):
                 ax.set_visible(False)
                 continue
             g = groups[k]
             vals = self.table[g].to_numpy(dtype=float)
-            lo, hi = self._spread.get(g, (vals, vals))
-            ax.fill_between(angc, close(lo), close(hi), color="#9ecae1", alpha=0.35, lw=0)
-            ax.plot(angc, close(overall), "--", color="#969696", lw=1.2, label="All observations")
-            ax.plot(angc, close(vals), "-o", color="#08519c", lw=2, markersize=3, label="Group median")
+            ax.plot(angc, close(vals), "-o", color="#08519c", lw=2, markersize=3, label="Group profile")
             if "Subject" in self.table and g == self.subject_group:
                 sv = self.table["Subject"].to_numpy(dtype=float)
                 ax.plot(angc, close(sv), "-", color=_SUBJECT_COLOR, lw=2.2)
@@ -171,8 +166,6 @@ class RadarResult:
 
             handles.append(Line2D([], [], color=_SUBJECT_COLOR, lw=2.2))
             labels.append(f"Subject ({self.subject_prediction})")
-        handles.append(plt.Rectangle((0, 0), 1, 1, color="#9ecae1", alpha=0.35))
-        labels.append("Group IQR (numeric)")
         fig.legend(handles, labels, loc="lower center", ncol=4, fontsize=8.5, frameon=False)
         fig.suptitle(self._title, fontsize=11)
         fig.tight_layout(rect=(0, 0.08 / nrow, 1, 0.97))
@@ -210,8 +203,7 @@ def prediction_radar(
     * **regresión**: cuartiles de la predicción (o los tramos de ``bins``).
 
     En las predictoras numéricas, el eje es el **percentil** (0-100) respecto a
-    ``X``: la línea es la mediana del grupo y la banda, su rango
-    intercuartílico. En los factores, el eje es el **porcentaje** de
+    ``X``: la línea es la mediana del grupo. En los factores, el eje es el **porcentaje** de
     observaciones del grupo con un nivel (en los de dos niveles, el segundo;
     en los de más, un eje por nivel). Si se da un sujeto, su perfil aparece en
     el radar del grupo en el que cae su predicción. Así se ve qué valores de
