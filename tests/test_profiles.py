@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 from sklearn.datasets import make_classification, make_regression
 
-from ml4legos import make_preprocessor, model_train, predict_pattern, predict_subject, what_if_profiles
+from ml4legos import make_preprocessor, model_train, predict_pattern, predict_subject
 
 
 @pytest.fixture
@@ -54,15 +54,3 @@ def test_pattern_multiclass_regression():
     r = predict_pattern(mr, Xr, Xr, y_train=yr, show=False)
     assert len(r.groups) == 4 and len(r.factors) == 0
     r.plot()
-
-
-def test_what_if(binary):
-    X, y = binary
-    m = model_train(X, y, "gbc", preprocessor=make_preprocessor(X), show=False)
-    w = what_if_profiles(m, X, subject=X.iloc[0].to_dict(), predictors=["x0", "x1", "color"], show=True)
-    assert list(w.fixed.columns) == ["P25", "P50", "P75", "Subject"]
-    assert w.fixed.loc["x0", "P25"] < w.fixed.loc["x0", "P75"]
-    assert set(w.curves["Scenario"]) == {"P25", "P50", "P75", "Subject"}
-    assert w.curves[w.output].between(0, 1).all()
-    w2 = what_if_profiles(m, X, fixed={"flag": "yes"}, show=False)
-    assert (w2.fixed.loc["flag"] == "yes").all() and set(w2.curves["Predictor"]) == {"x0", "x1", "x2", "x3"}

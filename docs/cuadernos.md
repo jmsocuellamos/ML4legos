@@ -10,7 +10,8 @@ Hay un cuaderno completo por cada conjunto de datos, con todo el proceso en orde
 modelo elegido y combinación de modelos (`model_train` y `model_ensemble`) y **8)** optimización de
 hiperparámetros (`optimize_model`), **9)** predicción y evaluación con la muestra de test
 (`predict_model` y `evaluate_predict`) y **10)** análisis de las predictoras: selección (`variable_selection`), importancia
-(`variable_importance`) y valores de Shapley (`shapley_values`).
+(`variable_importance`) y valores de Shapley (`shapley_values`) y **11)** patrones de predicción
+(`predict_pattern` y `predict_subject`).
 
 | Cuaderno | Datos | Problema | Colab |
 |---|---|---|---|

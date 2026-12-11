@@ -21,6 +21,8 @@ Todo lo que aparece aquí se importa directamente desde `ml4legos`, por ejemplo
 | `variable_selection`, `list_selection_models`, `SelectionResult` | Seleccionar predictoras por eliminación recursiva (RFE) con validación cruzada y comparar el modelo con todas y con las seleccionadas | [Selección de predictoras](seleccion.md) |
 | `variable_importance`, `list_importance_models`, `ImportanceResult` | Importancia de cada predictora según el propio modelo (coeficientes o importancia de las variables), con gráfico ordenado | [Importancia y Shapley](importancia.md) |
 | `shapley_values`, `list_shap_models`, `ShapResult` | Valores de Shapley (SHAP) de cada predictora en cada observación, para cualquier modelo | [Importancia y Shapley](importancia.md) |
+| `predict_pattern`, `PatternResult` | Patrón de predicción: radar con el perfil mediano de los sujetos de test de cada grupo de predicción y barras con los factores | [Patrones de predicción](patrones.md) |
+| `predict_subject`, `SubjectResult` | Radar del perfil de sujetos de test (al azar o elegidos) con su predicción y su grupo | [Patrones de predicción](patrones.md) |
 | `list_regression_models`, `list_regression_metrics`, `register_regression_model`, `register_regression_metric` | Modelos y métricas de regresión para `compare_models` y `cv_models` | [Regresión](regresion.md) |
 | `list_multiclass_metrics` | Métricas disponibles para clasificación multiclase | [Clasificación](binaria.md) |
 | `class_weights`, `binary_class_weights`, `register_binary_model`, `register_binary_metric`, `register_multiclass_metric` | Pesos de clase; añadir modelos y métricas | [Clasificación](binaria.md) |

@@ -2,6 +2,14 @@
 
 Registro de las funciones que se van incorporando a la librería, de la más reciente a la más antigua.
 
+## 2026-12-11
+
+- **Nuevas** [`predict_pattern` y `predict_subject`](referencia/patrones.md): gráficos de radar para ver
+  cómo son los sujetos a los que el modelo da cada predicción. `predict_pattern` dibuja un radar por grupo
+  de predicción (tramos de probabilidad, clase predicha o cuartiles de la respuesta) con el percentil
+  mediano de los sujetos de test y barras con los factores; `predict_subject`, un radar por sujeto de test
+  con su predicción, su grupo y sus factores. Apartado 11 de los cuadernos.
+
 ## 2026-12-10
 
 - **Nuevas** [`variable_importance` y `shapley_values`](referencia/importancia.md): importancia de las
