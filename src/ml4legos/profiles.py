@@ -179,7 +179,7 @@ def _radar(ax, names, values, color, fill=True):
         ax.fill(angc, vals, color=color, alpha=0.15)
     ax.set_ylim(0, 100)
     ax.set_yticks([25, 50, 75], ["25", "50", "75"], fontsize=6.5, color="#636363")
-    ax.set_xticks(ang, [n if len(n) <= 24 else n[:23] + "…" for n in names], fontsize=7.5)
+    ax.set_xticks(ang, list(names), fontsize=7.5)  # nombres exactos de las columnas
 
 
 # =========================================================================== predict_pattern
@@ -226,7 +226,7 @@ class PatternResult:
             r, c = divmod(k, 2)
             col = c * (2 if has_f else 1)
             ax = fig.add_subplot(gs[r, col], polar=True)
-            _radar(ax, [f"{i} (pct)" for i in self.numeric.index], self.numeric[g].to_numpy(dtype=float),
+            _radar(ax, list(self.numeric.index), self.numeric[g].to_numpy(dtype=float),
                    "#08519c")
             ax.set_title(f"{g}\n(n = {int(self.groups.loc[g, 'n'])} test subjects)", fontsize=10, pad=16)
             if has_f:
@@ -389,7 +389,7 @@ class SubjectResult:
             r, c = divmod(k, nc)
             ax = fig.add_subplot(gs[2 * r, c], polar=True)
             info = self.subjects.loc[sid]
-            _radar(ax, [f"{i} (pct)" for i in self.percentiles.index],
+            _radar(ax, list(self.percentiles.index),
                    self.percentiles[sid].to_numpy(dtype=float), _SUBJECT_COLOR)
             title = f"{sid}: {info['Prediction']}\nGroup: {info['Group']}"
             if "Observed" in self.subjects:
