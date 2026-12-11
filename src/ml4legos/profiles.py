@@ -139,6 +139,9 @@ def _prediction_groups(model: TrainedModel, X_train: pd.DataFrame, y_train=None,
 def _prepare(model, X_test, X_train, predictors):
     model = _as_model(model)
     variables = _variables(model)
+    # mismo orden que en el DataFrame (variable_selection las guarda por relevancia), para que los
+    # radares del modelo completo y del de predictoras seleccionadas se puedan comparar
+    variables = [c for c in X_train.columns if c in variables] + [c for c in variables if c not in X_train.columns]
     for nm, D in (("X_test", X_test), ("X_train", X_train)):
         if not isinstance(D, pd.DataFrame):
             raise ValueError(f"{nm} debe ser un DataFrame con las predictoras.")
@@ -163,7 +166,8 @@ def _label(model: TrainedModel) -> str:
     """Nombre del modelo; si viene de ``variable_selection``, con el nº de predictoras seleccionadas."""
     if "select" in model.pipeline.named_steps:
         k = len(model.pipeline.named_steps["select"].columns)
-        return f"{model.name} ({k} selected predictors)"
+        base = model.name.replace(" (selected predictors)", "")
+        return f"{base} ({k} selected predictors)"
     return model.name
 
 
