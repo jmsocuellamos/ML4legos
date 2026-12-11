@@ -4,6 +4,12 @@ Registro de las funciones que se van incorporando a la librería, de la más rec
 
 ## 2026-12-11
 
+- **Nueva** [`plot_dendrogram`](referencia/jerarquico.md) (y `linkage_matrix`): dendrograma de un cluster
+  jerárquico a partir de `AgglomerativeClustering` (ajustado o no, con o sin distancias, dentro de un
+  Pipeline) o de una matriz de enlace de scipy; truncado automático con muchas observaciones, corte en k
+  grupos o a una altura con las ramas de cada grupo coloreadas, y tabla de las alturas de las últimas
+  fusiones con el k de mayor salto.
+
 - **Nuevas** [`Kmeans_selected_k`, `silhouette_plot` y `validate_clusters`](referencia/kmedias.md): elección
   del número de grupos de K-medias con cuatro criterios e informe del óptimo de cada uno, diagrama de
   silueta, y validación de una solución de clustering frente a la clase conocida (emparejamiento de grupos

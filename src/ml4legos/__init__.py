@@ -57,6 +57,7 @@ from .importance import (
     shapley_values,
     variable_importance,
 )
+from .hierarchical import DendrogramResult, linkage_matrix, plot_dendrogram
 from .kmeans import (ClusterValidation, KSelectionResult, Kmeans_selected_k, SilhouetteResult,
                      kmeans_selected_k, silhouette_plot, validate_clusters)
 from .pruning import PRUNING_RULES, PruningResult, prune_tree
@@ -92,6 +93,9 @@ __all__ = [
     "ClusterValidation",
     "KSelectionResult",
     "Kmeans_selected_k",
+    "plot_dendrogram",
+    "linkage_matrix",
+    "DendrogramResult",
     "kmeans_selected_k",
     "SilhouetteResult",
     "silhouette_plot",

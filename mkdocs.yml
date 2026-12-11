@@ -82,6 +82,7 @@ nav:
       - Flujos por tarea: referencia/flujos.md
       - Clustering: referencia/clustering.md
       - K-medias y validación de grupos: referencia/kmedias.md
+      - Cluster jerárquico: referencia/jerarquico.md
       - Componentes principales, manifold y MDS: referencia/proyecciones.md
       - Comparar métodos de reducción: referencia/reduccion.md
       - Series temporales: referencia/series.md
