@@ -125,6 +125,16 @@ Cada clase tiene su función suelta equivalente: `ml4legos.clustering.compare_cl
 `ml4legos.decomposition.compare_embeddings` y `ml4legos.timeseries.compare_forecasters`.
 UMAP necesita `pip install ml4legos[manifold]`; ETS y ARIMA, `pip install ml4legos[timeseries]`.
 
+Agrupación con K-medias, sin variable respuesta (la clase conocida solo se usa para validar):
+
+```python
+from ml4legos import Kmeans_selected_k, silhouette_plot, validate_clusters
+
+sk = Kmeans_selected_k(X, k_values=range(2, 11))   # codo, silueta, CH y DB por k; k propuesto en sk.k
+sil = silhouette_plot(X, k=sk.k)                   # silueta de cada observación por grupo
+val = validate_clusters(y, sil.labels, X)          # emparejamiento, Accuracy/ARI/NMI y radares con IC
+```
+
 ## Estructura
 
 ```

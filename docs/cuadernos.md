@@ -11,7 +11,8 @@ modelo elegido y combinación de modelos (`model_train` y `model_ensemble`) y **
 hiperparámetros (`optimize_model`), **9)** predicción y evaluación con la muestra de test
 (`predict_model` y `evaluate_predict`) y **10)** análisis de las predictoras: selección (`variable_selection`), importancia
 (`variable_importance`) y valores de Shapley (`shapley_values`) y **11)** patrones de predicción
-(`predict_pattern` y `predict_subject`).
+(`predict_pattern` y `predict_subject`). El de vehículos añade **12)** agrupación con K-medias
+(`Kmeans_selected_k`, `silhouette_plot` y `validate_clusters`), comparando los grupos con el tipo de vehículo.
 
 | Cuaderno | Datos | Problema | Colab |
 |---|---|---|---|

@@ -8,7 +8,8 @@ Registro de las funciones que se van incorporando a la librería, de la más rec
   del número de grupos de K-medias con cuatro criterios e informe del óptimo de cada uno, diagrama de
   silueta, y validación de una solución de clustering frente a la clase conocida (emparejamiento de grupos
   y clases, matriz de confusión, Accuracy, ARI y NMI) con la descripción de los grupos (medias, SD,
-  intervalos de confianza y una rejilla de radares, uno por grupo, con la media y su intervalo).
+  intervalos de confianza y una rejilla de radares, uno por grupo, con la media y su intervalo). Ejemplo en el
+  apartado 12 del cuaderno de vehículos.
 
 - **Nueva** [`prune_tree`](referencia/optimizacion.md#poda-por-coste-complejidad-de-los-arboles-prune_tree):
   poda por coste-complejidad (post-poda) de los árboles de decisión, en clasificación y regresión.
