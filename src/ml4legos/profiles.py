@@ -247,11 +247,14 @@ class PatternResult:
         has_f = len(self.factors) > 0
         nrow = int(np.ceil(len(groups) / 2))
         ncols = 4 if has_f else 2
-        width = [1.6, 0.65] * 2 if has_f else [1, 1]
+        width = [1.5, 0.6] * 2 if has_f else [1, 1]
         nbar = len(self.factors)
-        row_h = max(5.3, 0.46 * nbar + 1.4) if has_f else 5.3
-        fig = plt.figure(figsize=(15 if has_f else 10, row_h * nrow + 0.6))
-        gs = fig.add_gridspec(nrow, ncols, width_ratios=width, wspace=0.9 if has_f else 0.5, hspace=0.3 if row_h > 5.3 else 0.5)
+        # alturas en pulgadas: radar ~4.6; el panel de barras crece con el nº de niveles
+        bar_h = 0.27 * nbar + 0.5 if has_f else 0
+        row_h = max(4.4, bar_h + 0.8)
+        fig = plt.figure(figsize=(12 if has_f else 9.5, row_h * nrow + 0.4), layout="constrained")
+        fig.get_layout_engine().set(w_pad=0.05, h_pad=0.08, wspace=0.04, hspace=0.04)
+        gs = fig.add_gridspec(nrow, ncols, width_ratios=width)
         for k, g in enumerate(groups):
             r, c = divmod(k, 2)
             col = c * (2 if has_f else 1)
@@ -261,7 +264,7 @@ class PatternResult:
             ax.set_title(f"{g}\n(n = {int(self.groups.loc[g, 'n'])} test subjects)", fontsize=10, pad=16)
             if has_f:
                 # barras pequeñas: la altura del panel crece con el número de niveles
-                frac = min(0.92, 0.06 + 0.46 * nbar / row_h)
+                frac = min(0.9, bar_h / row_h)
                 sub = gs[r, col + 1].subgridspec(3, 1, height_ratios=[(1 - frac) / 2, frac, (1 - frac) / 2])
                 axb = fig.add_subplot(sub[1])
                 v = self.factors[g].to_numpy(dtype=float)[::-1]
