@@ -170,6 +170,30 @@ def _pct(Xtr, c, values):
     return out
 
 
+def _two_lines(name, limit: int = 12) -> str:
+    """Parte un nombre largo en dos líneas por el separador (``_``, ``.``, ``-``, espacio)
+    más cercano a la mitad; si no hay separador, lo corta por la mitad."""
+    name = str(name)
+    if len(name) <= limit:
+        return name
+    mid = len(name) / 2
+    cuts = [i + 1 for i, ch in enumerate(name[:-1]) if ch in "_.- "]
+    if cuts:
+        i = min(cuts, key=lambda j: abs(j - mid))
+        return name[:i] + "\n" + name[i:].lstrip()
+    i = int(np.ceil(mid))
+    return name[:i] + "\n" + name[i:]
+
+
+def _factor_label(label: str) -> str:
+    """Etiqueta de un nivel de factor en dos líneas: ``variable`` / ``= nivel``."""
+    label = str(label)
+    if " = " in label:
+        var, lev = label.split(" = ", 1)
+        return f"{var}\n= {lev}"
+    return _two_lines(label, 16)
+
+
 def _radar(ax, names, values, color, fill=True):
     ang = np.linspace(0, 2 * np.pi, len(names), endpoint=False)
     angc = np.r_[ang, ang[:1]]
@@ -179,7 +203,9 @@ def _radar(ax, names, values, color, fill=True):
         ax.fill(angc, vals, color=color, alpha=0.15)
     ax.set_ylim(0, 100)
     ax.set_yticks([25, 50, 75], ["25", "50", "75"], fontsize=6.5, color="#636363")
-    ax.set_xticks(ang, list(names), fontsize=7.5)  # nombres exactos de las columnas
+    # nombres exactos de las columnas, en dos líneas si son largos
+    ax.set_xticks(ang, [_two_lines(n) for n in names], fontsize=7.5, linespacing=0.95)
+    ax.tick_params(axis="x", pad=6)
 
 
 # =========================================================================== predict_pattern
@@ -219,9 +245,11 @@ class PatternResult:
         has_f = len(self.factors) > 0
         nrow = int(np.ceil(len(groups) / 2))
         ncols = 4 if has_f else 2
-        width = [1.25, 1] * 2 if has_f else [1, 1]
-        fig = plt.figure(figsize=(17 if has_f else 10, 5.3 * nrow + 0.6))
-        gs = fig.add_gridspec(nrow, ncols, width_ratios=width, wspace=0.95 if has_f else 0.5, hspace=0.45)
+        width = [1.6, 0.65] * 2 if has_f else [1, 1]
+        nbar = len(self.factors)
+        row_h = max(5.3, 0.46 * nbar + 1.4) if has_f else 5.3
+        fig = plt.figure(figsize=(15 if has_f else 10, row_h * nrow + 0.6))
+        gs = fig.add_gridspec(nrow, ncols, width_ratios=width, wspace=0.9 if has_f else 0.5, hspace=0.3 if row_h > 5.3 else 0.5)
         for k, g in enumerate(groups):
             r, c = divmod(k, 2)
             col = c * (2 if has_f else 1)
@@ -230,15 +258,19 @@ class PatternResult:
                    "#08519c")
             ax.set_title(f"{g}\n(n = {int(self.groups.loc[g, 'n'])} test subjects)", fontsize=10, pad=16)
             if has_f:
-                axb = fig.add_subplot(gs[r, col + 1])
+                # barras pequeñas: la altura del panel crece con el número de niveles
+                frac = min(0.92, 0.06 + 0.46 * nbar / row_h)
+                sub = gs[r, col + 1].subgridspec(3, 1, height_ratios=[(1 - frac) / 2, frac, (1 - frac) / 2])
+                axb = fig.add_subplot(sub[1])
                 v = self.factors[g].to_numpy(dtype=float)[::-1]
                 lab = list(self.factors.index)[::-1]
-                axb.barh(range(len(v)), v, color=plt.cm.Blues(0.35 + 0.6 * v / 100), edgecolor="#08519c", lw=0.5)
-                axb.set_yticks(range(len(v)), lab, fontsize=7.5)
-                axb.set_xlim(0, 100)
+                axb.barh(range(len(v)), v, height=0.6, color=plt.cm.Blues(0.35 + 0.6 * v / 100), edgecolor="#08519c", lw=0.5)
+                axb.set_yticks(range(len(v)), [_factor_label(x) for x in lab], fontsize=7, linespacing=0.95)
+                axb.set_xlim(0, 118)
+                axb.set_xticks([0, 50, 100])
                 for i, x in enumerate(v):
                     axb.text(min(x, 100) + 1.5, i, f"{x:.0f}%", va="center", fontsize=7, color="#08306b")
-                axb.set_xlabel("% of subjects in the group", fontsize=8)
+                axb.set_xlabel("% of subjects", fontsize=7.5)
                 axb.tick_params(axis="x", labelsize=7)
                 axb.grid(axis="x", alpha=0.3)
                 axb.set_title("Factors", fontsize=9)
