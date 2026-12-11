@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 from sklearn.datasets import make_classification, make_regression
 
-from ml4legos import make_preprocessor, model_train, predict_pattern, predict_subject
+from ml4legos import make_preprocessor, model_train, predict_pattern, predict_subject, variable_selection
 
 
 @pytest.fixture
@@ -54,3 +54,14 @@ def test_pattern_multiclass_regression():
     r = predict_pattern(mr, Xr, Xr, y_train=yr, show=False)
     assert len(r.groups) == 4 and len(r.factors) == 0
     r.plot()
+
+
+def test_selection_model(binary):
+    X, y = binary
+    m = model_train(X, y, "lr", preprocessor=make_preprocessor(X), show=False)
+    sel = variable_selection(m, X, y, min_features=5, folds=3, show=False)
+    r = predict_pattern(sel, X.iloc[200:], X.iloc[:200], show=False)
+    assert set(r.numeric.index) | {f.split(" = ")[0] for f in r.factors.index} == set(sel.selected)
+    assert "selected predictors" in r._title
+    s = predict_subject(sel.model, X.iloc[200:], X.iloc[:200], n=3, show=False)
+    assert set(s.percentiles.index) <= set(sel.selected)

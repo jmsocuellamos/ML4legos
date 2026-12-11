@@ -159,6 +159,14 @@ def _prepare(model, X_test, X_train, predictors):
     return model, variables, Xtr, numeric, factors
 
 
+def _label(model: TrainedModel) -> str:
+    """Nombre del modelo; si viene de ``variable_selection``, con el nº de predictoras seleccionadas."""
+    if "select" in model.pipeline.named_steps:
+        k = len(model.pipeline.named_steps["select"].columns)
+        return f"{model.name} ({k} selected predictors)"
+    return model.name
+
+
 def _pct(Xtr, c, values):
     """Percentil (0-100) de cada valor respecto a la muestra de entrenamiento."""
     ref = np.sort(Xtr[c].dropna().to_numpy(dtype=float))
@@ -318,7 +326,9 @@ def predict_pattern(
     Parameters
     ----------
     model : TrainedModel, OptimizationResult or SelectionResult
-        Modelo entrenado (también combinaciones).
+        Modelo entrenado (también combinaciones). Con el resultado de
+        ``variable_selection`` (o su ``.model``) solo se muestran las
+        predictoras seleccionadas.
     X_test : pandas.DataFrame
         Sujetos que se agrupan (muestra de test), sin preprocesar.
     X_train : pandas.DataFrame
@@ -361,13 +371,13 @@ def predict_pattern(
     num, fac = num.round(1), fac.round(1)
     counts = pd.DataFrame({"n": [int((groups == g).sum()) for g in names]}, index=pd.Index(names, name="Group"))
     counts["%"] = (100 * counts["n"] / len(Xte)).round(1)
-    title = (f"{model.name}: {stat} profile of the test subjects in each group ({what}); "
+    title = (f"{_label(model)}: {stat} profile of the test subjects in each group ({what}); "
              "axes = percentile in the training sample")
     result = PatternResult(numeric=num, factors=fac, groups=counts, stat=stat, _title=title)
     if show:
         from .eda import _show_figure, _show_table
 
-        print(f"{model.name}: test subjects grouped by {what} (n = {len(Xte)})")
+        print(f"{_label(model)}: test subjects grouped by {what} (n = {len(Xte)})")
         _show_table(counts, "Groups")
         _show_table(num, f"Numeric predictors: {stat} percentile (within the training sample)")
         if len(fac):
@@ -474,7 +484,9 @@ def predict_subject(
     Parameters
     ----------
     model : TrainedModel, OptimizationResult or SelectionResult
-        Modelo entrenado (también combinaciones).
+        Modelo entrenado (también combinaciones). Con el resultado de
+        ``variable_selection`` (o su ``.model``) solo se muestran las
+        predictoras seleccionadas.
     X_test : pandas.DataFrame
         Muestra de test, sin preprocesar.
     X_train : pandas.DataFrame
@@ -523,13 +535,13 @@ def predict_subject(
         info["Observed"] = yt.loc[S.index].to_numpy()
     pct = pd.DataFrame({sid: [float(_pct(Xtr, c, [St[c].iloc[i]])[0]) for c in numeric]
                         for i, sid in enumerate(ids)}, index=pd.Index(numeric, name="Predictor")).round(1)
-    title = f"{model.name}: test subjects (axes = percentile in the training sample)"
+    title = f"{_label(model)}: test subjects (axes = percentile in the training sample)"
     result = SubjectResult(subjects=info, percentiles=pct, _factors=factors, _title=title)
     if show:
         from .eda import _show_figure, _show_table
 
         how = "chosen" if subjects is not None else "chosen at random"
-        print(f"{model.name}: {len(ids)} test subjects ({how}); groups by {what}")
+        print(f"{_label(model)}: {len(ids)} test subjects ({how}); groups by {what}")
         _show_table(info[["Prediction", "Group"] + (["Observed"] if "Observed" in info else [])], "Subjects")
         _show_table(pct, "Percentile of each numeric predictor (within the training sample)")
         _show_figure(result.plot(ncol), True)

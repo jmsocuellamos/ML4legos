@@ -11,6 +11,16 @@ cada predicción:
 Sirven para cualquier modelo (simples, optimizados, con predictoras seleccionadas y combinaciones),
 porque solo usan sus predicciones, y trabajan con las predictoras originales sin preprocesar.
 
+Con el modelo que devuelve [`variable_selection`](seleccion.md) (el resultado o su `.model`) solo se
+muestran las **predictoras seleccionadas**, y el título indica cuántas son. Así se pueden comparar los
+patrones del modelo con todas las predictoras y con las seleccionadas:
+
+```python
+sel = variable_selection(modelo_opt, X_tr, y_tr)
+predict_pattern(sel, X_te, X_tr)                    # radares solo con las seleccionadas
+predict_subject(sel, X_te, X_tr, n=9, y_test=y_te)  # mismos sujetos (misma semilla) que con modelo_opt
+```
+
 ```python
 from ml4legos import predict_pattern, predict_subject
 

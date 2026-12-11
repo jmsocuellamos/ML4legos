@@ -9,6 +9,8 @@ Registro de las funciones que se van incorporando a la librería, de la más rec
   de predicción (tramos de probabilidad, clase predicha o cuartiles de la respuesta) con el percentil
   mediano de los sujetos de test y barras con los factores; `predict_subject`, un radar por sujeto de test
   con su predicción, su grupo y sus factores. Apartado 11 de los cuadernos.
+- `predict_pattern` y `predict_subject` aceptan el modelo de `variable_selection` y muestran solo las
+  predictoras seleccionadas; los cuadernos comparan los dos patrones (apartado 11.3).
 
 ## 2026-12-10
 
