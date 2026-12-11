@@ -6,8 +6,8 @@ Módulo `ml4legos.kmeans`. Tres funciones para trabajar con `KMeans` de scikit-l
   Calinski-Harabasz y Davies-Bouldin), con un gráfico por criterio y un informe con el óptimo de cada uno.
 - `silhouette_plot`: diagrama de silueta de una solución.
 - `validate_clusters`: informe de validación de una solución frente a una clasificación conocida (tabla de
-  confusión, Accuracy, ARI y NMI) y descripción de los grupos con las predictoras (medias y desviaciones
-  típicas, diagramas de cajas y radar). Sirve para cualquier método de clustering, no solo K-medias.
+  confusión, Accuracy, ARI y NMI) y descripción de los grupos con las predictoras (medias, desviaciones
+  típicas, intervalos de confianza y un radar por grupo). Sirve para cualquier método de clustering, no solo K-medias.
 
 ```python
 from sklearn.cluster import KMeans
@@ -29,6 +29,8 @@ val = validate_clusters(y, grupos, X)               # X en su escala original, p
 val.metrics                                         # Accuracy, ARI y NMI
 val.confusion                                       # clase real × clase asignada a través del grupo
 val.summary                                         # media y SD de cada predictora por grupo
+val.ci                                              # intervalo de confianza de la media (95 %)
+val.plot_radar()                                    # un radar por grupo: media e intervalo de confianza
 ```
 
 `kmeans_selected_k` es el mismo `Kmeans_selected_k` con el nombre en minúsculas.
@@ -92,10 +94,12 @@ Métricas:
 
 ARI y NMI **no dependen** de los números de los grupos, así que no necesitan el emparejamiento.
 
-Con las predictoras (`X`, en su escala original) el informe describe los grupos: media y desviación
-típica de cada predictora por grupo, diagramas de cajas (sin observaciones: caja, mediana y media) y un
-radar con la media de cada grupo. En el radar cada eje es el **percentil**, dentro de toda la muestra, de
-la media del grupo, para que todas las predictoras compartan la escala 0-100.
+Con las predictoras (`X`, en su escala original) el informe describe los grupos: media, desviación
+típica e intervalo de confianza de la media (t de Student, nivel `confidence`) de cada predictora por
+grupo, y una **rejilla de radares**, uno por grupo, con la media (línea) y su intervalo de confianza
+(banda sombreada). En los radares cada eje es el **percentil**, dentro de toda la muestra, de la media
+del grupo y de los extremos del intervalo, para que todas las predictoras compartan la escala 0-100. Un
+intervalo ancho indica un grupo pequeño o heterogéneo en esa predictora.
 
 ## Referencia
 

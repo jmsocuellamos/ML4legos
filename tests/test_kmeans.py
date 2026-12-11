@@ -48,7 +48,9 @@ def test_validate_label_switching(blobs):
     assert v.metrics["Accuracy"] == 1 and v.metrics["ARI"] == 1 and v.metrics["NMI"] == 1
     assert (np.diag(v.confusion.to_numpy()) == v.confusion.sum(axis=1).to_numpy()).all()
     assert v.summary.shape == (2, 8) and v.profile.shape == (2, 3)
-    v.plot_confusion(), v.plot_boxplots(), v.plot_radar()
+    v.plot_confusion(), v.plot_radar()
+    assert (v.profile_lower <= v.profile + 1e-9).all().all() and (v.profile <= v.profile_upper + 1e-9).all().all()
+    assert v.ci.shape == (2, 6)
     # más grupos que clases: los sobrantes toman su clase mayoritaria
     more = np.where((codes == 0) & (np.arange(len(codes)) % 2 == 0), 3, codes)
     v2 = validate_clusters(y, more, show=False)

@@ -8,7 +8,7 @@
 * ``validate_clusters``: validación de una solución de clustering frente a una
   clasificación conocida (tabla de confusión con los grupos emparejados con las
   clases, Accuracy, ARI y NMI) y descripción de los grupos con las predictoras
-  (medias y desviaciones típicas, diagramas de cajas y radar de medias).
+  (medias, desviaciones típicas e intervalos de confianza, y un radar por grupo).
 """
 
 from __future__ import annotations
@@ -31,9 +31,6 @@ __all__ = [
 
 _DARK, _MID, _LIGHT = "#08519c", "#4292c6", "#c6dbef"
 _MARK = "#e6550d"
-# un color distinto por grupo en el radar (paleta Tableau, distinguible también en escala de grises)
-_CLUSTER_COLORS = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b", "#e377c2", "#7f7f7f",
-                   "#bcbd22", "#17becf"]
 
 
 # =========================================================================== utilidades
@@ -448,7 +445,15 @@ class ClusterValidation:
         (columnas) y en el total.
     profile : pandas.DataFrame or None
         Percentil (respecto a toda la muestra) de la media de cada predictora
-        en cada grupo: los valores del radar.
+        en cada grupo: la línea de cada radar.
+    profile_lower, profile_upper : pandas.DataFrame or None
+        Percentil de los extremos del intervalo de confianza de la media: la
+        banda de cada radar.
+    ci : pandas.DataFrame or None
+        Intervalo de confianza de la media de cada predictora (filas) en cada
+        grupo, en las unidades originales (``Lower`` y ``Upper``).
+    confidence : float
+        Nivel de los intervalos de confianza.
     """
 
     metrics: pd.Series
@@ -458,6 +463,10 @@ class ClusterValidation:
     labels: pd.Series = field(repr=False)
     summary: pd.DataFrame | None = None
     profile: pd.DataFrame | None = None
+    profile_lower: pd.DataFrame | None = None
+    profile_upper: pd.DataFrame | None = None
+    ci: pd.DataFrame | None = None
+    confidence: float = 0.95
     _X: pd.DataFrame | None = field(default=None, repr=False)
     _clusters: pd.Series | None = field(default=None, repr=False)
 
@@ -489,11 +498,12 @@ class ClusterValidation:
                      f"NMI = {m['NMI']:.3f}", fontsize=10.5)
         return fig
 
-    def plot_boxplots(self, ncol: int = 3):
-        """Rejilla de diagramas de cajas: cada predictora (eje y) frente al grupo (eje x).
+    def plot_radar(self, ncol: int = 2):
+        """Rejilla de radares, uno por grupo: media de cada predictora y su intervalo de confianza.
 
-        Las cajas no muestran las observaciones: solo la caja, la mediana y la
-        media (rombo).
+        Cada eje es el percentil, dentro de toda la muestra, de la media del
+        grupo (línea) y de los extremos de su intervalo de confianza (banda
+        sombreada), para que todas las predictoras compartan la escala 0-100.
 
         Parameters
         ----------
@@ -506,68 +516,36 @@ class ClusterValidation:
         """
         import matplotlib.pyplot as plt
 
-        if self._X is None:
-            raise ValueError("Para los gráficos pasa las predictoras en X.")
-        cols = list(self._X.columns)
-        groups = list(self.summary.columns.get_level_values(0).unique().drop("All", errors="ignore"))
-        nrow = int(np.ceil(len(cols) / ncol))
-        fig, axes = plt.subplots(nrow, ncol, figsize=(4.2 * ncol, 3.3 * nrow), layout="constrained",
-                                 squeeze=False)
-        cl = self._clusters
-        for ax, c in zip(axes.ravel(), cols):
-            data = [self._X.loc[(cl == g).to_numpy(), c].dropna().to_numpy() for g in groups]
-            ax.boxplot(data, widths=0.6, patch_artist=True, showmeans=True, showfliers=False,
-                       boxprops={"facecolor": _LIGHT, "edgecolor": _DARK},
-                       medianprops={"color": "black", "lw": 1.5},
-                       meanprops={"marker": "D", "markerfacecolor": _MARK, "markeredgecolor": "black",
-                                  "markersize": 5})
-            ax.set_xticks(range(1, len(groups) + 1), [str(g) for g in groups])
-            ax.set_title(c, fontsize=10)
-            ax.set_xlabel("Cluster", fontsize=8.5)
-            ax.set_ylabel(c, fontsize=8.5)
-            ax.tick_params(labelsize=8)
-            ax.grid(axis="y", alpha=0.3)
-        for ax in axes.ravel()[len(cols):]:
-            ax.axis("off")
-        fig.suptitle("Predictors by cluster (box = quartiles, line = median, diamond = mean)", fontsize=12)
-        return fig
-
-    def plot_radar(self):
-        """Radar con la media de cada predictora en cada grupo (una línea de distinto color por grupo).
-
-        Cada eje es el percentil, dentro de toda la muestra, de la media del
-        grupo: así todas las predictoras comparten la escala 0-100.
-
-        Returns
-        -------
-        matplotlib.figure.Figure
-        """
-        import matplotlib.pyplot as plt
-
         from .profiles import _two_lines
 
         if self.profile is None:
             raise ValueError("Para el radar pasa las predictoras en X.")
         names = list(self.profile.index)
+        groups = list(self.profile.columns)
         ang = np.linspace(0, 2 * np.pi, len(names), endpoint=False)
         angc = np.r_[ang, ang[:1]]
-        fig, ax = plt.subplots(figsize=(8.5, 8), subplot_kw={"polar": True}, layout="constrained")
-        groups = list(self.profile.columns)
-        styles = ["-", "--", "-.", ":"]
-        markers = ["o", "s", "^", "D", "v", "P", "X", "*"]
-        for j, g in enumerate(groups):
-            v = self.profile[g].to_numpy(dtype=float)
-            col = _CLUSTER_COLORS[j % len(_CLUSTER_COLORS)]
-            ax.plot(angc, np.r_[v, v[:1]], styles[j % 4], marker=markers[j % 8], color=col, lw=2,
-                    markersize=5, label=f"Cluster {g}")
-            ax.fill(angc, np.r_[v, v[:1]], color=col, alpha=0.06)
-        ax.set_ylim(0, 100)
-        ax.set_yticks([25, 50, 75], ["25", "50", "75"], fontsize=7, color="#636363")
-        ax.set_xticks(ang, [_two_lines(n) for n in names], fontsize=8, linespacing=0.95)
-        ax.tick_params(axis="x", pad=6)
-        ax.legend(loc="upper right", bbox_to_anchor=(1.22, 1.08), fontsize=9)
-        ax.set_title("Mean of each predictor by cluster (axes = percentile in the whole sample)",
-                     fontsize=11, pad=24)
+        ncol = max(1, min(int(ncol), len(groups)))
+        nrow = int(np.ceil(len(groups) / ncol))
+        fig, axes = plt.subplots(nrow, ncol, figsize=(6.6 * ncol, 6.2 * nrow), subplot_kw={"polar": True},
+                                 layout="constrained", squeeze=False)
+        lab = f"{100 * self.confidence:.0f}% CI of the mean"
+        for ax, g in zip(axes.ravel(), groups):
+            m = self.profile[g].to_numpy(dtype=float)
+            lo = self.profile_lower[g].to_numpy(dtype=float)
+            hi = self.profile_upper[g].to_numpy(dtype=float)
+            ax.fill_between(angc, np.r_[lo, lo[:1]], np.r_[hi, hi[:1]], color=_MID, alpha=0.3, lw=0, label=lab)
+            ax.plot(angc, np.r_[m, m[:1]], "-o", color=_DARK, lw=2, markersize=3.5, label="Mean")
+            ax.set_ylim(0, 100)
+            ax.set_yticks([25, 50, 75], ["25", "50", "75"], fontsize=7, color="#636363")
+            ax.set_xticks(ang, [_two_lines(n) for n in names], fontsize=7.5, linespacing=0.95)
+            ax.tick_params(axis="x", pad=5)
+            n = int((self._clusters == g).sum())
+            ax.set_title(f"Cluster {g} (n = {n})", fontsize=11, pad=14)
+        for ax in axes.ravel()[len(groups):]:
+            ax.axis("off")
+        h, l_ = axes.ravel()[0].get_legend_handles_labels()
+        fig.legend(h, l_, loc="outside lower center", ncol=2, fontsize=9)
+        fig.suptitle("Mean of each predictor by cluster (axes = percentile in the whole sample)", fontsize=12)
         return fig
 
     def __repr__(self) -> str:
@@ -595,7 +573,8 @@ def validate_clusters(
     clusters,
     X: pd.DataFrame | None = None,
     matching: str = "hungarian",
-    ncol: int = 3,
+    confidence: float = 0.95,
+    ncol: int = 2,
     show: bool = True,
 ) -> ClusterValidation:
     """Informe de validación de una solución de clustering frente a una clasificación conocida.
@@ -616,9 +595,10 @@ def validate_clusters(
       0 = azar, 1 = coincidencia perfecta) y **NMI** (información mutua
       normalizada, de 0 a 1); ARI y NMI no dependen de los números de los
       grupos;
-    * si se da ``X``, la media y la desviación típica de cada predictora en
-      cada grupo, una rejilla de diagramas de cajas (predictora frente a grupo)
-      y un radar con la media de cada grupo (una línea por grupo).
+    * si se da ``X``, la media, la desviación típica y el intervalo de
+      confianza de la media de cada predictora en cada grupo, y una rejilla de
+      radares (uno por grupo) con la media (línea) y su intervalo de confianza
+      (banda).
 
     Parameters
     ----------
@@ -632,8 +612,10 @@ def validate_clusters(
         tipificar), para describir los grupos. Solo se usan las numéricas.
     matching : {"hungarian", "majority"}
         Forma de emparejar grupos y clases.
+    confidence : float
+        Nivel de los intervalos de confianza de la media (t de Student).
     ncol : int
-        Columnas de la rejilla de diagramas de cajas.
+        Columnas de la rejilla de radares.
     show : bool
         Mostrar el informe y los gráficos.
 
@@ -641,13 +623,15 @@ def validate_clusters(
     -------
     ClusterValidation
         Con ``metrics``, ``mapping``, ``contingency``, ``confusion``,
-        ``labels``, ``summary``, ``profile``, ``plot_confusion()``,
-        ``plot_boxplots()`` y ``plot_radar()``.
+        ``labels``, ``summary``, ``ci``, ``profile``, ``profile_lower``,
+        ``profile_upper``, ``plot_confusion()`` y ``plot_radar()``.
     """
     from sklearn.metrics import accuracy_score, adjusted_rand_score, normalized_mutual_info_score
 
     if matching not in ("hungarian", "majority"):
         raise ValueError("matching debe ser 'hungarian' o 'majority'.")
+    if not 0 < confidence < 1:
+        raise ValueError("confidence debe estar entre 0 y 1.")
     y = pd.Series(np.asarray(y_true), name="True class")
     cl = pd.Series(np.asarray(clusters), name="Cluster")
     if len(y) != len(cl):
@@ -668,7 +652,7 @@ def validate_clusters(
     map_df.index.name = "Cluster"
     map_df["%"] = (100 * map_df["Of that class"] / map_df["n"]).round(1)
 
-    summary = profile = Xn = None
+    summary = profile = p_lo = p_hi = ci = Xn = None
     dropped = []
     if X is not None:
         if not isinstance(X, pd.DataFrame):
@@ -690,14 +674,34 @@ def validate_clusters(
         summary.columns = pd.MultiIndex.from_tuples(summary.columns, names=["Cluster", ""])
         summary.index.name = "Predictor"
         summary = summary.round(3)
-        prof = {}
+        from scipy import stats
+
+        def pct(c, v):
+            ref = Xn[c].dropna().to_numpy()
+            return 100 * float(np.mean(ref <= v))
+
+        prof, lo_d, hi_d, ci_parts = {}, {}, {}, {}
         for g in groups:
-            means = Xn[(cl == g).to_numpy()].mean()
-            prof[g] = [100 * float(np.mean(Xn[c].dropna().to_numpy() <= means[c])) for c in Xn.columns]
-        profile = pd.DataFrame(prof, index=pd.Index(list(Xn.columns), name="Predictor")).round(1)
+            D = Xn[(cl == g).to_numpy()]
+            n_g = D.count()
+            mean, sd = D.mean(), D.std(ddof=1).fillna(0)
+            half = stats.t.ppf(0.5 + confidence / 2, np.maximum(n_g - 1, 1)) * sd / np.sqrt(np.maximum(n_g, 1))
+            lo, hi = mean - half, mean + half
+            prof[g] = [pct(c, mean[c]) for c in Xn.columns]
+            lo_d[g] = [pct(c, lo[c]) for c in Xn.columns]
+            hi_d[g] = [pct(c, hi[c]) for c in Xn.columns]
+            ci_parts[(g, "Lower")], ci_parts[(g, "Upper")] = lo, hi
+        idx = pd.Index(list(Xn.columns), name="Predictor")
+        profile = pd.DataFrame(prof, index=idx).round(1)
+        p_lo, p_hi = pd.DataFrame(lo_d, index=idx).round(1), pd.DataFrame(hi_d, index=idx).round(1)
+        ci = pd.DataFrame(ci_parts)
+        ci.columns = pd.MultiIndex.from_tuples(ci.columns, names=["Cluster", ""])
+        ci.index.name = "Predictor"
+        ci = ci.round(3)
 
     result = ClusterValidation(metrics=metrics, mapping=map_df, contingency=cont, confusion=conf,
-                               labels=assigned, summary=summary, profile=profile, _X=Xn, _clusters=cl)
+                               labels=assigned, summary=summary, profile=profile, profile_lower=p_lo,
+                               profile_upper=p_hi, ci=ci, confidence=confidence, _X=Xn, _clusters=cl)
     if show:
         from .eda import _section, _show_figure, _show_table
 
@@ -718,7 +722,7 @@ def validate_clusters(
             if dropped:
                 print(f"Non-numeric columns not described: {dropped}")
             _show_table(summary, "Mean and standard deviation of each predictor by cluster")
-            _show_figure(result.plot_boxplots(ncol), True)
+            _show_table(ci, f"{100 * confidence:.0f}% confidence interval of the mean of each predictor by cluster")
             _show_table(profile, "Percentile (within the whole sample) of the mean of each predictor by cluster")
-            _show_figure(result.plot_radar(), True)
+            _show_figure(result.plot_radar(ncol), True)
     return result
