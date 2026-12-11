@@ -252,7 +252,7 @@ class PatternResult:
         # alturas en pulgadas: radar ~4.6; el panel de barras crece con el nº de niveles
         bar_h = 0.27 * nbar + 0.5 if has_f else 0
         row_h = max(4.4, bar_h + 0.8)
-        fig = plt.figure(figsize=(12 if has_f else 9.5, row_h * nrow + 0.4), layout="constrained")
+        fig = plt.figure(figsize=(13 if has_f else 9.5, row_h * nrow + 0.4), layout="constrained")
         fig.get_layout_engine().set(w_pad=0.05, h_pad=0.08, wspace=0.04, hspace=0.04)
         gs = fig.add_gridspec(nrow, ncols, width_ratios=width)
         for k, g in enumerate(groups):
