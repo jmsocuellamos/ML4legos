@@ -16,9 +16,11 @@ Ayuda completa (instalación, guía y referencia de todas las funciones): https:
 pip install git+https://github.com/jmsocuellamos/ML4legos.git
 ```
 
-En Colab, igual con `!pip install ...`. Ejemplos completos (instalación, carga de datos, análisis
-descriptivo, división y preprocesado):
-[ictus · clasificación](https://colab.research.google.com/github/jmsocuellamos/ML4legos/blob/main/notebooks/ejemplo_ictus_clasificacion.ipynb),
+En Colab, igual con `!pip install ...`. Ejemplos completos, de la carga de datos a la interpretación del
+modelo (análisis descriptivo, división, preprocesado, comparación, entrenamiento y combinación,
+optimización, predicción, selección de predictoras, importancia, Shapley y patrones de predicción):
+[ictus · clasificación binaria](https://colab.research.google.com/github/jmsocuellamos/ML4legos/blob/main/notebooks/ejemplo_ictus_clasificacion.ipynb),
+[vehículos · clasificación multiclase](https://colab.research.google.com/github/jmsocuellamos/ML4legos/blob/main/notebooks/ejemplo_vehiculos_multiclase.ipynb),
 [viviendas · regresión](https://colab.research.google.com/github/jmsocuellamos/ML4legos/blob/main/notebooks/ejemplo_viviendas_regresion.ipynb).
 
 ## Instalación (modo desarrollo)
@@ -27,6 +29,46 @@ descriptivo, división y preprocesado):
 pip install -e ".[dev]"          # base + pytest
 pip install -e ".[dev,boosting]" # añade XGBoost y LightGBM si se quieren
 ```
+
+## Flujo completo con funciones sueltas
+
+```python
+import pandas as pd
+from ml4legos import (dea_df, split_sample, preproces_df, compare_models, cv_models, model_train,
+                      model_ensemble, optimize_model, prune_tree, predict_model, evaluate_predict,
+                      variable_selection, variable_importance, shapley_values, predict_pattern,
+                      predict_subject)
+
+df = pd.read_csv("datos.csv")
+df["clase"] = df["clase"].astype("category")                 # 1. asignar los tipos
+informe = dea_df(df, target="clase")                         # 2. análisis descriptivo
+train, test = split_sample(df, "clase", train_size=0.8, seed=42)   # 3. dividir ANTES de preprocesar
+r = preproces_df(train, test, "clase")                       # 4. preprocesado (se ajusta solo con train)
+X_tr, y_tr = train.drop(columns="clase"), train["clase"]
+X_te, y_te = test.drop(columns="clase"), test["clase"]
+
+comp = compare_models(r.X_train, r.y_train)                  # 5. todos los modelos con el 80 % de train
+cv = cv_models(X_tr, y_tr, preprocessor=r.pipeline, metric="Recall")   #    validación cruzada
+
+modelo = model_train(X_tr, y_tr, "gbc", preprocessor=r.pipeline)       # 6. entrenar el elegido
+apilado = model_ensemble([modelo, "ridge", "svm_linear"], X_tr, y_tr,  #    o combinar varios
+                         method="stacking", preprocessor=r.pipeline)
+opt = optimize_model(modelo, X_tr, y_tr, method="random")    # 7. optimizar hiperparámetros
+arbol = model_train(X_tr, y_tr, "dt", preprocessor=r.pipeline)
+poda = prune_tree(arbol, X_tr, y_tr, rule="one_se")          #    poda por coste-complejidad (árboles)
+
+pred = predict_model(opt, X_te, y_te)                        # 8. predecir y evaluar en test
+ev = evaluate_predict(opt, X_tr, y_tr, X_te, y_te)
+
+sel = variable_selection(opt, X_tr, y_tr)                    # 9. selección de predictoras (RFE)
+imp = variable_importance(opt)                               #    importancia del propio modelo
+sh = shapley_values(opt, X_te)                               #    valores de Shapley
+pat = predict_pattern(opt, X_te, X_tr)                       # 10. patrones de predicción (radar)
+suj = predict_subject(opt, X_te, X_tr, n=9, y_test=y_te)
+```
+
+Toda la secuencia sirve para clasificación binaria, multiclase y regresión (las funciones detectan el
+tipo de problema). La referencia de cada función está en la [documentación](https://jmsocuellamos.github.io/ML4legos/referencia/).
 
 ## Uso rápido
 
@@ -87,13 +129,25 @@ UMAP necesita `pip install ml4legos[manifold]`; ETS y ARIMA, `pip install ml4leg
 
 ```
 src/ml4legos/
+  data.py           # split_sample (división de la muestra)
+  eda.py            # dea_df (análisis descriptivo preliminar)
+  preprocessing.py  # preproces_df, make_preprocessor, build_preprocessor
+  binary.py         # compare_models y cv_models (clasificación binaria y multiclase)
+  regression.py     # modelos y métricas de regresión para compare_models y cv_models
+  training.py       # model_train, model_ensemble (votación y stacking)
+  tuning.py         # optimize_model, search_space, list_search_spaces
+  pruning.py        # prune_tree (poda por coste-complejidad de árboles)
+  prediction.py     # predict_model, evaluate_predict
+  selection.py      # variable_selection (RFE con validación cruzada)
+  importance.py     # variable_importance, shapley_values
+  profiles.py       # predict_pattern, predict_subject (radares de predicción)
+  projection.py     # dimred y gráficos de componentes principales y manifold
+  mds.py            # escalado multidimensional (métrico y no métrico)
   workflow.py       # Classification, Regression, Clustering, DimensionalityReduction, TimeSeries
   clustering.py     # compare_clusterings, choose_k, cluster_profile
   decomposition.py  # compare_embeddings, plot_embedding (lineales y manifold)
   timeseries.py     # compare_forecasters, backtest, LagForecaster, NaiveForecaster
   compare.py        # compare_task_models y Leaderboard
-  binary.py         # compare_models y cv_models (clasificación binaria)
-  preprocessing.py  # make_preprocessor: imputación, escalado y one-hot
   models.py         # catálogo de modelos + register_model
   evaluation.py     # catálogo de métricas + register_metric
   contrib/          # HUECOS para las funciones propias

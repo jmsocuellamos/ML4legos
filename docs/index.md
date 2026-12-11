@@ -10,22 +10,41 @@ y series temporales.
 
 ## Flujo de trabajo típico
 
+El orden de los cuadernos de ejemplo, con las funciones de cada paso:
+
 ```python
 import pandas as pd
-from ml4legos import dea_df, split_sample, preproces_df, compare_models, cv_models
+from ml4legos import (dea_df, split_sample, preproces_df, compare_models, cv_models, model_train,
+                      model_ensemble, optimize_model, prune_tree, predict_model, evaluate_predict,
+                      variable_selection, variable_importance, shapley_values, predict_pattern,
+                      predict_subject)
 
 df = pd.read_csv("datos.csv")
-df["clase"] = df["clase"].astype("category")       # 1. asignar los tipos
-
-informe = dea_df(df, target="clase")               # 2. análisis descriptivo
-
+df["clase"] = df["clase"].astype("category")                 # 1. asignar los tipos
+informe = dea_df(df, target="clase")                         # 2. análisis descriptivo
 train, test = split_sample(df, "clase", train_size=0.8, seed=42)   # 3. dividir ANTES de preprocesar
+r = preproces_df(train, test, "clase")                       # 4. preprocesado (se ajusta solo con train)
+X_tr, y_tr = train.drop(columns="clase"), train["clase"]
+X_te, y_te = test.drop(columns="clase"), test["clase"]
 
-r = preproces_df(train, test, "clase")             # 4. preprocesado (se ajusta solo con train)
+comp = compare_models(r.X_train, r.y_train)                  # 5. todos los modelos con el 80 % de train
+cv = cv_models(X_tr, y_tr, preprocessor=r.pipeline, metric="Recall")   #    validación cruzada
 
-comp = compare_models(r.X_train, r.y_train)        # 5. todos los modelos con el 80 % de entrenamiento
-cv = cv_models(train.drop(columns="clase"), train["clase"],   # 6. validación cruzada (10 pliegues)
-               preprocessor=r.pipeline, metric="Recall")      #    con el preprocesado en cada pliegue
+modelo = model_train(X_tr, y_tr, "gbc", preprocessor=r.pipeline)       # 6. entrenar el elegido
+apilado = model_ensemble([modelo, "ridge", "svm_linear"], X_tr, y_tr,  #    o combinar varios
+                         method="stacking", preprocessor=r.pipeline)
+opt = optimize_model(modelo, X_tr, y_tr, method="random")    # 7. optimizar hiperparámetros
+arbol = model_train(X_tr, y_tr, "dt", preprocessor=r.pipeline)
+poda = prune_tree(arbol, X_tr, y_tr, rule="one_se")          #    poda por coste-complejidad (árboles)
+
+pred = predict_model(opt, X_te, y_te)                        # 8. predecir y evaluar en test
+ev = evaluate_predict(opt, X_tr, y_tr, X_te, y_te)
+
+sel = variable_selection(opt, X_tr, y_tr)                    # 9. selección de predictoras (RFE)
+imp = variable_importance(opt)                               #    importancia del propio modelo
+sh = shapley_values(opt, X_te)                               #    valores de Shapley
+pat = predict_pattern(opt, X_te, X_tr)                       # 10. patrones de predicción (radar)
+suj = predict_subject(opt, X_te, X_tr, n=9, y_test=y_te)
 ```
 
 O con el flujo por tarea, que hace la división y el preprocesado por dentro:
