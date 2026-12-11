@@ -91,6 +91,8 @@ class KSelectionResult:
         Modelos ``KMeans`` entrenados ``{k: KMeans}``.
     scaled : bool
         Si las predictoras se tipificaron antes de agrupar.
+    method : str
+        Método de agrupación (``"K-means"`` o ``"Hierarchical (<enlace>)"``).
     """
 
     table: pd.DataFrame
@@ -99,6 +101,7 @@ class KSelectionResult:
     labels: dict = field(repr=False)
     models: dict = field(repr=False)
     scaled: bool = True
+    method: str = "K-means"
 
     def plot(self):
         """Rejilla 2×2 con un criterio por panel y su óptimo marcado.
@@ -110,7 +113,9 @@ class KSelectionResult:
         import matplotlib.pyplot as plt
 
         ks = self.table.index.to_numpy()
-        panels = [("Inertia", "Inertia (elbow method)", "Elbow"),
+        inertia_title = ("Inertia (elbow method)" if self.method == "K-means"
+                         else "Within-cluster sum of squares (elbow method)")
+        panels = [("Inertia", inertia_title, "Elbow"),
                   ("Silhouette", "Mean silhouette (higher = better)", "Silhouette"),
                   ("Calinski-Harabasz", "Calinski-Harabasz (higher = better)", "Calinski-Harabasz"),
                   ("Davies-Bouldin", "Davies-Bouldin (lower = better)", "Davies-Bouldin")]
@@ -125,11 +130,11 @@ class KSelectionResult:
                 ax.plot([ks[0], ks[-1]], [v[0], v[-1]], ":", color="#969696", lw=1)
             ax.set_title(title, fontsize=11)
             ax.set_xlabel("Number of clusters k")
-            ax.set_ylabel(col)
+            ax.set_ylabel("Within-cluster SS" if col == "Inertia" and self.method != "K-means" else col)
             ax.set_xticks(ks)
             ax.grid(alpha=0.3)
             ax.legend(fontsize=9)
-        fig.suptitle(f"K-means: choice of the number of clusters (proposed k = {self.k})", fontsize=12)
+        fig.suptitle(f"{self.method}: choice of the number of clusters (proposed k = {self.k})", fontsize=12)
         return fig
 
     def __repr__(self) -> str:
@@ -196,30 +201,55 @@ def Kmeans_selected_k(  # noqa: N802  (nombre pedido así)
         ``plot()``.
     """
     from sklearn.cluster import KMeans
-    from sklearn.metrics import calinski_harabasz_score, davies_bouldin_score, silhouette_score
 
+    A = _matrix(X, scale)
+    ks = _check_ks(k_values, len(A))
+
+    def fitter(k):
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            km = KMeans(n_clusters=k, n_init=n_init, random_state=seed, **kmeans_params).fit(A)
+        return km.labels_, km
+
+    return _select_k(A, ks, fitter, method="K-means", scaled=scale, show=show,
+                     header=f"K-means with k in {ks} | n = {len(A)} observations, {A.shape[1]} predictors"
+                     + (" (standardized)" if scale else "") + f" | seed = {seed}")
+
+
+def _check_ks(k_values, n: int) -> list:
     ks = sorted({int(k) for k in k_values})
     if not ks:
         raise ValueError("k_values no puede estar vacío.")
     if ks[0] < 2:
         raise ValueError("Todos los valores de k_values deben ser al menos 2 (las métricas comparan grupos).")
-    A = _matrix(X, scale)
-    if ks[-1] >= len(A):
-        raise ValueError(f"k no puede llegar al número de observaciones ({len(A)}).")
+    if ks[-1] >= n:
+        raise ValueError(f"k no puede llegar al número de observaciones ({n}).")
+    return ks
+
+
+def _within_ss(A: np.ndarray, lab: np.ndarray) -> float:
+    """Suma de cuadrados dentro de los grupos (la inercia de K-medias)."""
+    return float(sum(((A[lab == g] - A[lab == g].mean(axis=0)) ** 2).sum() for g in np.unique(lab)))
+
+
+def _select_k(A, ks, fitter, method: str, scaled: bool, show: bool, header: str,
+              metric: str = "euclidean") -> KSelectionResult:
+    """Criterios de elección de k comunes a K-medias y al cluster jerárquico."""
+    from sklearn.metrics import calinski_harabasz_score, davies_bouldin_score, silhouette_score
+
     rows, labels, models = [], {}, {}
     for k in ks:
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            km = KMeans(n_clusters=k, n_init=n_init, random_state=seed, **kmeans_params).fit(A)
-        lab = km.labels_
-        labels[k], models[k] = lab, km
-        rows.append({"k": k, "Inertia": km.inertia_, "Silhouette": silhouette_score(A, lab),
+        lab, mod = fitter(k)
+        lab = np.asarray(lab)
+        labels[k], models[k] = lab, mod
+        rows.append({"k": k, "Inertia": _within_ss(A, lab), "Silhouette": silhouette_score(A, lab, metric=metric),
                      "Calinski-Harabasz": calinski_harabasz_score(A, lab),
                      "Davies-Bouldin": davies_bouldin_score(A, lab)})
     table = pd.DataFrame(rows).set_index("k")
     karr = table.index.to_numpy()
+    elbow_rule = "elbow of the inertia curve" if method == "K-means" else "elbow of the within-cluster SS"
     best = pd.DataFrame(
-        [{"Criterion": "Elbow", "k": _elbow(karr, table["Inertia"].to_numpy(float)), "Rule": "elbow of the inertia curve"},
+        [{"Criterion": "Elbow", "k": _elbow(karr, table["Inertia"].to_numpy(float)), "Rule": elbow_rule},
          {"Criterion": "Silhouette", "k": int(table["Silhouette"].idxmax()), "Rule": "maximum"},
          {"Criterion": "Calinski-Harabasz", "k": int(table["Calinski-Harabasz"].idxmax()), "Rule": "maximum"},
          {"Criterion": "Davies-Bouldin", "k": int(table["Davies-Bouldin"].idxmin()), "Rule": "minimum"}]
@@ -231,13 +261,13 @@ def Kmeans_selected_k(  # noqa: N802  (nombre pedido así)
     tied = votes[votes == votes.max()].index
     k_prop = int(max(tied, key=lambda k: table.loc[k, "Silhouette"]))
     result = KSelectionResult(table=table.round(4), best=best.round(4), k=k_prop, labels=labels,
-                              models=models, scaled=scale)
+                              models=models, scaled=scaled, method=method)
     if show:
         from .eda import _show_figure, _show_table
 
-        print(f"K-means with k in {ks} | n = {len(A)} observations, {A.shape[1]} predictors"
-              + (" (standardized)" if scale else "") + f" | seed = {seed}")
-        _show_table(result.table, "Criteria for each number of clusters")
+        print(header)
+        _show_table(result.table, "Criteria for each number of clusters"
+                    + ("" if method == "K-means" else " (Inertia = within-cluster sum of squares)"))
         _show_table(result.best, "Optimal number of clusters for each criterion")
         agree = ", ".join(f"{c} (k = {int(result.best.loc[c, 'k'])})" for c in result.best.index)
         print(f"\nReport: {agree}.")
@@ -337,6 +367,9 @@ def silhouette_plot(
     seed: int | None = 42,
     n_init="auto",
     show: bool = True,
+    method: str = "kmeans",
+    linkage: str = "ward",
+    metric: str = "euclidean",
 ) -> SilhouetteResult:
     """Diagrama de silueta de una solución de K-medias (o de cualquier clustering).
 
@@ -371,6 +404,14 @@ def silhouette_plot(
         Número de inicializaciones de ``KMeans``.
     show : bool
         Mostrar la tabla y el gráfico.
+    method : {"kmeans", "hierarchical"}
+        Método con el que se agrupa cuando se da ``k``: K-medias o cluster
+        jerárquico aglomerativo (``AgglomerativeClustering``).
+    linkage : {"ward", "complete", "average", "single"}
+        Enlace del cluster jerárquico.
+    metric : str, default "euclidean"
+        Distancia del cluster jerárquico y de la silueta (``ward`` solo admite
+        la euclídea).
 
     Returns
     -------
@@ -385,18 +426,25 @@ def silhouette_plot(
             raise ValueError("Indica el número de grupos k o las etiquetas de una solución (labels=).")
         if int(k) < 2:
             raise ValueError("k debe ser al menos 2.")
-        from sklearn.cluster import KMeans
+        if method == "hierarchical":
+            from sklearn.cluster import AgglomerativeClustering
 
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            labels = KMeans(n_clusters=int(k), n_init=n_init, random_state=seed).fit_predict(A)
+            labels = AgglomerativeClustering(n_clusters=int(k), linkage=linkage, metric=metric).fit_predict(A)
+        elif method == "kmeans":
+            from sklearn.cluster import KMeans
+
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                labels = KMeans(n_clusters=int(k), n_init=n_init, random_state=seed).fit_predict(A)
+        else:
+            raise ValueError('method debe ser "kmeans" o "hierarchical".')
     labels = np.asarray(labels)
     if len(labels) != len(A):
         raise ValueError(f"labels tiene {len(labels)} valores y X {len(A)} filas.")
     groups = sorted(pd.unique(labels), key=lambda v: (str(type(v)), v))
     if len(groups) < 2:
         raise ValueError("La silueta necesita al menos dos grupos.")
-    sv = silhouette_samples(A, labels)
+    sv = silhouette_samples(A, labels, metric=metric)
     rows = []
     for g in groups:
         s = sv[labels == g]

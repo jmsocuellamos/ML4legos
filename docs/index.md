@@ -47,14 +47,20 @@ pat = predict_pattern(opt, X_te, X_tr)                       # 10. patrones de p
 suj = predict_subject(opt, X_te, X_tr, n=9, y_test=y_te)
 ```
 
-Agrupación con K-medias, sin variable respuesta (la clase conocida solo se usa para validar):
+Agrupación con K-medias o jerárquica, sin variable respuesta (la clase conocida solo se usa para validar):
 
 ```python
-from ml4legos import Kmeans_selected_k, silhouette_plot, validate_clusters
+from ml4legos import (Kmeans_selected_k, silhouette_plot, validate_clusters,
+                      Hclust_selected_k, plot_dendrogram)
 
 sk = Kmeans_selected_k(X, k_values=range(2, 11))   # codo, silueta, CH y DB por k; k propuesto en sk.k
 sil = silhouette_plot(X, k=sk.k)                   # silueta de cada observación por grupo
 val = validate_clusters(y, sil.labels, X)          # emparejamiento, Accuracy/ARI/NMI y radares con IC
+
+# cluster jerárquico: mismos criterios, dendrograma, y la misma silueta y validación
+hk = Hclust_selected_k(X, k_values=range(2, 11), linkage="ward")
+den = plot_dendrogram(hk.models[hk.k], X)          # dendrograma con el corte en k grupos
+val_h = validate_clusters(y, hk.labels[hk.k], X)
 ```
 
 O con el flujo por tarea, que hace la división y el preprocesado por dentro:

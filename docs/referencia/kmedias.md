@@ -9,6 +9,9 @@ Módulo `ml4legos.kmeans`. Tres funciones para trabajar con `KMeans` de scikit-l
   confusión, Accuracy, ARI y NMI) y descripción de los grupos con las predictoras (medias, desviaciones
   típicas, intervalos de confianza y un radar por grupo). Sirve para cualquier método de clustering, no solo K-medias.
 
+Para el cluster jerárquico, ver [Cluster jerárquico](jerarquico.md): `Hclust_selected_k` usa los mismos
+criterios y `silhouette_plot(..., method="hierarchical")` la misma silueta.
+
 ```python
 from sklearn.cluster import KMeans
 from sklearn.preprocessing import StandardScaler

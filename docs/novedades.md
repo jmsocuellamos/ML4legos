@@ -4,6 +4,10 @@ Registro de las funciones que se van incorporando a la librería, de la más rec
 
 ## 2026-12-11
 
+- **Nueva** [`Hclust_selected_k`](referencia/jerarquico.md): elección del número de grupos del cluster
+  jerárquico con los cuatro criterios de `Kmeans_selected_k`. `silhouette_plot` admite
+  `method="hierarchical"` (con `linkage` y `metric`), y `validate_clusters` sirve igual para el jerárquico.
+
 - **Nueva** [`plot_dendrogram`](referencia/jerarquico.md) (y `linkage_matrix`): dendrograma de un cluster
   jerárquico a partir de `AgglomerativeClustering` (ajustado o no, con o sin distancias, dentro de un
   Pipeline) o de una matriz de enlace de scipy; truncado automático con muchas observaciones, corte en k

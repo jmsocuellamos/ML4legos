@@ -5,6 +5,11 @@
   observaciones, corte en k grupos o a una altura, ramas coloreadas por grupo y
   una tabla de las alturas de las últimas fusiones para elegir el número de
   grupos.
+* ``Hclust_selected_k``: elección del número de grupos con los mismos cuatro
+  criterios que ``Kmeans_selected_k`` (codo, silueta, Calinski-Harabasz y
+  Davies-Bouldin). Una vez elegido k, la silueta (``silhouette_plot`` con
+  ``method="hierarchical"`` o ``labels=``) y la validación
+  (``validate_clusters``) son las mismas que en K-medias.
 """
 
 from __future__ import annotations
@@ -14,7 +19,7 @@ from dataclasses import dataclass, field
 import numpy as np
 import pandas as pd
 
-__all__ = ["DendrogramResult", "plot_dendrogram", "linkage_matrix"]
+__all__ = ["DendrogramResult", "plot_dendrogram", "linkage_matrix", "Hclust_selected_k", "hclust_selected_k"]
 
 _DARK, _MID = "#08519c", "#4292c6"
 _MARK = "#e6550d"
@@ -462,3 +467,82 @@ def plot_dendrogram(
         if ax is None:
             _show_figure(fig, True)
     return result
+
+
+# =========================================================================== elección de k
+def Hclust_selected_k(  # noqa: N802  (mismo estilo que Kmeans_selected_k)
+    X,
+    k_values=range(2, 9),
+    linkage: str = "ward",
+    metric: str = "euclidean",
+    scale: bool = True,
+    show: bool = True,
+    **params,
+):
+    """Elección del número de grupos de un cluster jerárquico con varios criterios.
+
+    Para cada k de ``k_values`` corta el árbol de ``AgglomerativeClustering``
+    en k grupos y calcula los mismos criterios que ``Kmeans_selected_k``:
+
+    * **suma de cuadrados dentro de los grupos** (la inercia de K-medias):
+      siempre decrece con k; se busca el **codo** (método *kneedle*);
+    * **silueta media** (con la distancia ``metric``): mayor = mejor;
+    * **Calinski-Harabasz**: mayor = mejor;
+    * **Davies-Bouldin**: menor = mejor.
+
+    Muestra la tabla de los criterios, el k óptimo de cada uno, el k propuesto
+    (el más votado; en caso de empate, el de mayor silueta) y el gráfico 2×2.
+    El dendrograma (``plot_dendrogram``) da además la altura de las fusiones,
+    otro criterio propio del jerárquico.
+
+    Una vez elegido k, el resto del análisis es el de K-medias:
+    ``silhouette_plot(X, k, method="hierarchical", linkage=...)`` o
+    ``silhouette_plot(X, labels=res.labels[k])`` y
+    ``validate_clusters(y, res.labels[k], X)``.
+
+    Parameters
+    ----------
+    X : pandas.DataFrame or array-like
+        Predictoras numéricas, sin valores perdidos.
+    k_values : iterable of int
+        Secuencia de números de grupos que se evalúan (por defecto, de 2 a 8).
+    linkage : {"ward", "complete", "average", "single"}
+        Criterio de enlace. ``ward`` (por defecto) une los grupos que menos
+        aumentan la suma de cuadrados dentro de los grupos.
+    metric : str, default "euclidean"
+        Distancia entre observaciones (``ward`` solo admite la euclídea); se
+        usa también en la silueta.
+    scale : bool
+        Tipificar las predictoras antes de agrupar (recomendado).
+    show : bool
+        Mostrar la tabla, el informe y el gráfico.
+    **params
+        Otros parámetros de ``sklearn.cluster.AgglomerativeClustering``.
+
+    Returns
+    -------
+    KSelectionResult
+        Con ``table``, ``best``, ``k`` (propuesto), ``labels`` ``{k: array}``,
+        ``models`` ``{k: AgglomerativeClustering}`` y ``plot()``.
+    """
+    from sklearn.cluster import AgglomerativeClustering
+
+    from .kmeans import _check_ks, _matrix, _select_k
+
+    if linkage == "ward" and metric != "euclidean":
+        raise ValueError('El enlace "ward" solo admite metric="euclidean".')
+    A = _matrix(X, scale)
+    ks = _check_ks(k_values, len(A))
+
+    def fitter(k):
+        m = AgglomerativeClustering(n_clusters=k, linkage=linkage, metric=metric, **params).fit(A)
+        return m.labels_, m
+
+    return _select_k(A, ks, fitter, method=f"Hierarchical clustering ({linkage} linkage)", scaled=scale,
+                     show=show, metric=metric,
+                     header=f"Hierarchical clustering ({linkage} linkage, {metric} distance) with k in {ks} | "
+                     f"n = {len(A)} observations, {A.shape[1]} predictors" + (" (standardized)" if scale else ""))
+
+
+hclust_selected_k = Hclust_selected_k
+"""Alias en minúsculas de ``Hclust_selected_k``."""

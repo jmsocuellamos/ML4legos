@@ -125,14 +125,20 @@ Cada clase tiene su función suelta equivalente: `ml4legos.clustering.compare_cl
 `ml4legos.decomposition.compare_embeddings` y `ml4legos.timeseries.compare_forecasters`.
 UMAP necesita `pip install ml4legos[manifold]`; ETS y ARIMA, `pip install ml4legos[timeseries]`.
 
-Agrupación con K-medias, sin variable respuesta (la clase conocida solo se usa para validar):
+Agrupación con K-medias o jerárquica, sin variable respuesta (la clase conocida solo se usa para validar):
 
 ```python
-from ml4legos import Kmeans_selected_k, silhouette_plot, validate_clusters
+from ml4legos import (Kmeans_selected_k, silhouette_plot, validate_clusters,
+                      Hclust_selected_k, plot_dendrogram)
 
 sk = Kmeans_selected_k(X, k_values=range(2, 11))   # codo, silueta, CH y DB por k; k propuesto en sk.k
 sil = silhouette_plot(X, k=sk.k)                   # silueta de cada observación por grupo
 val = validate_clusters(y, sil.labels, X)          # emparejamiento, Accuracy/ARI/NMI y radares con IC
+
+# cluster jerárquico: mismos criterios, dendrograma, y la misma silueta y validación
+hk = Hclust_selected_k(X, k_values=range(2, 11), linkage="ward")
+den = plot_dendrogram(hk.models[hk.k], X)          # dendrograma con el corte en k grupos
+val_h = validate_clusters(y, hk.labels[hk.k], X)
 ```
 
 ## Estructura
@@ -156,7 +162,7 @@ src/ml4legos/
   workflow.py       # Classification, Regression, Clustering, DimensionalityReduction, TimeSeries
   clustering.py     # compare_clusterings, choose_k, cluster_profile
   kmeans.py         # Kmeans_selected_k, silhouette_plot, validate_clusters
-  hierarchical.py   # plot_dendrogram, linkage_matrix
+  hierarchical.py   # Hclust_selected_k, plot_dendrogram, linkage_matrix
   decomposition.py  # compare_embeddings, plot_embedding (lineales y manifold)
   timeseries.py     # compare_forecasters, backtest, LagForecaster, NaiveForecaster
   compare.py        # compare_task_models y Leaderboard

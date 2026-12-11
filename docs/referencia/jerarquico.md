@@ -1,7 +1,30 @@
-# Cluster jerárquico: dendrograma
+# Cluster jerárquico: dendrograma y número de grupos
 
 Módulo `ml4legos.hierarchical`. Funciones para el análisis cluster jerárquico aglomerativo con
-`AgglomerativeClustering` de scikit-learn.
+`AgglomerativeClustering` de scikit-learn:
+
+- `plot_dendrogram`: dendrograma del árbol de fusiones;
+- `Hclust_selected_k`: elección del número de grupos con los mismos cuatro criterios que
+  [`Kmeans_selected_k`](kmedias.md) (codo de la suma de cuadrados dentro de los grupos, silueta,
+  Calinski-Harabasz y Davies-Bouldin).
+
+Una vez elegido el número de grupos, el resto del análisis es el mismo que en K-medias:
+`silhouette_plot` (con `method="hierarchical"` o con las etiquetas, `labels=`) y `validate_clusters`.
+
+```python
+from ml4legos import Hclust_selected_k, plot_dendrogram, silhouette_plot, validate_clusters
+
+hk = Hclust_selected_k(X, k_values=range(2, 11), linkage="ward")  # tipifica X por defecto
+hk.table, hk.best, hk.k                     # criterios, óptimo de cada uno y k propuesto
+den = plot_dendrogram(hk.models[4], X)      # dendrograma con el corte en 4 grupos
+sil = silhouette_plot(X, k=4, method="hierarchical", linkage="ward")
+val = validate_clusters(y, hk.labels[4], X) # si se conoce la clase
+```
+
+Los enlaces disponibles son `ward` (une los grupos que menos aumentan la suma de cuadrados dentro de los
+grupos; solo con distancia euclídea), `complete` (distancia máxima entre observaciones de los dos grupos),
+`average` (distancia media) y `single` (distancia mínima; tiende a encadenar grupos). Con `metric=` se elige la
+distancia (`"manhattan"`, `"cosine"`...), que también usa la silueta.
 
 ## Del modelo de scikit-learn al dendrograma
 
@@ -65,6 +88,8 @@ fig, ax = plt.subplots(1, 2, figsize=(14, 4))
 plot_dendrogram(modelo, X, truncate="lastp", p=12, ax=ax[0], show=False)
 plot_dendrogram(modelo, X, truncate="level", p=3, ax=ax[1], show=False)
 ```
+
+::: ml4legos.hierarchical.Hclust_selected_k
 
 ::: ml4legos.hierarchical.plot_dendrogram
 
