@@ -31,6 +31,9 @@ __all__ = [
 
 _DARK, _MID, _LIGHT = "#08519c", "#4292c6", "#c6dbef"
 _MARK = "#e6550d"
+# un color distinto por grupo en el radar (paleta Tableau, distinguible también en escala de grises)
+_CLUSTER_COLORS = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b", "#e377c2", "#7f7f7f",
+                   "#bcbd22", "#17becf"]
 
 
 # =========================================================================== utilidades
@@ -530,7 +533,7 @@ class ClusterValidation:
         return fig
 
     def plot_radar(self):
-        """Radar con la media de cada predictora en cada grupo (una línea por grupo).
+        """Radar con la media de cada predictora en cada grupo (una línea de distinto color por grupo).
 
         Cada eje es el percentil, dentro de toda la muestra, de la media del
         grupo: así todas las predictoras comparten la escala 0-100.
@@ -554,7 +557,7 @@ class ClusterValidation:
         markers = ["o", "s", "^", "D", "v", "P", "X", "*"]
         for j, g in enumerate(groups):
             v = self.profile[g].to_numpy(dtype=float)
-            col = plt.cm.Blues(0.4 + 0.55 * j / max(1, len(groups) - 1))
+            col = _CLUSTER_COLORS[j % len(_CLUSTER_COLORS)]
             ax.plot(angc, np.r_[v, v[:1]], styles[j % 4], marker=markers[j % 8], color=col, lw=2,
                     markersize=5, label=f"Cluster {g}")
             ax.fill(angc, np.r_[v, v[:1]], color=col, alpha=0.06)
