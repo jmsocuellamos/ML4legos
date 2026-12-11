@@ -57,7 +57,7 @@ from .importance import (
     shapley_values,
     variable_importance,
 )
-from .profiles import RadarResult, WhatIfResult, prediction_radar, what_if_profiles
+from .profiles import PatternResult, SubjectResult, WhatIfResult, predict_pattern, predict_subject, what_if_profiles
 from .selection import SELECTION_RULES, SelectionResult, list_selection_models, variable_selection
 from .tuning import (
     SEARCH_METHODS,
@@ -85,9 +85,11 @@ from .workflow import Classification, Clustering, DimensionalityReduction, Regre
 __version__ = "0.1.0"
 
 __all__ = [
-    "RadarResult",
+    "PatternResult",
+    "SubjectResult",
     "WhatIfResult",
-    "prediction_radar",
+    "predict_pattern",
+    "predict_subject",
     "what_if_profiles",
     "ImportanceResult",
     "ShapResult",
