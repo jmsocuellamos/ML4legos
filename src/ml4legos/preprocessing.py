@@ -21,8 +21,13 @@ from typing import NamedTuple
 import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
-from sklearn.experimental import enable_iterative_imputer  # noqa: F401  (activa IterativeImputer)
-from sklearn.impute import IterativeImputer, KNNImputer, SimpleImputer
+from sklearn.impute import KNNImputer, SimpleImputer
+
+try:  # estable desde scikit-learn 1.10
+    from sklearn.impute import IterativeImputer
+except ImportError:  # scikit-learn < 1.10: hay que activarlo
+    from sklearn.experimental import enable_iterative_imputer  # noqa: F401
+    from sklearn.impute import IterativeImputer
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import (
     FunctionTransformer,

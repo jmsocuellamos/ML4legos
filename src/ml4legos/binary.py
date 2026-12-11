@@ -150,7 +150,8 @@ def _logistic(kind: str, seed):
     Desde la versión 1.8 ``penalty`` está obsoleto: la penalización se indica
     con ``l1_ratio`` y ``C=np.inf`` equivale a no penalizar.
     """
-    new_api = inspect.signature(LogisticRegression).parameters["penalty"].default == "deprecated"
+    _pen = inspect.signature(LogisticRegression).parameters.get("penalty")
+    new_api = _pen is None or _pen.default == "deprecated"  # 1.10 ya no tiene penalty
     if kind == "none":
         kw = {"C": np.inf} if new_api else {"penalty": None}
     elif kind == "l2":

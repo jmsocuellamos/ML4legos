@@ -11,6 +11,19 @@ requires-python = ">=3.11"
 license = "BSD-3-Clause"
 license-files = ["LICENSE"]
 authors = [{ name = "Javier" }]
+keywords = ["machine learning", "scikit-learn", "docencia", "teaching", "clustering", "automl"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Education",
+    "Intended Audience :: Science/Research",
+    "Natural Language :: Spanish",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
 dependencies = [
     "numpy>=1.24",
     "pandas>=2.0",
@@ -18,6 +31,12 @@ dependencies = [
     "scipy>=1.10",
     "matplotlib>=3.10",
 ]
+
+[project.urls]
+Homepage = "https://github.com/jmsocuellamos/ML4legos"
+Documentation = "https://jmsocuellamos.github.io/ML4legos/"
+Source = "https://github.com/jmsocuellamos/ML4legos"
+Issues = "https://github.com/jmsocuellamos/ML4legos/issues"
 
 [project.optional-dependencies]
 boosting = ["xgboost>=2.0", "lightgbm>=4.0", "catboost>=1.2"]
