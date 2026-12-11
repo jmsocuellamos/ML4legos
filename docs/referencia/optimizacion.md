@@ -94,6 +94,96 @@ donde $\hat f_{\theta}^{(-k)}$ es el modelo con hiperparámetros $\theta$ entren
 
 *Referencias*: Bergstra, J. y Bengio, Y. (2012). Random search for hyper-parameter optimization. *Journal of Machine Learning Research*, 13, 281-305. Bergstra, J., Bardenet, R., Bengio, Y. y Kégl, B. (2011). Algorithms for hyper-parameter optimization. *NeurIPS 24*. Jamieson, K. y Talwalkar, A. (2016). Non-stochastic best arm identification and hyperparameter optimization. *AISTATS*. Akiba, T. et al. (2019). Optuna: A next-generation hyperparameter optimization framework. *KDD*. Cawley, G. C. y Talbot, N. L. C. (2010). On over-fitting in model selection and subsequent selection bias in performance evaluation. *Journal of Machine Learning Research*, 11, 2079-2107.
 
+## Poda por coste-complejidad de los árboles: `prune_tree`
+
+Módulo `ml4legos.pruning`. Completa la optimización de los **árboles de decisión** (`"dt"`, en
+clasificación binaria, multiclase y regresión) con la **post-poda** por coste-complejidad: estima la
+secuencia de subárboles, los valora por validación cruzada y dibuja la curva con los dos criterios de
+elección (óptimo y regla 1-SE).
+
+```python
+from ml4legos import model_train, prune_tree
+
+arbol = model_train(X_tr, y_tr, "dt", preprocessor=r.pipeline, seed=42)
+poda = prune_tree(arbol, X_tr, y_tr)               # métrica por defecto de la tarea, 10 pliegues
+poda = prune_tree(arbol, X_tr, y_tr, metric="AUC", rule="one_se")
+poda.table                                         # alpha, hojas, profundidad y CV (media, SD, SE) de cada subárbol
+poda.alpha_best, poda.alpha_1se                    # alpha de cada criterio
+poda.comparison                                    # árbol completo y podados con los mismos pliegues
+poda.model                                         # árbol podado (según rule), listo para predict_model
+poda.plot()                                        # curva de CV (media ± SE) con los dos criterios
+poda.plot_path()                                   # impureza de las hojas frente al alpha efectivo
+poda.plot_tree("one_se")                           # el árbol podado (primeros niveles)
+```
+
+También admite el árbol optimizado con `optimize_model` (`prune_tree(opt, X_tr, y_tr)`): con
+`full_tree=True` (por defecto) se deja crecer el árbol completo anulando la pre-poda (`max_depth`,
+`min_samples_leaf`...) y se mantienen el resto de hiperparámetros (criterio, pesos de clase); con
+`full_tree=False` se poda el árbol tal y como está configurado.
+
+### Fundamento teórico de la poda por coste-complejidad
+
+La **pre-poda** (limitar la profundidad, el tamaño mínimo de las hojas...) frena el árbol *durante* el
+crecimiento, con el riesgo de pararse demasiado pronto. La **post-poda** invierte el orden: primero deja
+crecer el **árbol completo** $T_0$ (que sobreajusta a propósito) y **después lo recorta** desde las
+hojas hacia la raíz, quedándose con la parte que de verdad generaliza. La pregunta es **cuánto**
+recortar.
+
+**Penalizar el tamaño.** Para un valor de $\alpha \ge 0$ se define el **coste-complejidad** de un
+subárbol $T$:
+
+$$R_\alpha(T) = R(T) + \alpha\,|T|,$$
+
+donde $R(T)$ es el error (impureza) total de las hojas y $|T|$ su número. Los dos términos están en
+tensión: $R(T)$ baja al añadir hojas, pero $\alpha\,|T|$ sube (cada hoja paga un «peaje» $\alpha$).
+Con $\alpha = 0$ gana el árbol completo $T_0$; al aumentar $\alpha$, cada hoja debe reducir bastante
+el error para mantenerse y los árboles son cada vez más pequeños; con $\alpha$ muy grande queda solo
+la **raíz**. $\alpha$ es un **mando de simplicidad**.
+
+**Poda del eslabón más débil.** No hace falta probar todos los subárboles. Para cada nodo interno $t$
+se mide
+
+$$g(t) = \frac{R(t) - R(T_t)}{|T_t| - 1},$$
+
+cuánto aumenta el error por cada hoja eliminada si se colapsa la rama $T_t$ que cuelga de $t$. La rama
+con menor $g(t)$ es el **eslabón más débil** y se colapsa primero ($g(t)$ es el valor de $\alpha$ a
+partir del cual deja de compensar mantenerla). Repitiendo el proceso se obtiene una sucesión de
+subárboles **anidados**
+
+$$T_0 \supset T_1 \supset \dots \supset \{\text{raíz}\},$$
+
+cada uno óptimo en un intervalo de $\alpha$. Los valores donde cambia el subárbol óptimo son una lista
+finita, los **alphas efectivos** (`ccp_alphas` de `cost_complexity_pruning_path`, con la impureza de
+cada subárbol en `impurities`): solo hay que evaluar esos candidatos.
+
+**Elección de $\alpha$.** Cada subárbol de la secuencia se valora por **validación cruzada** (el
+preprocesado se ajusta dentro de cada pliegue) y el árbol final se entrena con toda la muestra de
+entrenamiento con el $\alpha$ elegido (`ccp_alpha`). Hay dos criterios:
+
+* **Óptimo** (`rule="best"`): el $\alpha$ con la mejor media de CV. Puede dar un árbol innecesariamente
+  grande, porque la curva de CV suele tener una **meseta** en su cima.
+* **Parsimonioso, regla 1-SE** (`rule="one_se"`): la media de CV tiene incertidumbre; su **error
+  estándar** es $\text{SE} = \text{SD}/\sqrt{K}$ con $K$ pliegues. Se elige el árbol **más pequeño**
+  (mayor $\alpha$) cuya media siga dentro de un error estándar de la mejor:
+  $$\alpha_{\text{1-SE}} = \max\{\alpha : \text{CV}(\alpha) \ge \text{CV}_{\max} - \text{SE}\}$$
+  (con $\le \text{CV}_{\min} + \text{SE}$ en las métricas que son mejores cuanto menores, como SMAPE o
+  Brier). Si dos árboles son estadísticamente indistinguibles, se prefiere el más simple: más
+  interpretable, más robusto y menos propenso a sobreajustar.
+
+**Detalles de la implementación.**
+
+* Si la secuencia tiene más de `max_alphas` (60) alphas efectivos, se evalúa un subconjunto más denso
+  cerca de los árboles pequeños (siempre con el árbol completo y la raíz).
+* En cada pliegue se entrena **un solo** árbol completo y las predicciones de cada subárbol se obtienen
+  de él: para cada nodo se calcula el $\alpha$ a partir del cual se colapsa y cada observación baja por
+  el árbol hasta el primer nodo colapsado. Da los mismos subárboles que entrenar con `ccp_alpha`, sin
+  repetir el entrenamiento para cada $\alpha$ (con 16 000 observaciones, unos segundos en lugar de
+  varios minutos).
+* El subárbol $T_k$ es el óptimo en $[\alpha_k, \alpha_{k+1})$; se entrena con un $\alpha$ una
+  millonésima mayor que $\alpha_k$ para que los empates por redondeo no cambien el subárbol.
+* En el gráfico del árbol (`plot_tree`) los umbrales de las numéricas están en la escala del
+  preprocesado (por ejemplo, tipificadas).
+
 ::: ml4legos.tuning.optimize_model
 
 ::: ml4legos.tuning.OptimizationResult
@@ -101,3 +191,7 @@ donde $\hat f_{\theta}^{(-k)}$ es el modelo con hiperparámetros $\theta$ entren
 ::: ml4legos.tuning.search_space
 
 ::: ml4legos.tuning.list_search_spaces
+
+::: ml4legos.pruning.prune_tree
+
+::: ml4legos.pruning.PruningResult

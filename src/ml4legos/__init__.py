@@ -57,6 +57,7 @@ from .importance import (
     shapley_values,
     variable_importance,
 )
+from .pruning import PRUNING_RULES, PruningResult, prune_tree
 from .profiles import PatternResult, SubjectResult, predict_pattern, predict_subject
 from .selection import SELECTION_RULES, SelectionResult, list_selection_models, variable_selection
 from .tuning import (
@@ -86,6 +87,9 @@ __version__ = "0.1.0"
 
 __all__ = [
     "PatternResult",
+    "PRUNING_RULES",
+    "PruningResult",
+    "prune_tree",
     "SubjectResult",
     "predict_pattern",
     "predict_subject",

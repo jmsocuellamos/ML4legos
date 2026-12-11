@@ -4,6 +4,12 @@ Registro de las funciones que se van incorporando a la librería, de la más rec
 
 ## 2026-12-11
 
+- **Nueva** [`prune_tree`](referencia/optimizacion.md#poda-por-coste-complejidad-de-los-arboles-prune_tree):
+  poda por coste-complejidad (post-poda) de los árboles de decisión, en clasificación y regresión.
+  Calcula la secuencia de alphas efectivos del árbol completo, valora cada subárbol por validación
+  cruzada y elige alpha con el criterio óptimo y con la regla de un error estándar (1-SE); gráficos de la
+  curva de CV (media ± SE), de la secuencia de poda y del árbol podado.
+
 - **Nuevas** [`predict_pattern` y `predict_subject`](referencia/patrones.md): gráficos de radar para ver
   cómo son los sujetos a los que el modelo da cada predicción. `predict_pattern` dibuja un radar por grupo
   de predicción (tramos de probabilidad, clase predicha o cuartiles de la respuesta) con el percentil
