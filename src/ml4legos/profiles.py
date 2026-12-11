@@ -99,76 +99,87 @@ class RadarResult:
     Attributes
     ----------
     table : pandas.DataFrame
-        Perfil de cada grupo (columnas) en cada eje (filas): percentil mediano
-        de las predictoras numéricas y porcentaje de observaciones con cada
-        nivel en los factores. Si hay sujeto, una columna ``Subject``.
+        Perfil de cada grupo (columnas) en cada eje (filas): **mediana** de los
+        percentiles en las predictoras numéricas y porcentaje de observaciones
+        con cada nivel en los factores. Después, una columna por sujeto.
     groups : pandas.DataFrame
         Grupos (tramos de probabilidad, clases predichas o cuartiles de la
         predicción) con su número de observaciones.
-    subject_group : str or None
-        Grupo en el que cae la predicción del sujeto.
-    subject_prediction : str or None
-        Predicción del sujeto.
+    subjects : pandas.DataFrame
+        Sujetos dibujados: sus predictoras, su predicción y el grupo en el que cae.
     """
 
     table: pd.DataFrame
     groups: pd.DataFrame
-    subject_group: str | None
-    subject_prediction: str | None
-    _spread: dict = field(default_factory=dict, repr=False)
+    subjects: pd.DataFrame
     _title: str = ""
 
     def plot(self, ncol: int = 4):
-        """Un gráfico de radar por grupo, con el perfil del sujeto en su grupo.
+        """Rejilla de gráficos de radar: un radar por grupo y una fila por sujeto.
 
-        La línea azul es el perfil del grupo (mediana de los percentiles en las
-        numéricas, porcentaje en los factores) y la naranja, el sujeto, en el
-        radar del grupo en el que cae su predicción.
+        La línea azul es el perfil mediano del grupo (mediana de los percentiles
+        en las numéricas, porcentaje en los factores). En cada fila, la línea
+        naranja es un sujeto, dibujado en el radar del grupo en el que cae su
+        predicción. Sin sujetos, una sola fila con los perfiles de los grupos.
 
         Parameters
         ----------
         ncol : int
-            Gráficos por fila.
+            Radares por fila cuando no hay sujetos.
 
         Returns
         -------
         matplotlib.figure.Figure
         """
         import matplotlib.pyplot as plt
+        from matplotlib.lines import Line2D
 
         groups = list(self.groups.index)
         axes_names = list(self.table.index)
-        nrow, nc = _grid_shape(len(groups), ncol)
-        fig, axs = plt.subplots(nrow, nc, figsize=(4.3 * nc, 4.4 * nrow), subplot_kw={"polar": True},
+        subj_cols = list(self.subjects.index)
+        if subj_cols:
+            nrow, nc = len(subj_cols), len(groups)
+        else:
+            nrow, nc = _grid_shape(len(groups), ncol)
+        fig, axs = plt.subplots(nrow, nc, figsize=(3.9 * nc, 3.9 * nrow + 0.6), subplot_kw={"polar": True},
                                 squeeze=False)
         ang = np.linspace(0, 2 * np.pi, len(axes_names), endpoint=False)
         close = lambda v: np.r_[v, v[:1]]  # noqa: E731
         angc = close(ang)
-        for k, ax in enumerate(axs.ravel()):
-            if k >= len(groups):
-                ax.set_visible(False)
-                continue
-            g = groups[k]
-            vals = self.table[g].to_numpy(dtype=float)
-            ax.plot(angc, close(vals), "-o", color="#08519c", lw=2, markersize=3, label="Group profile")
-            if "Subject" in self.table and g == self.subject_group:
-                sv = self.table["Subject"].to_numpy(dtype=float)
-                ax.plot(angc, close(sv), "-", color=_SUBJECT_COLOR, lw=2.2)
-            ax.set_ylim(0, 100)
-            ax.set_yticks([25, 50, 75], ["25", "50", "75"], fontsize=7, color="#636363")
-            ax.set_xticks(ang, [self._short(a) for a in axes_names], fontsize=7.5)
-            n = int(self.groups.loc[g, "n"])
-            mark = "  <- subject" if g == self.subject_group else ""
-            ax.set_title(f"{g}\n(n = {n}){mark}", fontsize=9.5, pad=14)
-        handles, labels = axs.ravel()[0].get_legend_handles_labels()
-        if self.subject_group is not None:
-            from matplotlib.lines import Line2D
-
+        for r in range(nrow):
+            for c in range(nc):
+                ax = axs[r, c]
+                k = c if subj_cols else r * nc + c
+                if k >= len(groups):
+                    ax.set_visible(False)
+                    continue
+                g = groups[k]
+                ax.plot(angc, close(self.table[g].to_numpy(dtype=float)), "-o", color="#08519c", lw=2,
+                        markersize=3)
+                title = f"{g}\n(n = {int(self.groups.loc[g, 'n'])})" if r == 0 else ""
+                if subj_cols:
+                    sid = subj_cols[r]
+                    if self.subjects.loc[sid, "Group"] == g:
+                        ax.plot(angc, close(self.table[sid].to_numpy(dtype=float)), "-", color=_SUBJECT_COLOR,
+                                lw=2.2)
+                        ax.set_facecolor("#fff5eb")
+                    if c == 0:
+                        ax.text(-0.42, 0.5, f"{sid}\n{self.subjects.loc[sid, 'Prediction']}",
+                                transform=ax.transAxes, ha="center", va="center", rotation=90, fontsize=9,
+                                color=_SUBJECT_COLOR)
+                ax.set_ylim(0, 100)
+                ax.set_yticks([25, 50, 75], ["25", "50", "75"], fontsize=6.5, color="#636363")
+                ax.set_xticks(ang, [self._short(a) for a in axes_names], fontsize=7)
+                if title:
+                    ax.set_title(title, fontsize=9.5, pad=14)
+        handles = [Line2D([], [], color="#08519c", lw=2, marker="o", markersize=3)]
+        labels = ["Group median profile"]
+        if subj_cols:
             handles.append(Line2D([], [], color=_SUBJECT_COLOR, lw=2.2))
-            labels.append(f"Subject ({self.subject_prediction})")
-        fig.legend(handles, labels, loc="lower center", ncol=4, fontsize=8.5, frameon=False)
+            labels.append("Subject (in the group of its prediction)")
+        fig.legend(handles, labels, loc="lower center", ncol=2, fontsize=9, frameon=False)
         fig.suptitle(self._title, fontsize=11)
-        fig.tight_layout(rect=(0, 0.08 / nrow, 1, 0.97))
+        fig.tight_layout(rect=(0.02 if subj_cols else 0, 0.35 / (3.9 * nrow + 0.6), 1, 1 - 0.4 / (3.9 * nrow + 0.6)))
         return fig
 
     @staticmethod
@@ -182,16 +193,35 @@ class RadarResult:
         return self.table._repr_html_()
 
 
+def _subjects_frame(subjects, X: pd.DataFrame, n_subjects: int | None, seed) -> pd.DataFrame | None:
+    if subjects is None:
+        return None
+    if isinstance(subjects, (dict, pd.Series)):
+        return _subject_frame(subjects, X).set_axis(["Subject"], axis=0)
+    if not isinstance(subjects, pd.DataFrame):
+        raise ValueError("subjects debe ser un DataFrame (por ejemplo, la muestra de test), una fila o un diccionario.")
+    missing = [c for c in X.columns if c not in subjects.columns]
+    if missing:
+        raise ValueError(f"Faltan predictoras en subjects: {missing}.")
+    S = subjects[list(X.columns)]
+    if n_subjects is not None and len(S) > n_subjects:
+        S = S.sample(n=n_subjects, random_state=seed)
+    idx = [f"Subject {i}" for i in S.index]
+    return _typed(S.reset_index(drop=True), X).set_axis(idx, axis=0)
+
+
 def prediction_radar(
     model,
     X: pd.DataFrame,
-    subject=None,
+    subjects=None,
+    n_subjects: int | None = 5,
     predictors: list[str] | None = None,
     bins=None,
+    seed: int | None = 42,
     ncol: int = 4,
     show: bool = True,
 ) -> RadarResult:
-    """Gráficos de radar con el perfil típico de las observaciones según su predicción.
+    """Gráficos de radar con el perfil mediano de las observaciones según su predicción.
 
     Las observaciones de ``X`` se agrupan por su predicción y, para cada
     grupo, se dibuja un radar con un eje por predictora:
@@ -203,21 +233,27 @@ def prediction_radar(
     * **regresión**: cuartiles de la predicción (o los tramos de ``bins``).
 
     En las predictoras numéricas, el eje es el **percentil** (0-100) respecto a
-    ``X``: la línea es la mediana del grupo. En los factores, el eje es el **porcentaje** de
-    observaciones del grupo con un nivel (en los de dos niveles, el segundo;
-    en los de más, un eje por nivel). Si se da un sujeto, su perfil aparece en
-    el radar del grupo en el que cae su predicción. Así se ve qué valores de
-    las predictoras llevan a cada predicción y a qué grupo se parece el sujeto.
+    ``X`` y la línea es la **mediana** del grupo (más robusta que la media). En
+    los factores, el eje es el **porcentaje** de observaciones del grupo con un
+    nivel (en los de dos niveles, el segundo; en los de más, un eje por nivel).
+
+    Con ``subjects`` (por ejemplo, la muestra de test) se dibuja una
+    **rejilla**: una fila por sujeto, elegidos al azar (``n_subjects``, 5 por
+    defecto), con su perfil en el radar del grupo en el que cae su predicción.
+    Así se ve a qué perfil típico se parece cada sujeto.
 
     Parameters
     ----------
     model : TrainedModel, OptimizationResult or SelectionResult
         Modelo entrenado (también combinaciones).
     X : pandas.DataFrame
-        Observaciones de referencia sin preprocesar (por ejemplo, la muestra
-        de entrenamiento o de test).
-    subject : dict, pandas.Series or pandas.DataFrame, optional
-        Perfil de un sujeto (todas las predictoras).
+        Observaciones de referencia sin preprocesar, con las que se forman los
+        grupos y los percentiles (por ejemplo, la muestra de entrenamiento).
+    subjects : pandas.DataFrame, pandas.Series or dict, optional
+        Sujetos que se dibujan: un DataFrame (se eligen ``n_subjects`` filas al
+        azar), o una fila o diccionario con un solo sujeto.
+    n_subjects : int or None
+        Sujetos que se eligen al azar de ``subjects`` (None = todos).
     predictors : list of str, optional
         Predictoras que forman los ejes. Por defecto, las numéricas y los
         factores de dos niveles; un factor de más niveles se puede incluir aquí
@@ -225,15 +261,18 @@ def prediction_radar(
     bins : sequence of float, optional
         Límites de los tramos (probabilidad en binaria, valores de la
         predicción en regresión). No se usa en multiclase.
+    seed : int, default 42
+        Semilla para elegir los sujetos.
     ncol : int
-        Radares por fila.
+        Radares por fila cuando no hay sujetos.
     show : bool
-        Mostrar la tabla de perfiles y los gráficos.
+        Mostrar las tablas y la rejilla de gráficos.
 
     Returns
     -------
     RadarResult
-        Con ``table`` (perfiles), ``groups`` y ``plot()``.
+        Con ``table`` (perfiles de los grupos y de los sujetos), ``groups``,
+        ``subjects`` y ``plot()``.
     """
     model = _as_model(model)
     variables = _variables(model)
@@ -243,7 +282,7 @@ def prediction_radar(
     if missing:
         raise ValueError(f"Faltan en X predictoras del modelo: {missing}.")
     X = X[variables].reset_index(drop=True)
-    subj = _subject_frame(subject, X)
+    S = _subjects_frame(subjects, X, n_subjects, seed)
 
     if predictors is None:
         predictors = [c for c in variables if not _is_factor(X[c]) or len(_levels(X[c])) == 2]
@@ -253,45 +292,49 @@ def prediction_radar(
     if len(predictors) < 3:
         raise ValueError("El radar necesita al menos tres predictoras: indícalas con predictors=.")
 
-    # grupos según la predicción
+    # grupos según la predicción, para X y para los sujetos
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         if model.task == "multiclass":
             pred = pd.Series(model.predict(X))
-            order = [c for c in model.classes if (pred == c).any()]
             groups = pred.map(lambda c: f"Predicted {c}")
-            names = [f"Predicted {c}" for c in order]
-            title = f"{model.name}: profile of the observations by predicted class"
-            sp = model.predict(subj)[0] if subj is not None else None
-            sgroup = f"Predicted {sp}" if subj is not None else None
-            if subj is not None and hasattr(model.pipeline, "predict_proba"):
-                sp = f"{sp}, P = {model.predict_proba(subj)[sp].iloc[0]:.2f}"
+            names = [f"Predicted {c}" for c in model.classes if (pred == c).any()]
+            title = f"{model.name}: median profile of the observations by predicted class"
+
+            def assign(D):
+                p = model.predict(D)
+                txt = [str(v) for v in p]
+                if hasattr(model.pipeline, "predict_proba"):
+                    P = model.predict_proba(D)
+                    txt = [f"{v} (P = {P[v].iloc[i]:.2f})" for i, v in enumerate(p)]
+                return [f"Predicted {v}" for v in p], txt
         else:
             out, oname = _output(model, X)
             if model.task == "binary":
-                edges = np.asarray(bins if bins is not None else (0, 0.25, 0.5, 0.75, 1.0), dtype=float)
                 if oname.startswith("Decision"):
                     raise ValueError("El modelo no calcula probabilidades: los tramos de probabilidad "
                                      "no se pueden formar.")
+                edges = np.asarray(bins if bins is not None else (0, 0.25, 0.5, 0.75, 1.0), dtype=float)
                 fmt = "{:.2f}"
-                title = f"{model.name}: profile of the observations by {oname}"
+                title = f"{model.name}: median profile of the observations by {oname}"
             else:
                 edges = np.asarray(bins if bins is not None else np.quantile(out, [0, .25, .5, .75, 1]),
                                    dtype=float)
                 fmt = "{:,.0f}" if np.nanmax(np.abs(edges)) >= 1000 else "{:.3g}"
-                title = f"{model.name}: profile of the observations by quartile of the prediction"
+                title = f"{model.name}: median profile of the observations by quartile of the prediction"
             edges = np.unique(edges)
             labels = [f"{oname} in [{fmt.format(a)}, {fmt.format(b)}" + ("]" if i == len(edges) - 2 else ")")
                       for i, (a, b) in enumerate(zip(edges[:-1], edges[1:]))]
-            idx = np.clip(np.searchsorted(edges, out, side="right") - 1, 0, len(labels) - 1)
-            groups = pd.Series(np.asarray(labels, dtype=object)[idx])
+
+            def which(o):
+                return np.clip(np.searchsorted(edges, o, side="right") - 1, 0, len(labels) - 1)
+
+            groups = pd.Series(np.asarray(labels, dtype=object)[which(out)])
             names = [lab for lab in labels if (groups == lab).any()]
-            sgroup = sp = None
-            if subj is not None:
-                so, _ = _output(model, subj)
-                sgroup = labels[int(np.clip(np.searchsorted(edges, so[0], side="right") - 1, 0,
-                                            len(labels) - 1))]
-                sp = f"{oname} = {fmt.format(so[0])}"
+
+            def assign(D):
+                o, _ = _output(model, D)
+                return [labels[i] for i in which(o)], [f"{oname} = {fmt.format(v)}" for v in o]
 
     # ejes del radar
     axes_def = []  # (nombre del eje, columna, nivel o None)
@@ -305,48 +348,34 @@ def prediction_radar(
     ranks = {c: X[c].rank(pct=True) * 100 for _, c, lv in axes_def if lv is None}
 
     def profile(mask):
-        vals, lo, hi = [], [], []
-        for name, c, level in axes_def:
-            if level is None:
-                r = ranks[c][mask]
-                vals.append(r.median())
-                lo.append(r.quantile(0.25))
-                hi.append(r.quantile(0.75))
-            else:
-                v = 100 * (X.loc[mask, c].astype(object) == level).mean()
-                vals.append(v)
-                lo.append(v)
-                hi.append(v)
-        return np.array(vals), np.array(lo), np.array(hi)
+        return [ranks[c][mask].median() if level is None
+                else 100 * (X.loc[mask, c].astype(object) == level).mean()
+                for _, c, level in axes_def]
 
     table = pd.DataFrame(index=pd.Index([a[0] for a in axes_def], name="Axis"))
-    spread = {}
     for g in names:
-        v, lo, hi = profile((groups == g).to_numpy())
-        table[g] = v
-        spread[g] = (lo, hi)
-    table["All"] = profile(np.ones(len(X), dtype=bool))[0]
-    if subj is not None:
-        sv = []
-        for name, c, level in axes_def:
-            if level is None:
-                sv.append(100 * (X[c] <= subj[c].iloc[0]).mean())
-            else:
-                sv.append(100.0 if subj[c].astype(object).iloc[0] == level else 0.0)
-        table["Subject"] = sv
+        table[g] = profile((groups == g).to_numpy())
+    subj_info = pd.DataFrame(columns=["Prediction", "Group"])
+    if S is not None:
+        sgroups, stext = assign(S)
+        subj_info = pd.DataFrame({"Prediction": stext, "Group": sgroups}, index=S.index)
+        for i, sid in enumerate(S.index):
+            table[sid] = [100 * (X[c] <= S[c].iloc[i]).mean() if level is None
+                          else (100.0 if S[c].astype(object).iloc[i] == level else 0.0)
+                          for _, c, level in axes_def]
+        subj_info = pd.concat([S.set_axis(S.index), subj_info], axis=1)
     table = table.round(1)
     counts = pd.DataFrame({"n": [int((groups == g).sum()) for g in names]}, index=pd.Index(names, name="Group"))
     counts["%"] = (100 * counts["n"] / len(X)).round(1)
-    result = RadarResult(table=table, groups=counts, subject_group=sgroup, subject_prediction=sp,
-                         _spread=spread, _title=title)
+    result = RadarResult(table=table, groups=counts, subjects=subj_info, _title=title)
     if show:
         from .eda import _show_figure, _show_table
 
         print(f"{title} (n = {len(X)})")
-        print("Axes: percentile within X (numeric predictors) or % of observations with the level (factors)")
-        if sgroup is not None:
-            print(f"Subject: {sp} -> group '{sgroup}'")
+        print("Axes: median percentile within X (numeric predictors) or % of observations with the level (factors)")
         _show_table(counts, "Groups")
+        if len(subj_info):
+            _show_table(subj_info, f"Subjects ({len(subj_info)}, chosen at random)" if n_subjects else "Subjects")
         _show_table(table, "Profiles (median percentile or %)")
         _show_figure(result.plot(ncol), True)
     return result

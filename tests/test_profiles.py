@@ -23,10 +23,13 @@ def binary():
 def test_radar_binary(binary):
     X, y = binary
     m = model_train(X, y, "lr", preprocessor=make_preprocessor(X), show=False)
-    r = prediction_radar(m, X, subject=X.iloc[0], show=True)
+    r = prediction_radar(m, X, subjects=X, show=True)
     assert "flag = yes (%)" in r.table.index and not any("color" in i for i in r.table.index)
     assert r.groups["n"].sum() == len(X)
-    assert r.subject_group in r.groups.index and "Subject" in r.table
+    assert len(r.subjects) == 5 and set(r.subjects["Group"]) <= set(r.groups.index)
+    assert all(s in r.table for s in r.subjects.index)
+    one = prediction_radar(m, X, subjects=X.iloc[0], show=False)
+    assert list(one.subjects.index) == ["Subject"]
     r2 = prediction_radar(m, X, predictors=["x0", "x1", "color"], bins=[0, 0.5, 1], show=False)
     assert len(r2.groups) == 2 and "color = red (%)" in r2.table.index
 
@@ -36,7 +39,8 @@ def test_radar_multiclass_regression():
                                random_state=0)
     X = pd.DataFrame(X, columns=[f"x{i}" for i in range(4)])
     y = pd.Series(np.array(["a", "b", "c"])[y])
-    r = prediction_radar(model_train(X, y, "rf", show=False), X, subject=X.iloc[3], show=False)
+    r = prediction_radar(model_train(X, y, "rf", show=False), X, subjects=X, n_subjects=3, show=False)
+    assert len(r.subjects) == 3; r.plot()
     assert all(g.startswith("Predicted") for g in r.groups.index)
     Xr, yr = make_regression(n_samples=200, n_features=4, random_state=0)
     Xr = pd.DataFrame(Xr, columns=[f"x{i}" for i in range(4)])
