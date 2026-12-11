@@ -4,6 +4,12 @@ Registro de las funciones que se van incorporando a la librería, de la más rec
 
 ## 2026-12-11
 
+- **Nuevas** [`Kmeans_selected_k`, `silhouette_plot` y `validate_clusters`](referencia/kmedias.md): elección
+  del número de grupos de K-medias con cuatro criterios e informe del óptimo de cada uno, diagrama de
+  silueta, y validación de una solución de clustering frente a la clase conocida (emparejamiento de grupos
+  y clases, matriz de confusión, Accuracy, ARI y NMI) con la descripción de los grupos (medias y SD,
+  diagramas de cajas y radar).
+
 - **Nueva** [`prune_tree`](referencia/optimizacion.md#poda-por-coste-complejidad-de-los-arboles-prune_tree):
   poda por coste-complejidad (post-poda) de los árboles de decisión, en clasificación y regresión.
   Calcula la secuencia de alphas efectivos del árbol completo, valora cada subárbol por validación

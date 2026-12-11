@@ -145,6 +145,7 @@ src/ml4legos/
   mds.py            # escalado multidimensional (métrico y no métrico)
   workflow.py       # Classification, Regression, Clustering, DimensionalityReduction, TimeSeries
   clustering.py     # compare_clusterings, choose_k, cluster_profile
+  kmeans.py         # Kmeans_selected_k, silhouette_plot, validate_clusters
   decomposition.py  # compare_embeddings, plot_embedding (lineales y manifold)
   timeseries.py     # compare_forecasters, backtest, LagForecaster, NaiveForecaster
   compare.py        # compare_task_models y Leaderboard

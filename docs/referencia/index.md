@@ -34,6 +34,9 @@ Todo lo que aparece aquí se importa directamente desde `ml4legos`, por ejemplo
 | `Classification`, `Regression` | Flujo completo para problemas supervisados | [Flujos por tarea](flujos.md) |
 | `Clustering`, `DimensionalityReduction`, `TimeSeries` | Flujos para el resto de tareas | [Flujos por tarea](flujos.md) |
 | `compare_clusterings`, `choose_k`, `cluster_profile` | Clustering | [Clustering](clustering.md) |
+| `Kmeans_selected_k`, `KSelectionResult` | K-medias: elegir el número de grupos con el codo, la silueta, Calinski-Harabasz y Davies-Bouldin | [K-medias](kmedias.md) |
+| `silhouette_plot`, `SilhouetteResult` | Diagrama de silueta de una solución de clustering | [K-medias](kmedias.md) |
+| `validate_clusters`, `ClusterValidation` | Validar una solución de clustering con la clase conocida (confusión, Accuracy, ARI, NMI) y describir los grupos (medias, cajas y radar) | [K-medias](kmedias.md) |
 | `dimred` | Ajustar PCA, Kernel PCA, análisis factorial, ICA, NMF, Isomap, t-SNE, UMAP, MDS... con una salida común | [Componentes principales y manifold](proyecciones.md) |
 | `variance_table`, `plot_variance`, `choose_n_components` | Varianza explicada, gráfico de sedimentación y nº de componentes | [Componentes principales y manifold](proyecciones.md) |
 | `plot_loadings`, `plot_variables`, `plot_scores`, `biplot` | Cargas, círculo de correlaciones, individuos y biplot | [Componentes principales y manifold](proyecciones.md) |

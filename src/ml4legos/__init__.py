@@ -57,6 +57,8 @@ from .importance import (
     shapley_values,
     variable_importance,
 )
+from .kmeans import (ClusterValidation, KSelectionResult, Kmeans_selected_k, SilhouetteResult,
+                     kmeans_selected_k, silhouette_plot, validate_clusters)
 from .pruning import PRUNING_RULES, PruningResult, prune_tree
 from .profiles import PatternResult, SubjectResult, predict_pattern, predict_subject
 from .selection import SELECTION_RULES, SelectionResult, list_selection_models, variable_selection
@@ -87,6 +89,13 @@ __version__ = "0.1.0"
 
 __all__ = [
     "PatternResult",
+    "ClusterValidation",
+    "KSelectionResult",
+    "Kmeans_selected_k",
+    "kmeans_selected_k",
+    "SilhouetteResult",
+    "silhouette_plot",
+    "validate_clusters",
     "PRUNING_RULES",
     "PruningResult",
     "prune_tree",
