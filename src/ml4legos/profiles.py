@@ -181,6 +181,8 @@ def _two_lines(name, limit: int = 12) -> str:
     if cuts:
         i = min(cuts, key=lambda j: abs(j - mid))
         return name[:i] + "\n" + name[i:].lstrip()
+    if len(name) <= 16:  # palabra única no muy larga: no se corta
+        return name
     i = int(np.ceil(mid))
     return name[:i] + "\n" + name[i:]
 
@@ -416,7 +418,7 @@ class SubjectResult:
         nlines = int(np.ceil(len(self._factors) / 2)) if self._factors else 0
         text_h = 0.22 * nlines + 0.25 if nlines else 0.05
         fig = plt.figure(figsize=(5.0 * nc, (4.9 + text_h) * nrow + 0.5))
-        gs = fig.add_gridspec(2 * nrow, nc, height_ratios=[4.9, text_h] * nrow, hspace=0.35, wspace=0.45)
+        gs = fig.add_gridspec(2 * nrow, nc, height_ratios=[4.9, text_h] * nrow, hspace=0.5, wspace=0.45)
         for k, sid in enumerate(ids):
             r, c = divmod(k, nc)
             ax = fig.add_subplot(gs[2 * r, c], polar=True)
