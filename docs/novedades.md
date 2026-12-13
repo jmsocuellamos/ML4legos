@@ -2,8 +2,9 @@
 
 Registro de las funciones que se van incorporando a la librería, de la más reciente a la más antigua.
 
-## 2026-12-13
+## 2026-12-13 · versión 0.1.1
 
+- Primera versión archivada en Zenodo con DOI (la 0.1.0 ya estaba en PyPI y no se puede volver a subir).
 - **Nueva** página [Cómo citar](citar.md), con el fichero `CITATION.cff` y los metadatos para archivar
   cada release en Zenodo con un DOI.
 

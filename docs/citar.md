@@ -11,7 +11,7 @@ Cada release de ML4legos se archiva en [Zenodo](https://zenodo.org), que le asig
 - un **DOI por versión**, que identifica una versión concreta (el adecuado para reproducir unos resultados).
 
 !!! note "DOI pendiente"
-    El DOI estará disponible tras archivar en Zenodo la primera release (v0.1.0).
+    El DOI estará disponible tras archivar en Zenodo la release v0.1.1.
 
 ## Metadatos de cita
 
@@ -23,7 +23,7 @@ repositorio en GitHub, el botón **Cite this repository** genera la cita en form
 @software{ml4legos,
   author  = {Javier},
   title   = {{ML4legos: machine learning por piezas sobre scikit-learn}},
-  version = {0.1.0},
+  version = {0.1.1},
   year    = {2026},
   url     = {https://github.com/jmsocuellamos/ML4legos},
   license = {BSD-3-Clause}
