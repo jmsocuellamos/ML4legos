@@ -88,3 +88,7 @@ Toda la referencia de esta web sale de las descripciones de las funciones, que t
 from ml4legos import split_sample
 help(split_sample)     # o split_sample? en Jupyter/Colab
 ```
+
+## Cómo citar
+
+Si usas ML4legos en un trabajo o en tu docencia, consulta [Cómo citar](citar.md).

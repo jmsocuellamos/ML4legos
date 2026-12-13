@@ -1,0 +1,38 @@
+{
+  "upload_type": "software",
+  "title": "ML4legos: machine learning por piezas sobre scikit-learn",
+  "description": "<p>ML4legos es una librería de Python para construir modelos de <em>machine learning</em> por piezas sobre scikit-learn, pensada para la docencia. Recoge ideas de PyCaret (comparar muchos modelos con una sola llamada, flujos por tarea) sin depender de PyCaret. Cubre clasificación, regresión, clustering, reducción de la dimensión (lineal y <em>manifold learning</em>) y series temporales, con análisis descriptivo, preprocesado, optimización, interpretación (importancia y valores de Shapley) y patrones de predicción.</p><p>Documentación: <a href=\"https://jmsocuellamos.github.io/ML4legos/\">https://jmsocuellamos.github.io/ML4legos/</a></p>",
+  "creators": [
+    {
+      "name": "Javier",
+      "affiliation": "Universidad Miguel Hernández de Elche"
+    }
+  ],
+  "license": "BSD-3-Clause",
+  "access_right": "open",
+  "language": "spa",
+  "keywords": [
+    "machine learning",
+    "scikit-learn",
+    "teaching",
+    "docencia",
+    "classification",
+    "regression",
+    "clustering",
+    "dimensionality reduction",
+    "time series",
+    "Python"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/jmsocuellamos/ML4legos",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    },
+    {
+      "identifier": "https://jmsocuellamos.github.io/ML4legos/",
+      "relation": "isDocumentedBy",
+      "scheme": "url"
+    }
+  ]
+}
