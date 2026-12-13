@@ -1,0 +1,36 @@
+# Metadatos para citar ML4legos (GitHub muestra el botón "Cite this repository").
+# Pendiente de completar: apellidos y ORCID del autor, coautores y, tras la primera
+# release archivada en Zenodo, el DOI (campo "doi" y entrada en "identifiers").
+cff-version: 1.2.0
+message: "Si usas ML4legos en tu trabajo o en tu docencia, cítalo con estos metadatos."
+type: software
+title: "ML4legos: machine learning por piezas sobre scikit-learn"
+abstract: >-
+  ML4legos es una librería de Python para construir modelos de machine learning
+  por piezas sobre scikit-learn, pensada para la docencia. Recoge ideas de PyCaret
+  (comparar muchos modelos con una sola llamada, flujos por tarea) sin depender de
+  PyCaret. Cubre clasificación, regresión, clustering, reducción de la dimensión
+  (lineal y manifold learning) y series temporales, con análisis descriptivo,
+  preprocesado, optimización, interpretación (importancia y valores de Shapley) y
+  patrones de predicción.
+authors:
+  - given-names: Javier
+    # family-names: "<apellidos>"
+    # orcid: "https://orcid.org/0000-0000-0000-0000"
+    affiliation: "Universidad Miguel Hernández de Elche"
+version: 0.1.0
+date-released: "2026-12-13"
+license: BSD-3-Clause
+repository-code: "https://github.com/jmsocuellamos/ML4legos"
+url: "https://jmsocuellamos.github.io/ML4legos/"
+keywords:
+  - machine learning
+  - scikit-learn
+  - teaching
+  - docencia
+  - classification
+  - regression
+  - clustering
+  - dimensionality reduction
+  - time series
+  - Python

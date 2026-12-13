@@ -1,5 +1,10 @@
 # ML4legos
 
+<!-- Insignia del DOI: Zenodo lo asigna al archivar la primera release (v0.1.0).
+     Cuando exista, sustituir XXXXXXX por el número del DOI "concepto" (todas las versiones) y descomentar:
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.XXXXXXX.svg)](https://doi.org/10.5281/zenodo.XXXXXXX)
+-->
+
 Librería para construir modelos de machine learning **por piezas** sobre
 scikit-learn, con funciones inspiradas en PyCaret como `compare_models`.
 
@@ -185,6 +190,25 @@ Las plantillas están en `src/ml4legos/contrib/templates.py`.
 
 ```bash
 pytest
+```
+
+## Cómo citar
+
+Si usas ML4legos en un trabajo o en tu docencia, cítalo. Los metadatos están en
+[`CITATION.cff`](CITATION.cff) (botón **Cite this repository** de GitHub, en formatos APA y BibTeX) y
+cada release se archiva en [Zenodo](https://zenodo.org) con un DOI propio.
+
+> El DOI estará disponible tras la primera release archivada en Zenodo (v0.1.0).
+
+```bibtex
+@software{ml4legos,
+  author  = {Javier},
+  title   = {{ML4legos: machine learning por piezas sobre scikit-learn}},
+  version = {0.1.0},
+  year    = {2026},
+  url     = {https://github.com/jmsocuellamos/ML4legos},
+  license = {BSD-3-Clause}
+}
 ```
 
 ## Licencia
