@@ -29,8 +29,8 @@ from .training import TrainedModel
 __all__ = ["PRUNING_RULES", "PruningResult", "prune_tree"]
 
 PRUNING_RULES = {
-    "best": "El alpha con la mejor media de la métrica en la validación cruzada (criterio óptimo)",
-    "one_se": "El mayor alpha (árbol más pequeño) cuya media está a menos de un error estándar de la mejor",
+    "best": "The alpha with the best mean of the metric in cross-validation (optimal criterion)",
+    "one_se": "The largest alpha (smallest tree) whose mean is within one standard error of the best",
 }
 """Criterios para elegir alpha en ``prune_tree``."""
 
@@ -191,7 +191,7 @@ class PruningResult:
 
         which = which or self.rule
         if which not in PRUNING_RULES:
-            raise ValueError(f"which debe ser uno de {list(PRUNING_RULES)}.")
+            raise ValueError(f"which must be one of {list(PRUNING_RULES)}.")
         mod = self.model_best if which == "best" else self.model_1se
         pipe = mod.pipeline
         tree = pipe[-1]
@@ -460,19 +460,19 @@ def prune_tree(
     if isinstance(model, OptimizationResult):
         model = model.model
     if not isinstance(model, TrainedModel):
-        raise ValueError("model debe ser el resultado de model_train u optimize_model.")
+        raise ValueError("model must be the result of model_train or optimize_model.")
     if _tree_estimator(model) is None:
         raise ValueError(
-            f"La poda por coste-complejidad solo se aplica a árboles de decisión (modelo 'dt'); "
-            f"{model.name} no lo es. Entrena uno con model_train(X, y, 'dt', ...).")
+            f"Cost-complexity pruning only applies to decision trees (model 'dt'); "
+            f"{model.name} is not one. Train one with model_train(X, y, 'dt', ...).")
     if rule not in PRUNING_RULES:
-        raise ValueError(f"rule debe ser uno de {list(PRUNING_RULES)}.")
+        raise ValueError(f"rule must be one of {list(PRUNING_RULES)}.")
     if int(folds) < 2:
-        raise ValueError("folds debe ser al menos 2.")
+        raise ValueError("folds must be at least 2.")
     if max_alphas is not None and int(max_alphas) < 3:
-        raise ValueError("max_alphas debe ser al menos 3 (o None).")
+        raise ValueError("max_alphas must be at least 3 (or None).")
     if not isinstance(X, pd.DataFrame):
-        raise ValueError("X debe ser un DataFrame con los nombres de las predictoras.")
+        raise ValueError("X must be a DataFrame with the predictor names.")
     folds = int(folds)
     seed = 42 if seed is None else seed
     task = "regression" if model.task == "regression" else "classification"
@@ -484,14 +484,14 @@ def prune_tree(
         variables = list(X.columns)
     missing = [c for c in variables if c not in X.columns]
     if missing:
-        raise ValueError(f"Faltan en X predictoras del modelo: {missing}.")
+        raise ValueError(f"X is missing predictors of the model: {missing}.")
     ctx = _context(X[variables] if "select" not in base.named_steps else X, y, task, model.pos_label,
                    True if model.has_preprocessor else None,
                    bool(model.class_weights) if model.task == "binary" else None, folds)
     if model.task != ctx.kind:
-        raise ValueError(f"{model.name} se entrenó para un problema {model.task}; estos datos son {ctx.kind}.")
+        raise ValueError(f"{model.name} was trained for a {model.task} problem; these data are {ctx.kind}.")
     if model.classes and list(model.classes) != list(ctx.classes):
-        raise ValueError("Las clases de y no coinciden con las del modelo: usa los mismos datos de entrenamiento.")
+        raise ValueError("The classes of y do not match those of the model: use the same training data.")
     metric = ctx.resolve(metric or ctx.default_metric())
     spec = ctx.spec(metric)
     greater = spec.greater_is_better
@@ -541,7 +541,7 @@ def prune_tree(
     k = folds_df.count(axis=1).to_numpy()
     se = sd / np.sqrt(np.maximum(k, 1))
     if np.isnan(mean).all():
-        raise RuntimeError(f"No se ha podido calcular {metric} con este árbol.")
+        raise RuntimeError(f"Could not compute {metric} with this tree.")
 
     # 3. criterios
     ib = int(np.nanargmax(mean) if greater else np.nanargmin(mean))

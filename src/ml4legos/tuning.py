@@ -41,9 +41,9 @@ __all__ = [
 ]
 
 SEARCH_METHODS = {
-    "random": "Búsqueda aleatoria (RandomizedSearchCV): n_iter combinaciones al azar",
-    "halving": "Búsqueda aleatoria por mitades sucesivas (HalvingRandomSearchCV)",
-    "bayes": "Optimización bayesiana con Optuna (TPE): n_iter combinaciones elegidas según las anteriores",
+    "random": "Random search (RandomizedSearchCV): n_iter random combinations",
+    "halving": "Random search by successive halving (HalvingRandomSearchCV)",
+    "bayes": "Bayesian optimization with Optuna (TPE): n_iter combinations chosen from the previous ones",
 }
 """Métodos de búsqueda disponibles en ``optimize_model``."""
 
@@ -135,9 +135,9 @@ def search_space(model_id: str, task: str = "classification") -> dict:
     spaces = _SPACES[_group(task)]
     if model_id not in spaces:
         if model_id == "lr":
-            raise ValueError("La regresión lineal/logística sin penalizar no tiene hiperparámetros que "
-                             "optimizar; usa ridge, lasso o enet.")
-        raise ValueError(f"No hay espacio de búsqueda por defecto para {model_id!r}: indícalo con params=.")
+            raise ValueError("Unpenalized linear/logistic regression has no hyperparameters to "
+                             "tune; use ridge, lasso or enet.")
+        raise ValueError(f"There is no default search space for {model_id!r}: set it with params=.")
     return {k: (list(v) if isinstance(v, list) else v) for k, v in spaces[model_id].items()}
 
 
@@ -170,23 +170,23 @@ def _parse(name, spec):
     """Devuelve (tipo, mín, máx, log, valores) de un hiperparámetro."""
     if isinstance(spec, list):
         if not spec:
-            raise ValueError(f"{name}: la lista de valores está vacía.")
+            raise ValueError(f"{name}: the list of values is empty.")
         return "cat", None, None, False, list(spec)
     if isinstance(spec, tuple) and len(spec) in (2, 3):
         lo, hi = spec[0], spec[1]
         log = len(spec) == 3 and spec[2] == LOG
         if len(spec) == 3 and not log:
-            raise ValueError(f"{name}: el tercer elemento solo puede ser 'log'.")
+            raise ValueError(f"{name}: the third element can only be 'log'.")
         if not (np.isscalar(lo) and np.isscalar(hi)) or lo >= hi:
-            raise ValueError(f"{name}: el intervalo {spec} no es válido (mín < máx).")
+            raise ValueError(f"{name}: the interval {spec} is not valid (min < max).")
         if log and lo <= 0:
-            raise ValueError(f"{name}: la escala logarítmica necesita mín > 0.")
+            raise ValueError(f"{name}: the log scale needs min > 0.")
         is_int = all(isinstance(v, (int, np.integer)) and not isinstance(v, bool) for v in (lo, hi))
         return ("int" if is_int else "float"), lo, hi, log, None
     if hasattr(spec, "rvs"):
         return "dist", None, None, False, spec
-    raise ValueError(f"{name}: usa (mín, máx), (mín, máx, 'log'), una lista de valores o una "
-                     "distribución de scipy.stats.")
+    raise ValueError(f"{name}: use (min, max), (min, max, 'log'), a list of values or a "
+                     "scipy.stats distribution.")
 
 
 def _distribution(name, spec):
@@ -207,7 +207,7 @@ def _suggest(trial, name, spec):
         return trial.suggest_int(name, int(lo), int(hi), log=log)
     if kind == "float":
         return trial.suggest_float(name, float(lo), float(hi), log=log)
-    raise ValueError(f"{name}: la búsqueda bayesiana necesita intervalos o listas, no distribuciones.")
+    raise ValueError(f"{name}: Bayesian search needs intervals or lists, not distributions.")
 
 
 # =========================================================================== resultado
@@ -364,20 +364,20 @@ def optimize_model(
         (combinaciones ordenadas de mejor a peor).
     """
     if not isinstance(model, TrainedModel):
-        raise ValueError("model debe ser el resultado de model_train o model_ensemble.")
+        raise ValueError("model must be the result of model_train or model_ensemble.")
     if method not in SEARCH_METHODS:
-        raise ValueError(f"method debe ser uno de {list(SEARCH_METHODS)}.")
+        raise ValueError(f"method must be one of {list(SEARCH_METHODS)}.")
     if int(folds) < 2:
-        raise ValueError("folds debe ser al menos 2.")
+        raise ValueError("folds must be at least 2.")
     folds = int(folds)
     seed = (model.seed if model.seed is not None else 42) if seed is None else seed
 
     if params is None:
         if model.id in ("custom", "voting", "stacking"):
-            raise ValueError("Este modelo no es del catálogo: indica el espacio de búsqueda con params=.")
+            raise ValueError("This model is not in the catalogue: set the search space with params=.")
         params = search_space(model.id, model.task)
     if not params:
-        raise ValueError("params está vacío.")
+        raise ValueError("params is empty.")
     pipe0 = model.unfitted()
     # semilla fija en el propio modelo (y en los de una combinación) para que sea reproducible
     for key, val in pipe0.named_steps["model"].get_params(deep=True).items():
@@ -386,16 +386,16 @@ def optimize_model(
     valid = pipe0.named_steps["model"].get_params(deep=True)
     unknown = [p for p in params if p not in valid]
     if unknown:
-        raise ValueError(f"Hiperparámetros desconocidos para {model.name}: {unknown}. "
+        raise ValueError(f"Unknown hyperparameters for {model.name}: {unknown}. "
                          f"Disponibles: {sorted(valid)[:30]}")
 
     ctx = _context(X, y, "regression" if model.task == "regression" else "classification",
                    model.pos_label, True if model.has_preprocessor else None,
                    bool(model.class_weights) if model.task == "binary" else None, folds)
     if model.task != ctx.kind:
-        raise ValueError(f"{model.name} se entrenó para un problema {model.task}; estos datos son {ctx.kind}.")
+        raise ValueError(f"{model.name} was trained for a {model.task} problem; these data are {ctx.kind}.")
     if model.classes and list(model.classes) != list(ctx.classes):
-        raise ValueError("Las clases de y no coinciden con las del modelo: usa los mismos datos de entrenamiento.")
+        raise ValueError("The classes of y do not match those of the model: use the same training data.")
     metric = ctx.resolve(metric or ctx.default_metric())
     spec = ctx.spec(metric)
     sign = 1 if spec.greater_is_better else -1
@@ -445,8 +445,8 @@ def optimize_model(
     search_time = time.perf_counter() - start
     search[["Mean", "SD"]] = search[["Mean", "SD"]].astype(float).round(4)
     if search["Mean"].isna().all():
-        raise RuntimeError(f"Ninguna combinación ha dado un valor de {metric}: comprueba que el modelo "
-                           "la puede calcular (por ejemplo, AUC necesita probabilidades).")
+        raise RuntimeError(f"No combination gave a value of {metric}: check that the model "
+                           "can compute it (for example, AUC needs probabilities).")
 
     # mejor combinación (en halving, entre las evaluadas con más datos)
     cand = search
@@ -558,7 +558,7 @@ def _bayes(pipe0, ctx, params, splits, sw, metric, sign, n_iter, seed, n_jobs, t
     try:
         import optuna
     except ImportError as exc:  # pragma: no cover
-        raise ImportError("method='bayes' necesita Optuna: pip install ml4legos[tuning]") from exc
+        raise ImportError("method='bayes' needs Optuna: pip install ml4legos[tuning]") from exc
     from joblib import Parallel, delayed
 
     optuna.logging.set_verbosity(optuna.logging.WARNING)

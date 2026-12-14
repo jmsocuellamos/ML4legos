@@ -101,9 +101,9 @@ def test_clear_errors(split_binary):
     X_train, _, y_train, _ = split_binary
     with pytest.raises(ValueError, match="classification"):
         list_models("clasificacion")
-    with pytest.raises(ValueError, match="Modelos desconocidos"):
+    with pytest.raises(ValueError, match="Unknown models"):
         compare_task_models(X_train, y_train, "classification", include=["no_model"])
-    with pytest.raises(ValueError, match="no está disponible"):
+    with pytest.raises(ValueError, match="is not available"):
         compare_task_models(X_train, y_train, "classification", sort="RMSE")
 
 

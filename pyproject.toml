@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ml4legos"
-version = "0.1.2"
+version = "0.1.3"
 description = "Construcción de modelos de machine learning por piezas sobre scikit-learn, con un flujo inspirado en PyCaret."
 readme = "README.md"
 requires-python = ">=3.11"

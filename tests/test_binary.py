@@ -108,11 +108,11 @@ def test_preprocessor_inside_each_fold():
 
 def test_errors(data):
     X, y = data
-    with pytest.raises(ValueError, match="desconocid"):
+    with pytest.raises(ValueError, match="Unknown"):
         compare_models(X, y, models=["nope"], show=False)
-    with pytest.raises(ValueError, match="Métrica"):
+    with pytest.raises(ValueError, match="Unknown metric"):
         cv_models(X, y, metric="nope", show=False)
-    with pytest.raises(ValueError, match="pesos de clase"):
+    with pytest.raises(ValueError, match="class weights"):
         compare_models(X, pd.Series(np.linspace(0, 1, 300)), class_weight=True, show=False)
 
 
@@ -156,7 +156,7 @@ def test_compare_models_multiclass(multi):
     assert res.sort == "Balanced Accuracy" and res.class_weights is None
     assert set(res.weighting) == {"none"}
     assert res.table["Balanced Accuracy"].is_monotonic_decreasing
-    with pytest.raises(ValueError, match="multiclase"):
+    with pytest.raises(ValueError, match="multiclass"):
         compare_models(X, y, models=["lr"], class_weight=True, show=False)
     assert "lasso" in res.table.index  # liblinear se cambia a saga
     assert np.isnan(res.table.loc["svm_linear", "AUC"])

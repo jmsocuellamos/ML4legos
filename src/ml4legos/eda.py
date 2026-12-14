@@ -535,27 +535,27 @@ def dea_df(
         (un ``Relation`` por predictora con ``table``, ``tests`` y ``figure``).
     """
     if not isinstance(df, pd.DataFrame):
-        raise TypeError("df debe ser un DataFrame de pandas.")
+        raise TypeError("df must be a pandas DataFrame.")
     if target not in df.columns:
-        raise KeyError(f"La columna objetivo '{target}' no está en los datos. Columnas disponibles: {list(df.columns)}.")
+        raise KeyError(f"The target column '{target}' is not in the data. Available columns: {list(df.columns)}.")
     ignore = list(ignore or [])
     if predictors is None:
         predictors = [c for c in df.columns if c != target and c not in ignore]
     else:
         missing_cols = [c for c in predictors if c not in df.columns]
         if missing_cols:
-            raise KeyError(f"Estas predictoras no están en los datos: {missing_cols}.")
+            raise KeyError(f"These predictors are not in the data: {missing_cols}.")
         predictors = [c for c in predictors if c != target and c not in ignore]
 
     y = df[target]
     target_type = _kind(y)
     if target_type == "other":
         raise TypeError(
-            f"El objetivo '{target}' tiene un tipo no soportado ({y.dtype}). "
-            "Conviértelo a numérico o a factor con .astype('category')."
+            f"The target '{target}' has an unsupported type ({y.dtype}). "
+            "Convert it to numeric or to a factor with .astype('category')."
         )
     if y.notna().sum() == 0:
-        raise ValueError(f"El objetivo '{target}' no tiene ningún valor observado.")
+        raise ValueError(f"The target '{target}' has no observed values.")
     if plots:
         import matplotlib.pyplot as plt  # noqa: F401  (error claro si falta matplotlib)
 
@@ -597,13 +597,13 @@ def dea_df(
         kind = _kind(x)
         reason = None
         if kind == "other":
-            reason = f"tipo no soportado ({x.dtype})"
+            reason = f"unsupported type ({x.dtype})"
         elif x.notna().sum() == 0:
-            reason = "no tiene valores observados"
+            reason = "no observed values"
         elif kind == "factor" and x.nunique() > max_levels:
-            reason = f"factor con {x.nunique()} niveles (> max_levels={max_levels})"
+            reason = f"factor with {x.nunique()} levels (> max_levels={max_levels})"
         elif target_type == "factor" and y.nunique() > max_levels:
-            reason = f"el objetivo tiene {y.nunique()} niveles (> max_levels={max_levels})"
+            reason = f"the target has {y.nunique()} levels (> max_levels={max_levels})"
         if reason:
             report.skipped[pred] = reason
             continue

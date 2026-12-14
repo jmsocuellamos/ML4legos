@@ -33,7 +33,7 @@ def _as_model(model) -> TrainedModel:
         return model
     if hasattr(model, "model") and isinstance(model.model, TrainedModel):
         return model.model  # OptimizationResult
-    raise ValueError("model debe ser el resultado de model_train, model_ensemble u optimize_model.")
+    raise ValueError("model must be the result of model_train, model_ensemble or optimize_model.")
 
 
 def _as_frame(model: TrainedModel, X) -> pd.DataFrame:
@@ -47,7 +47,7 @@ def _as_frame(model: TrainedModel, X) -> pd.DataFrame:
     if cols is not None:
         missing = [c for c in cols if c not in X.columns]
         if missing:
-            raise ValueError(f"Faltan columnas que el modelo usó al entrenar: {missing}.")
+            raise ValueError(f"Missing columns that the model used in training: {missing}.")
         X = X[list(cols)]
     return X
 
@@ -60,13 +60,13 @@ def _ctx(model: TrainedModel, X, y_enc) -> _Ctx:
 def _encode(model: TrainedModel, y) -> np.ndarray:
     y = pd.Series(y).reset_index(drop=True)
     if y.isna().any():
-        raise ValueError("La respuesta tiene valores perdidos.")
+        raise ValueError("The response has missing values.")
     if model.task == "regression":
         return y.to_numpy(dtype=float)
     pos = {lab: i for i, lab in enumerate(model.classes)}
     unknown = sorted({str(v) for v in y.unique() if v not in pos})
     if unknown:
-        raise ValueError(f"Etiquetas que el modelo no conoce: {unknown}. Clases del modelo: {list(model.classes)}.")
+        raise ValueError(f"Labels unknown to the model: {unknown}. Model classes: {list(model.classes)}.")
     return y.map(pos).to_numpy(dtype=int)
 
 
@@ -95,11 +95,11 @@ def _predictor(model: TrainedModel, threshold):
     if threshold is None:
         return model.pipeline
     if model.task != "binary":
-        raise ValueError("threshold solo se usa en clasificación binaria.")
+        raise ValueError("threshold is only used in binary classification.")
     if not 0 < threshold < 1:
-        raise ValueError("threshold debe estar entre 0 y 1.")
+        raise ValueError("threshold must be between 0 and 1.")
     if not hasattr(model.pipeline, "predict_proba"):
-        raise ValueError(f"{model.name} no calcula probabilidades: no se puede cambiar el umbral.")
+        raise ValueError(f"{model.name} does not compute probabilities: the threshold cannot be changed.")
     return _Thresholded(model.pipeline, threshold)
 
 
@@ -220,9 +220,9 @@ def predict_model(
         try:
             raw = np.asarray(pred_model.predict(X))
         except Exception as exc:  # noqa: BLE001
-            raise ValueError(f"No se ha podido predecir con {model.name}: {exc}. Comprueba que X tiene las "
-                             "mismas columnas y tipos que en el entrenamiento (sin preprocesar si el "
-                             "modelo lleva su preprocesado).") from exc
+            raise ValueError(f"Could not predict with {model.name}: {exc}. Check that X has the "
+                             "same columns and types as in training (not preprocessed if the "
+                             "model includes its own preprocessing).") from exc
     out = pd.DataFrame(index=X.index)
     if model.task == "regression":
         out["Prediction"] = raw.astype(float).ravel()
@@ -239,7 +239,7 @@ def predict_model(
     if y is not None:
         y_enc = _encode(model, y)
         if len(y_enc) != len(X):
-            raise ValueError(f"X tiene {len(X)} filas e y tiene {len(y_enc)}.")
+            raise ValueError(f"X has {len(X)} rows and y has {len(y_enc)}.")
         out.insert(0, "Observed", pd.Series(y).to_numpy())
         ctx = _ctx(model, X, y_enc)
         test = pd.Series(ctx.score(pred_model, X, y_enc, _metric_names(model)))
@@ -310,7 +310,7 @@ class EvaluationReport:
     def plot_confusion(self):
         """Matrices de confusión en porcentaje (entrenamiento y test), en tonos azules."""
         if self.confusion is None:
-            raise ValueError("La matriz de confusión solo existe en clasificación.")
+            raise ValueError("The confusion matrix only exists in classification.")
         import matplotlib.pyplot as plt
 
         labels = list(self.confusion.index.get_level_values(1).unique())
@@ -336,7 +336,7 @@ class EvaluationReport:
     def plot_roc(self, ax=None):
         """Curva ROC en entrenamiento y test (clasificación binaria)."""
         if self.roc is None:
-            raise ValueError("La curva ROC solo existe en clasificación binaria con probabilidades o puntuaciones.")
+            raise ValueError("The ROC curve only exists in binary classification with probabilities or scores.")
         import matplotlib.pyplot as plt
 
         fig, ax = (plt.subplots(figsize=(5.5, 5)) if ax is None else (ax.figure, ax))
@@ -356,7 +356,7 @@ class EvaluationReport:
     def plot_learning_curve(self, ax=None):
         """Métrica en entrenamiento y test según el tamaño de la muestra de entrenamiento."""
         if self.learning_curve is None:
-            raise ValueError("No se ha calculado la curva de aprendizaje.")
+            raise ValueError("The learning curve has not been computed.")
         import matplotlib.pyplot as plt
 
         fig, ax = (plt.subplots(figsize=(7, 4.5)) if ax is None else (ax.figure, ax))
@@ -376,7 +376,7 @@ class EvaluationReport:
     def plot_thresholds(self, ax=None):
         """Sensibilidad y especificidad en test según el umbral de clasificación (binaria)."""
         if self.thresholds is None:
-            raise ValueError("La curva de umbrales solo existe en clasificación binaria con probabilidades.")
+            raise ValueError("The threshold curve only exists in binary classification with probabilities.")
         import matplotlib.pyplot as plt
 
         fig, ax = (plt.subplots(figsize=(7, 4.5)) if ax is None else (ax.figure, ax))
@@ -560,7 +560,7 @@ def evaluate_predict(
     X_tr, X_te = _as_frame(model, X_train).reset_index(drop=True), _as_frame(model, X_test).reset_index(drop=True)
     y_tr, y_te = _encode(model, y_train), _encode(model, y_test)
     if len(X_tr) != len(y_tr) or len(X_te) != len(y_te):
-        raise ValueError("X_train/y_train o X_test/y_test no tienen el mismo número de filas.")
+        raise ValueError("X_train/y_train or X_test/y_test do not have the same number of rows.")
     pred_model = _predictor(model, threshold)
     names = _metric_names(model)
     ctx_tr, ctx_te = _ctx(model, X_tr, y_tr), _ctx(model, X_te, y_te)

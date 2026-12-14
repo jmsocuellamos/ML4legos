@@ -50,11 +50,11 @@ def _is_continuous(y: pd.Series) -> bool:
 def _can_stratify(y: pd.Series, n_parts: int) -> tuple[bool, str]:
     """Indica si se puede estratificar por ``y`` y, si no, por qué."""
     if _is_continuous(y):
-        return False, "el objetivo es continuo, propio de regresión"
+        return False, "the target is continuous, typical of regression"
     counts = y.value_counts()
     if (counts < n_parts).any():
         rare = list(counts[counts < n_parts].index[:5])
-        return False, f"hay clases con menos de {n_parts} casos: {rare}"
+        return False, f"some classes have fewer than {n_parts} cases: {rare}"
     return True, ""
 
 
@@ -101,22 +101,22 @@ def split_sample(
         Si es True, imprime el tamaño de cada conjunto y la distribución del objetivo.
     """
     if not isinstance(df, pd.DataFrame):
-        raise TypeError("df debe ser un DataFrame de pandas.")
+        raise TypeError("df must be a pandas DataFrame.")
     if target not in df.columns:
         raise KeyError(
-            f"La columna objetivo '{target}' no está en los datos. Columnas disponibles: {list(df.columns)}."
+            f"The target column '{target}' is not in the data. Available columns: {list(df.columns)}."
         )
     if not 0 < train_size < 1:
-        raise ValueError(f"train_size debe estar entre 0 y 1 (recibido: {train_size}).")
+        raise ValueError(f"train_size must be between 0 and 1 (got: {train_size}).")
     if not 0 <= validation_size < 1 - train_size:
         raise ValueError(
-            f"validation_size debe estar entre 0 y {1 - train_size:.2f} (1 - train_size); "
-            f"recibido: {validation_size}."
+            f"validation_size must be between 0 and {1 - train_size:.2f} (1 - train_size); "
+            f"got: {validation_size}."
         )
     if df[target].isna().any():
         raise ValueError(
-            f"La columna objetivo '{target}' tiene {int(df[target].isna().sum())} valores perdidos. "
-            "Elimina esas filas antes de dividir, por ejemplo con df.dropna(subset=[target])."
+            f"The target column '{target}' has {int(df[target].isna().sum())} missing values. "
+            "Remove those rows before splitting, for example with df.dropna(subset=[target])."
         )
 
     X = df.drop(columns=[target])
@@ -129,7 +129,7 @@ def split_sample(
         ok, reason = _can_stratify(y, n_parts)
         if not ok:
             warnings.warn(
-                f"No se puede estratificar por '{target}' ({reason}). Se divide sin estratificar.",
+                f"Cannot stratify by '{target}' ({reason}). Splitting without stratification.",
                 stacklevel=2,
             )
             use_strata = False
@@ -141,7 +141,7 @@ def split_sample(
         # Número de filas exacto para evitar errores de redondeo (0.15 / 0.3 = 0.4999...).
         n_val = round(validation_size * len(df))
         if not 0 < n_val < len(y_rest):
-            raise ValueError("validation_size deja un conjunto de validación o de test vacío.")
+            raise ValueError("validation_size leaves an empty validation or test set.")
         X_val, X_test, y_val, y_test = train_test_split(
             X_rest, y_rest, train_size=n_val, random_state=seed,
             stratify=y_rest if use_strata else None,
@@ -166,13 +166,13 @@ def split_sample(
 
 
 def _print_summary(target, stratified, y, y_train, y_val, y_test) -> None:
-    parts = [("Entrenamiento", y_train)] + ([("Validación", y_val)] if y_val is not None else []) + [("Test", y_test)]
+    parts = [("Train", y_train)] + ([("Validation", y_val)] if y_val is not None else []) + [("Test", y_test)]
     n = len(y)
-    print(f"{'Estratificado' if stratified else 'Sin estratificar'} por '{target}'.")
+    print(f"{'Stratified' if stratified else 'Not stratified'} by '{target}'.")
     for name, part in parts:
-        print(f"  {name:<13} {len(part):>7} filas ({100 * len(part) / n:.1f} %)")
+        print(f"  {name:<13} {len(part):>7} rows ({100 * len(part) / n:.1f} %)")
     is_classes = not _is_continuous(y)
     if is_classes and y.nunique() <= 10:
         table = pd.DataFrame({name: part.value_counts(normalize=True) for name, part in parts})
-        print("  Proporción de cada clase:")
+        print("  Share of each class (%):")
         print((100 * table).round(1).to_string().replace("\n", "\n    ").join(["    ", ""]))

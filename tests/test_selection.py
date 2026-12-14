@@ -88,8 +88,8 @@ def test_multiclass_and_regression():
 def test_not_available(binary):
     X, y = binary
     prep = make_preprocessor(X)
-    with pytest.raises(ValueError, match="no admite RFE"):
+    with pytest.raises(ValueError, match="does not support RFE"):
         variable_selection(model_train(X, y, "knn", preprocessor=prep, show=False), X, y)
     ens = model_ensemble(["lr", "dt"], X, y, preprocessor=prep, show=False)
-    with pytest.raises(ValueError, match="combinaciones"):
+    with pytest.raises(ValueError, match="ensembles"):
         variable_selection(ens, X, y)

@@ -42,7 +42,7 @@ def reg():
 def test_search_space_and_list():
     assert "C" in search_space("ridge")
     assert "alpha" in search_space("ridge", "regression")
-    with pytest.raises(ValueError, match="sin penalizar"):
+    with pytest.raises(ValueError, match="Unpenalized"):
         search_space("lr")
     t = list_search_spaces()
     assert {"Hyperparameter", "Range", "Type", "Scale"} <= set(t.columns)
@@ -99,7 +99,7 @@ def test_preprocessor_and_sample_weight():
 def test_errors(binary):
     X, y = binary
     m = model_train(X, y, "ridge", show=False)
-    with pytest.raises(ValueError, match="desconocidos"):
+    with pytest.raises(ValueError, match="Unknown hyperparameters"):
         optimize_model(m, X, y, params={"nope": [1, 2]}, show=False)
     with pytest.raises(ValueError, match="method"):
         optimize_model(m, X, y, method="foo", show=False)

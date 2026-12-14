@@ -2,6 +2,15 @@
 
 Registro de las funciones que se van incorporando a la librería, de la más reciente a la más antigua.
 
+## 2026-12-14 · versión 0.1.3
+
+- **Todos los mensajes que muestra la librería pasan a inglés**: los resúmenes que imprimen
+  `split_sample` y `preproces_df`, las descripciones de los catálogos (`list_models`, pesos de clase,
+  `list_binary_metrics`, `list_multiclass_metrics`, `list_regression_metrics`, métodos de imputación,
+  estandarización y codificación, reglas de poda y de selección, métodos de búsqueda y de combinación),
+  los motivos por los que `dea_df` no analiza una predictora y los mensajes de error y avisos. Los gráficos
+  y las tablas ya estaban en inglés. La documentación sigue en español.
+
 ## 2026-12-14 · versión 0.1.2
 
 - [`dimred`](referencia/proyecciones.md): por defecto calcula el **máximo de componentes posible**,

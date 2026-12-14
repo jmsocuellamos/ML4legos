@@ -56,7 +56,7 @@ class Leaderboard:
             import matplotlib.pyplot as plt
         except ImportError as exc:
             raise ImportError(
-                "Para dibujar hace falta matplotlib: pip install matplotlib"
+                "Plotting needs matplotlib: pip install matplotlib"
             ) from exc
         if ax is None:
             _, ax = plt.subplots(figsize=(6, 0.4 * len(self.data) + 1))
@@ -113,7 +113,7 @@ def compare_task_models(
         "ignore" salta los modelos que fallan; "raise" detiene la ejecución.
     """
     if errors not in ("ignore", "raise"):
-        raise ValueError("errors debe ser 'ignore' o 'raise'.")
+        raise ValueError("errors must be 'ignore' or 'raise'.")
     if task not in _DEFAULT_SORT:
         alternatives = {
             "clustering": "ml4legos.clustering.compare_clusterings",
@@ -122,8 +122,8 @@ def compare_task_models(
         }
         hint = alternatives.get(task)
         raise ValueError(
-            f"compare_task_models es para 'classification' y 'regression'."
-            + (f" Para '{task}' usa {hint}." if hint else "")
+            f"compare_task_models is for 'classification' and 'regression'."
+            + (f" For '{task}' use {hint}." if hint else "")
         )
 
     catalog = get_models(task)
@@ -131,7 +131,7 @@ def compare_task_models(
         unknown = set(include) - set(catalog)
         if unknown:
             raise ValueError(
-                f"Modelos desconocidos: {sorted(unknown)}. Disponibles: {sorted(catalog)}."
+                f"Unknown models: {sorted(unknown)}. Available: {sorted(catalog)}."
             )
         catalog = {k: catalog[k] for k in include}
     if exclude:
@@ -142,7 +142,7 @@ def compare_task_models(
     sort = sort or _DEFAULT_SORT[task]
     if sort not in metrics:
         raise ValueError(
-            f"La métrica '{sort}' no está disponible. Usa una de estas: {list(metrics)}."
+            f"Metric '{sort}' is not available. Use one of: {list(metrics)}."
         )
 
     if cv is None:
@@ -169,7 +169,7 @@ def compare_task_models(
                 raise
             failures[model_id] = str(exc)
             if verbose:
-                print(f"[ml4legos] {spec.name} ha fallado: {exc}")
+                print(f"[ml4legos] {spec.name} failed: {exc}")
             continue
 
         row = {"ID": model_id, "Model": spec.name}
@@ -184,7 +184,7 @@ def compare_task_models(
 
     if not rows:
         raise RuntimeError(
-            "No se ha podido evaluar ningún modelo. Repite con errors='raise' para ver el fallo."
+            "No model could be evaluated. Run again with errors='raise' to see the error."
         )
 
     greater_is_better = metrics[sort].greater_is_better

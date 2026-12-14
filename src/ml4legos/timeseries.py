@@ -36,7 +36,7 @@ TASK = "timeseries"
 def _as_array(y) -> np.ndarray:
     arr = np.asarray(y, dtype=float).ravel()
     if np.isnan(arr).any():
-        raise ValueError("La serie tiene valores perdidos. Imputa o interpola antes de prever.")
+        raise ValueError("The series has missing values. Impute or interpolate before forecasting.")
     return arr
 
 
@@ -48,7 +48,7 @@ def make_lags(y, lags: int = 12) -> pd.DataFrame:
     """
     arr = _as_array(y)
     if len(arr) <= lags:
-        raise ValueError(f"La serie tiene {len(arr)} observaciones; hacen falta más de {lags}.")
+        raise ValueError(f"The series has {len(arr)} observations; more than {lags} are needed.")
     data = {f"lag_{k}": arr[lags - k: len(arr) - k] for k in range(1, lags + 1)}
     df = pd.DataFrame(data)
     df.insert(0, "y", arr[lags:])
@@ -69,9 +69,9 @@ class NaiveForecaster(BaseEstimator):
     def fit(self, y):
         arr = _as_array(y)
         if self.strategy not in ("last", "mean", "seasonal"):
-            raise ValueError("strategy debe ser 'last', 'mean' o 'seasonal'.")
+            raise ValueError("strategy must be 'last', 'mean' or 'seasonal'.")
         if self.strategy == "seasonal" and len(arr) < self.sp:
-            raise ValueError(f"Para 'seasonal' hacen falta al menos sp={self.sp} observaciones.")
+            raise ValueError(f"'seasonal' needs at least sp={self.sp} observations.")
         self.history_ = arr
         return self
 
@@ -132,7 +132,7 @@ class StatsmodelsForecaster(BaseEstimator):
             from statsmodels.tsa.holtwinters import ExponentialSmoothing
         except ImportError as exc:
             raise ImportError(
-                "Este previsor necesita statsmodels: pip install ml4legos[timeseries]"
+                "This forecaster needs statsmodels: pip install ml4legos[timeseries]"
             ) from exc
         if self.method == "ets":
             seasonal = "add" if self.sp and len(arr) >= 2 * self.sp else None
@@ -141,7 +141,7 @@ class StatsmodelsForecaster(BaseEstimator):
         elif self.method == "arima":
             model = ARIMA(arr, order=self.order)
         else:
-            raise ValueError("method debe ser 'ets' o 'arima'.")
+            raise ValueError("method must be 'ets' or 'arima'.")
         self.result_ = model.fit()
         return self
 
@@ -200,8 +200,8 @@ def backtest(forecaster, y, horizon: int, folds: int = 3) -> pd.DataFrame:
     first_cut = n - horizon * folds
     if first_cut < 2:
         raise ValueError(
-            f"La serie ({n} observaciones) es corta para {folds} pliegues de {horizon}. "
-            "Reduce folds u horizon."
+            f"The series ({n} observations) is too short for {folds} folds of {horizon}. "
+            "Reduce folds or horizon."
         )
     rows = []
     for i in range(folds):
@@ -248,9 +248,9 @@ def compare_forecasters(
         "MAE", "RMSE" o "MAPE (%)" (menor es mejor).
     """
     if errors not in ("ignore", "raise"):
-        raise ValueError("errors debe ser 'ignore' o 'raise'.")
+        raise ValueError("errors must be 'ignore' or 'raise'.")
     if sort not in _METRICS:
-        raise ValueError(f"La métrica '{sort}' no está disponible. Usa una de estas: {list(_METRICS)}.")
+        raise ValueError(f"Metric '{sort}' is not available. Use one of: {list(_METRICS)}.")
     arr = _as_array(y)
 
     catalog = _select(get_models(TASK), include, exclude)
@@ -272,7 +272,7 @@ def compare_forecasters(
                 raise
             failures[model_id] = str(exc)
             if verbose:
-                print(f"[ml4legos] {spec.name} ha fallado: {exc}")
+                print(f"[ml4legos] {spec.name} failed: {exc}")
             continue
         rows.append({"ID": model_id, "Model": spec.name,
                      **{m: float(scores[m]) for m in _METRICS},
@@ -281,7 +281,7 @@ def compare_forecasters(
 
     if not rows:
         raise RuntimeError(
-            "No se ha podido evaluar ningún previsor. Repite con errors='raise' para ver el fallo."
+            "No forecaster could be evaluated. Run again with errors='raise' to see the error."
         )
     table = pd.DataFrame(rows).set_index("ID").sort_values(sort, na_position="last").round(4)
     with warnings.catch_warnings():

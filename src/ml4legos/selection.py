@@ -37,8 +37,8 @@ from .training import TrainedModel
 __all__ = ["SELECTION_RULES", "SelectionResult", "list_selection_models", "variable_selection"]
 
 SELECTION_RULES = {
-    "best": "El número de predictoras con la mejor media de la métrica en la validación cruzada",
-    "one_se": "El menor número de predictoras cuya media está a menos de un error estándar de la mejor",
+    "best": "The number of predictors with the best mean of the metric in cross-validation",
+    "one_se": "The smallest number of predictors whose mean is within one standard error of the best",
 }
 """Reglas para elegir el número de predictoras en ``variable_selection``."""
 
@@ -63,10 +63,10 @@ class _SelectColumns(TransformerMixin, BaseEstimator):
 
     def transform(self, X):
         if not isinstance(X, pd.DataFrame):
-            raise ValueError("El modelo con predictoras seleccionadas necesita un DataFrame con nombres de columna.")
+            raise ValueError("The model with selected predictors needs a DataFrame with column names.")
         missing = [c for c in self.columns if c not in X.columns]
         if missing:
-            raise ValueError(f"Faltan predictoras seleccionadas: {missing}.")
+            raise ValueError(f"Selected predictors are missing: {missing}.")
         return X[list(self.columns)]
 
     def get_feature_names_out(self, input_features=None):
@@ -104,7 +104,7 @@ def _raw_importance(est) -> np.ndarray:
         obj = est if getattr(est, "feature_importances_", None) is not None else est.estimator_
         return np.asarray(obj.feature_importances_, dtype=float).ravel()
     if kind is None:
-        raise ValueError(f"{type(est).__name__} no da coeficientes ni importancias de las variables.")
+        raise ValueError(f"{type(est).__name__} gives neither coefficients nor variable importances.")
     coef = np.asarray(est.coef_ if kind == "coef_" else est.estimator_.coef_, dtype=float)
     if hasattr(coef, "toarray"):
         coef = coef.toarray()
@@ -128,7 +128,7 @@ def _transformed_names(pipe: Pipeline, X: pd.DataFrame, n_out: int) -> list[str]
         return list(out.columns)
     if out.shape[1] == X.shape[1]:
         return list(X.columns)
-    raise ValueError("No se pueden relacionar las columnas preprocesadas con las predictoras originales.")
+    raise ValueError("The preprocessed columns cannot be matched to the original predictors.")
 
 
 def _group(names: list[str], variables: list[str]) -> np.ndarray:
@@ -143,7 +143,7 @@ def _group(names: list[str], variables: list[str]) -> np.ndarray:
         if hit is None:
             hit = next((i for i in order if n.startswith(f"missingindicator_{variables[i]}")), None)
         if hit is None:
-            raise ValueError(f"La columna preprocesada '{n}' no corresponde a ninguna predictora original.")
+            raise ValueError(f"The preprocessed column '{n}' does not match any original predictor.")
         idx.append(hit)
     return np.asarray(idx)
 
@@ -171,7 +171,7 @@ def _subset_preprocessor(prep, keep: list[str]):
                     continue
             new.append((name, trans, cols))
         if not new:
-            raise ValueError("El preprocesado se queda sin columnas.")
+            raise ValueError("Preprocessing leaves no columns.")
         ct.set_params(transformers=new)
 
     if isinstance(prep, ColumnTransformer):
@@ -255,7 +255,7 @@ def list_selection_models(task: str = "classification") -> pd.DataFrame:
         (qué medida de importancia se usa).
     """
     if task not in ("classification", "regression"):
-        raise ValueError("task debe ser 'classification' o 'regression'.")
+        raise ValueError("task must be 'classification' or 'regression'.")
     if task in _SUPPORT_CACHE:
         return _SUPPORT_CACHE[task].copy()
     rng = np.random.default_rng(0)
@@ -472,30 +472,30 @@ def variable_selection(
     if isinstance(model, OptimizationResult):
         model = model.model
     if not isinstance(model, TrainedModel):
-        raise ValueError("model debe ser el resultado de model_train u optimize_model.")
+        raise ValueError("model must be the result of model_train or optimize_model.")
     task = "regression" if model.task == "regression" else "classification"
     if model.members or model.id in _ENSEMBLES:
         raise ValueError(
-            "La selección de predictoras no se aplica a combinaciones de modelos (votación o stacking): "
-            "usa un modelo simple de model_train o el optimizado de optimize_model.")
+            "Predictor selection does not apply to model ensembles (voting or stacking): "
+            "use a single model from model_train or the tuned one from optimize_model.")
     kind = _importance_kind(model.estimator)
     if kind is None:
         avail = list_selection_models(task)
         yes = list(avail.index[avail["RFE"] == "Yes"])
         raise ValueError(
-            f"{model.name} no da coeficientes ni importancias de las variables, así que no admite RFE. "
-            f"Modelos que sí lo admiten: {yes}.")
+            f"{model.name} gives neither coefficients nor variable importances, so it does not support RFE. "
+            f"Models that support it: {yes}.")
     if rule not in SELECTION_RULES:
-        raise ValueError(f"rule debe ser uno de {list(SELECTION_RULES)}.")
+        raise ValueError(f"rule must be one of {list(SELECTION_RULES)}.")
     if int(folds) < 2:
-        raise ValueError("folds debe ser al menos 2.")
+        raise ValueError("folds must be at least 2.")
     if not 0 < confidence < 1:
-        raise ValueError("confidence debe estar entre 0 y 1.")
+        raise ValueError("confidence must be between 0 and 1.")
     folds = int(folds)
     seed = (model.seed if model.seed is not None else 42) if seed is None else seed
 
     if not isinstance(X, pd.DataFrame):
-        raise ValueError("X debe ser un DataFrame con los nombres de las predictoras.")
+        raise ValueError("X must be a DataFrame with the predictor names.")
     # predictoras: las que usó el modelo (si ya era un modelo con selección, las de partida)
     base = model.unfitted()
     if "select" in base.named_steps:
@@ -504,17 +504,17 @@ def variable_selection(
         variables = list(X.columns)
     missing = [c for c in variables if c not in X.columns]
     if missing:
-        raise ValueError(f"Faltan en X predictoras del modelo: {missing}.")
+        raise ValueError(f"X is missing predictors of the model: {missing}.")
     if not 1 <= int(min_features) < len(variables):
-        raise ValueError(f"min_features debe estar entre 1 y {len(variables) - 1}.")
+        raise ValueError(f"min_features must be between 1 and {len(variables) - 1}.")
     min_features = int(min_features)
 
     ctx = _context(X[variables], y, task, model.pos_label, True if model.has_preprocessor else None,
                    bool(model.class_weights) if model.task == "binary" else None, folds)
     if model.task != ctx.kind:
-        raise ValueError(f"{model.name} se entrenó para un problema {model.task}; estos datos son {ctx.kind}.")
+        raise ValueError(f"{model.name} was trained for a {model.task} problem; these data are {ctx.kind}.")
     if model.classes and list(model.classes) != list(ctx.classes):
-        raise ValueError("Las clases de y no coinciden con las del modelo: usa los mismos datos de entrenamiento.")
+        raise ValueError("The classes of y do not match those of the model: use the same training data.")
     metric = ctx.resolve(metric or ctx.default_metric())
     spec = ctx.spec(metric)
     greater = spec.greater_is_better
@@ -544,7 +544,7 @@ def variable_selection(
 
     # 2. número de predictoras
     if mean.isna().all():
-        raise RuntimeError(f"No se ha podido calcular {metric} con este modelo.")
+        raise RuntimeError(f"Could not compute {metric} with this model.")
     best_n = int(mean.idxmax() if greater else mean.idxmin())
     if rule == "one_se":
         se = sd[best_n] / np.sqrt(k[best_n])

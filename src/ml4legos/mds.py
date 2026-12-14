@@ -65,11 +65,11 @@ def dissimilarities(X: pd.DataFrame | np.ndarray, distance: str = "euclidean") -
     A = np.asarray(X, dtype=float)
     if distance == "precomputed":
         if A.ndim != 2 or A.shape[0] != A.shape[1]:
-            raise ValueError("Con distance='precomputed', X debe ser una matriz cuadrada de disimilaridades.")
+            raise ValueError("With distance='precomputed', X must be a square dissimilarity matrix.")
         if not np.allclose(A, A.T, equal_nan=True):
-            raise ValueError("La matriz de disimilaridades debe ser simétrica.")
+            raise ValueError("The dissimilarity matrix must be symmetric.")
         if (A < 0).any() or not np.allclose(np.diag(A), 0):
-            raise ValueError("Las disimilaridades deben ser >= 0 y la diagonal, 0.")
+            raise ValueError("Dissimilarities must be >= 0 and the diagonal must be 0.")
         return A
     return pairwise_distances(A, metric=distance)
 
@@ -172,7 +172,7 @@ def stress_table(
         Parámetros del ``MDS`` de scikit-learn (``n_init``, ``max_iter``...).
     """
     if method not in MDS_METHODS:
-        raise ValueError(f"method debe ser uno de {MDS_METHODS}.")
+        raise ValueError(f"method must be one of {MDS_METHODS}.")
     from .projection import _scale_data
 
     Z, _ = _scale_data(X, scale) if distance != "precomputed" else (np.asarray(X, dtype=float), None)
@@ -192,7 +192,7 @@ def stress_table(
 # --------------------------------------------------------------------------- gráficos
 def _need_mds(proj):
     if proj.method not in MDS_METHODS:
-        raise ValueError(f"Este gráfico es para escalado multidimensional (cmds, mds, nmds), no para {proj.name}.")
+        raise ValueError(f"This plot is for multidimensional scaling (cmds, mds, nmds), not for {proj.name}.")
     return proj.diagnostics
 
 

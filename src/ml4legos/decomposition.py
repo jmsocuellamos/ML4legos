@@ -97,9 +97,9 @@ def compare_embeddings(
         Vecinos usados para calcular la trustworthiness.
     """
     if errors not in ("ignore", "raise"):
-        raise ValueError("errors debe ser 'ignore' o 'raise'.")
+        raise ValueError("errors must be 'ignore' or 'raise'.")
     if sort not in ("Trustworthiness", "Explained variance"):
-        raise ValueError("sort debe ser 'Trustworthiness' o 'Explained variance'.")
+        raise ValueError("sort must be 'Trustworthiness' or 'Explained variance'.")
 
     catalog = _select(get_models(TASK), include, exclude)
     rows, pipelines, failures = [], {}, {}
@@ -120,7 +120,7 @@ def compare_embeddings(
                 raise
             failures[model_id] = str(exc)
             if verbose:
-                print(f"[ml4legos] {spec.name} ha fallado: {exc}")
+                print(f"[ml4legos] {spec.name} failed: {exc}")
             continue
         rows.append({
             "ID": model_id,
@@ -134,7 +134,7 @@ def compare_embeddings(
 
     if not rows:
         raise RuntimeError(
-            "No se ha podido ajustar ningún método. Repite con errors='raise' para ver el fallo."
+            "No method could be fitted. Run again with errors='raise' to see the error."
         )
     table = (
         pd.DataFrame(rows).set_index("ID")
@@ -151,7 +151,7 @@ def plot_embedding(embedding, labels=None, ax=None, title: str | None = None):
 
     emb = np.asarray(embedding)
     if emb.shape[1] < 2:
-        raise ValueError("La proyección necesita al menos 2 componentes para dibujarla.")
+        raise ValueError("The projection needs at least 2 components to be plotted.")
     if ax is None:
         _, ax = plt.subplots(figsize=(6, 5))
     if labels is None:

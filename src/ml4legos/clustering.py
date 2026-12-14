@@ -124,10 +124,10 @@ def compare_clusterings(
         Cuántos de los mejores pipelines se devuelven (ya ajustados con ``X``).
     """
     if errors not in ("ignore", "raise"):
-        raise ValueError("errors debe ser 'ignore' o 'raise'.")
+        raise ValueError("errors must be 'ignore' or 'raise'.")
     available = dict(_METRICS, **(_LABEL_METRICS if y is not None else {}))
     if sort not in available:
-        raise ValueError(f"La métrica '{sort}' no está disponible. Usa una de estas: {list(available)}.")
+        raise ValueError(f"Metric '{sort}' is not available. Use one of: {list(available)}.")
 
     catalog = _select(get_models(TASK), include, exclude)
     rows, pipelines, failures = [], {}, {}
@@ -147,7 +147,7 @@ def compare_clusterings(
                 raise
             failures[model_id] = str(exc)
             if verbose:
-                print(f"[ml4legos] {spec.name} ha fallado: {exc}")
+                print(f"[ml4legos] {spec.name} failed: {exc}")
             continue
         row = {"ID": model_id, "Model": spec.name, **metrics,
                "Time (s)": round(time.perf_counter() - start, 3)}
@@ -156,7 +156,7 @@ def compare_clusterings(
 
     if not rows:
         raise RuntimeError(
-            "No se ha podido ajustar ningún modelo. Repite con errors='raise' para ver el fallo."
+            "No model could be fitted. Run again with errors='raise' to see the error."
         )
     greater = available[sort]
     table = (
@@ -182,7 +182,7 @@ def choose_k(
     """
     spec = get_models(TASK).get(model)
     if spec is None:
-        raise ValueError(f"Modelo desconocido: {model!r}. Disponibles: {sorted(get_models(TASK))}.")
+        raise ValueError(f"Unknown model: {model!r}. Available: {sorted(get_models(TASK))}.")
     rows = []
     for k in k_range:
         steps = [("model", spec.factory(seed, k))]
@@ -212,7 +212,7 @@ def _select(catalog: dict, include, exclude) -> dict:
     if include is not None:
         unknown = set(include) - set(catalog)
         if unknown:
-            raise ValueError(f"Modelos desconocidos: {sorted(unknown)}. Disponibles: {sorted(catalog)}.")
+            raise ValueError(f"Unknown models: {sorted(unknown)}. Available: {sorted(catalog)}.")
         catalog = {k: catalog[k] for k in include}
     if exclude:
         catalog = {k: v for k, v in catalog.items() if k not in exclude}

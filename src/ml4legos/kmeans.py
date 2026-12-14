@@ -39,14 +39,14 @@ def _matrix(X, scale: bool):
     if isinstance(X, pd.DataFrame):
         bad = [c for c in X.columns if not pd.api.types.is_numeric_dtype(X[c])]
         if bad:
-            raise ValueError(f"K-medias necesita predictoras numéricas; quita o codifica estas: {bad}.")
+            raise ValueError(f"K-means needs numeric predictors; remove or encode these: {bad}.")
         A = X.to_numpy(dtype=float)
     else:
         A = np.asarray(X, dtype=float)
     if A.ndim != 2:
-        raise ValueError("X debe ser una tabla (filas = observaciones, columnas = predictoras).")
+        raise ValueError("X must be a table (rows = observations, columns = predictors).")
     if np.isnan(A).any():
-        raise ValueError("X tiene valores perdidos: imputa o elimina esas filas antes de agrupar.")
+        raise ValueError("X has missing values: impute or remove those rows before clustering.")
     if scale:
         sd = A.std(axis=0)
         sd[sd == 0] = 1.0
@@ -219,11 +219,11 @@ def Kmeans_selected_k(  # noqa: N802  (nombre pedido así)
 def _check_ks(k_values, n: int) -> list:
     ks = sorted({int(k) for k in k_values})
     if not ks:
-        raise ValueError("k_values no puede estar vacío.")
+        raise ValueError("k_values cannot be empty.")
     if ks[0] < 2:
-        raise ValueError("Todos los valores de k_values deben ser al menos 2 (las métricas comparan grupos).")
+        raise ValueError("All values of k_values must be at least 2 (the metrics compare clusters).")
     if ks[-1] >= n:
-        raise ValueError(f"k no puede llegar al número de observaciones ({n}).")
+        raise ValueError(f"k cannot reach the number of observations ({n}).")
     return ks
 
 
@@ -423,9 +423,9 @@ def silhouette_plot(
     A = _matrix(X, scale)
     if labels is None:
         if k is None:
-            raise ValueError("Indica el número de grupos k o las etiquetas de una solución (labels=).")
+            raise ValueError("Set the number of clusters k or the labels of a solution (labels=).")
         if int(k) < 2:
-            raise ValueError("k debe ser al menos 2.")
+            raise ValueError("k must be at least 2.")
         if method == "hierarchical":
             from sklearn.cluster import AgglomerativeClustering
 
@@ -437,13 +437,13 @@ def silhouette_plot(
                 warnings.simplefilter("ignore")
                 labels = KMeans(n_clusters=int(k), n_init=n_init, random_state=seed).fit_predict(A)
         else:
-            raise ValueError('method debe ser "kmeans" o "hierarchical".')
+            raise ValueError('method must be "kmeans" or "hierarchical".')
     labels = np.asarray(labels)
     if len(labels) != len(A):
-        raise ValueError(f"labels tiene {len(labels)} valores y X {len(A)} filas.")
+        raise ValueError(f"labels has {len(labels)} values and X has {len(A)} rows.")
     groups = sorted(pd.unique(labels), key=lambda v: (str(type(v)), v))
     if len(groups) < 2:
-        raise ValueError("La silueta necesita al menos dos grupos.")
+        raise ValueError("The silhouette needs at least two clusters.")
     sv = silhouette_samples(A, labels, metric=metric)
     rows = []
     for g in groups:
@@ -567,7 +567,7 @@ class ClusterValidation:
         from .profiles import _two_lines
 
         if self.profile is None:
-            raise ValueError("Para el radar pasa las predictoras en X.")
+            raise ValueError("For the radar chart pass the predictors in X.")
         names = list(self.profile.index)
         groups = list(self.profile.columns)
         ang = np.linspace(0, 2 * np.pi, len(names), endpoint=False)
@@ -677,15 +677,15 @@ def validate_clusters(
     from sklearn.metrics import accuracy_score, adjusted_rand_score, normalized_mutual_info_score
 
     if matching not in ("hungarian", "majority"):
-        raise ValueError("matching debe ser 'hungarian' o 'majority'.")
+        raise ValueError("matching must be 'hungarian' or 'majority'.")
     if not 0 < confidence < 1:
-        raise ValueError("confidence debe estar entre 0 y 1.")
+        raise ValueError("confidence must be between 0 and 1.")
     y = pd.Series(np.asarray(y_true), name="True class")
     cl = pd.Series(np.asarray(clusters), name="Cluster")
     if len(y) != len(cl):
-        raise ValueError(f"y_true tiene {len(y)} valores y clusters {len(cl)}.")
+        raise ValueError(f"y_true has {len(y)} values and clusters has {len(cl)}.")
     if y.isna().any() or cl.isna().any():
-        raise ValueError("y_true y clusters no pueden tener valores perdidos.")
+        raise ValueError("y_true and clusters cannot have missing values.")
     cont = pd.crosstab(y, cl)
     mapping = _match(cont, matching)
     assigned = cl.map(mapping).rename("Assigned class")
@@ -706,12 +706,12 @@ def validate_clusters(
         if not isinstance(X, pd.DataFrame):
             X = pd.DataFrame(np.asarray(X), columns=[f"x{i}" for i in range(np.asarray(X).shape[1])])
         if len(X) != len(cl):
-            raise ValueError(f"X tiene {len(X)} filas y clusters {len(cl)} valores.")
+            raise ValueError(f"X has {len(X)} rows and clusters has {len(cl)} values.")
         Xn = X.reset_index(drop=True)
         dropped = [c for c in Xn.columns if not pd.api.types.is_numeric_dtype(Xn[c])]
         Xn = Xn.drop(columns=dropped)
         if Xn.shape[1] == 0:
-            raise ValueError("X no tiene predictoras numéricas.")
+            raise ValueError("X has no numeric predictors.")
         groups = list(cont.columns)
         parts = {}
         for g in groups + ["All"]:

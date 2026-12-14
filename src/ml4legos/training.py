@@ -37,10 +37,10 @@ from .binary import _context, _fit, _model_ids
 __all__ = ["ENSEMBLE_METHODS", "TrainedModel", "model_ensemble", "model_train"]
 
 ENSEMBLE_METHODS = {
-    "voting": "Votación: media de las probabilidades (soft) o voto mayoritario (hard); "
-              "en regresión, media de las predicciones",
-    "stacking": "Stacking: un modelo final aprende a combinar las predicciones de los modelos, "
-                "obtenidas por validación cruzada",
+    "voting": "Voting: mean of the probabilities (soft) or majority vote (hard); "
+              "in regression, mean of the predictions",
+    "stacking": "Stacking: a final model learns to combine the predictions of the models, "
+                "obtained by cross-validation",
 }
 """Métodos de combinación disponibles en ``model_ensemble``."""
 
@@ -129,9 +129,9 @@ class TrainedModel:
             Una columna por clase, con su etiqueta original.
         """
         if self.task == "regression":
-            raise ValueError("predict_proba solo existe en clasificación.")
+            raise ValueError("predict_proba only exists in classification.")
         if not hasattr(self.pipeline, "predict_proba"):
-            raise ValueError(f"{self.name} no calcula probabilidades.")
+            raise ValueError(f"{self.name} does not compute probabilities.")
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             P = self.pipeline.predict_proba(X)
@@ -285,12 +285,12 @@ def model_train(
             steps.insert(0, ("preprocessor", clone(preprocessor)))
         pipe = Pipeline(steps)
     else:
-        raise ValueError("model debe ser un identificador del catálogo o un estimador de scikit-learn.")
+        raise ValueError("model must be a catalogue identifier or a scikit-learn estimator.")
     if params:
         valid = pipe.named_steps["model"].get_params(deep=True)
         unknown = [p for p in params if p not in valid]
         if unknown:
-            raise ValueError(f"Hiperparámetros desconocidos para {name}: {unknown}.")
+            raise ValueError(f"Unknown hyperparameters for {name}: {unknown}.")
         pipe.set_params(**{f"model__{k}": v for k, v in params.items()})
 
     start = time.perf_counter()
@@ -412,9 +412,9 @@ def model_ensemble(
         última fila con la combinación; ``members`` guarda los modelos.
     """
     if method not in ENSEMBLE_METHODS:
-        raise ValueError(f"method debe ser uno de {list(ENSEMBLE_METHODS)}.")
+        raise ValueError(f"method must be one of {list(ENSEMBLE_METHODS)}.")
     if not isinstance(models, (list, tuple)) or len(models) < 2:
-        raise ValueError("Hacen falta al menos dos modelos para combinarlos.")
+        raise ValueError("At least two models are needed to combine them.")
     own_prep = all(isinstance(m, TrainedModel) and m.has_preprocessor for m in models)
     ctx = _context(X, y, task, pos_label, preprocessor if preprocessor is not None or not own_prep else True,
                    class_weight)
@@ -424,8 +424,8 @@ def model_ensemble(
     for m in members:
         if m.task != ctx.kind or (ctx.kind != "regression" and list(m.classes) != list(ctx.classes)):
             raise ValueError(
-                f"El modelo {m.name} se entrenó para otro problema ({m.task}, clases {m.classes}); "
-                f"estos datos son {ctx.kind}" + (f" con clases {ctx.classes}." if ctx.classes else ".")
+                f"Model {m.name} was trained for another problem ({m.task}, classes {m.classes}); "
+                f"these data are {ctx.kind}" + (f" with classes {ctx.classes}." if ctx.classes else ".")
             )
     ids, seen = [], {}
     for m in members:  # identificadores únicos
@@ -433,13 +433,13 @@ def model_ensemble(
         ids.append(m.id if seen[m.id] == 1 else f"{m.id}_{seen[m.id]}")
     estimators = [(i, _member_estimator(m)) for i, m in zip(ids, members)]
     if weights is not None and len(weights) != len(members):
-        raise ValueError(f"weights debe tener {len(members)} valores, uno por modelo.")
+        raise ValueError(f"weights must have {len(members)} values, one per model.")
 
     regression = ctx.kind == "regression"
     if method == "voting":
         if regression:
             if voting is not None:
-                raise ValueError("voting solo se usa en clasificación.")
+                raise ValueError("voting is only used in classification.")
             ens, label = VotingRegressor(estimators, weights=weights, n_jobs=n_jobs), "Voting"
         else:
             all_proba = all(hasattr(e, "predict_proba") for _, e in estimators)
@@ -447,13 +447,13 @@ def model_ensemble(
                 voting = "soft" if all_proba else "hard"
             if voting == "soft" and not all_proba:
                 lacking = [m.name for (_, e), m in zip(estimators, members) if not hasattr(e, "predict_proba")]
-                raise ValueError(f"voting='soft' necesita probabilidades y no las calculan: {lacking}. "
-                                 "Usa voting='hard' o quita esos modelos.")
+                raise ValueError(f"voting='soft' needs probabilities and these do not compute them: {lacking}. "
+                                 "Use voting='hard' or remove those models.")
             ens = VotingClassifier(estimators, voting=voting, weights=weights, n_jobs=n_jobs)
             label = f"Voting ({voting})"
     else:
         if weights is not None or voting is not None:
-            raise ValueError("weights y voting solo se usan con method='voting'.")
+            raise ValueError("weights and voting are only used with method='voting'.")
         if regression:
             cv = KFold(n_splits=folds, shuffle=True, random_state=seed)
             ens = StackingRegressor(estimators, final_estimator=final_estimator or RidgeCV(),

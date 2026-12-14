@@ -63,9 +63,9 @@ def test_model_train_regression_and_errors(reg):
     X, y = reg
     m = model_train(X, y, "ridge", show=False)
     assert m.task == "regression" and m.predict(X).dtype == float
-    with pytest.raises(ValueError, match="clasificación"):
+    with pytest.raises(ValueError, match="classification"):
         m.predict_proba(X)
-    with pytest.raises(ValueError, match="desconocid"):
+    with pytest.raises(ValueError, match="Unknown"):
         model_train(X, y, "nope", show=False)
 
 
@@ -92,7 +92,7 @@ def test_ensemble_stacking_multiclass_and_regression(multi, reg):
     v = model_ensemble(["lr", "dt"], Xr, yr, weights=[2, 1], show=False)
     s = model_ensemble(["lr", "dt"], Xr, yr, method="stacking", seed=0, show=False)
     assert v.task == s.task == "regression" and "SMAPE" in v.metrics.columns
-    with pytest.raises(ValueError, match="dos modelos"):
+    with pytest.raises(ValueError, match="two models"):
         model_ensemble(["lr"], Xr, yr, show=False)
 
 

@@ -66,9 +66,9 @@ def linkage_matrix(model) -> np.ndarray:
     """
     _, est = _final_step(model)
     if not _has_full_tree(est):
-        raise ValueError("El modelo no tiene el árbol completo con sus distancias: ajústalo con "
-                         "compute_distances=True (y compute_full_tree=True si das n_clusters) o usa "
-                         "plot_dendrogram(model, X), que lo reajusta.")
+        raise ValueError("The model does not keep the full tree with its distances: fit it with "
+                         "compute_distances=True (and compute_full_tree=True if you set n_clusters) or use "
+                         "plot_dendrogram(model, X), which refits it.")
     children = est.children_
     n = est.n_leaves_
     counts = np.zeros(children.shape[0])
@@ -80,8 +80,8 @@ def linkage_matrix(model) -> np.ndarray:
 def _check_linkage(Z) -> np.ndarray:
     Z = np.asarray(Z, dtype=float)
     if Z.ndim != 2 or Z.shape[1] != 4:
-        raise ValueError("Una matriz de enlace debe tener 4 columnas: hijo1, hijo2, distancia y nº de "
-                         "observaciones.")
+        raise ValueError("A linkage matrix must have 4 columns: child1, child2, distance and number of "
+                         "observations.")
     return Z
 
 
@@ -90,7 +90,7 @@ def _cut_height(heights: np.ndarray, k: int) -> float:
     h = np.sort(heights)
     n = len(h) + 1
     if not 1 <= k <= n:
-        raise ValueError(f"n_clusters debe estar entre 1 y {n}.")
+        raise ValueError(f"n_clusters must be between 1 and {n}.")
     if k == 1:
         return float(h[-1]) * 1.02
     if k == n:
@@ -201,7 +201,7 @@ class DendrogramResult:
         if truncate == "auto":
             truncate = "lastp" if n > max_leaves else None
         if truncate not in (None, "none", "lastp", "level"):
-            raise ValueError('truncate debe ser "auto", "lastp", "level" o None.')
+            raise ValueError('truncate must be "auto", "lastp", "level" or None.')
         truncate = None if truncate == "none" else truncate
         if truncate == "lastp" and self.n_clusters:
             p = max(p, self.n_clusters)
@@ -368,7 +368,7 @@ def plot_dendrogram(
     from scipy.cluster.hierarchy import fcluster
 
     if n_clusters is not None and height is not None:
-        raise ValueError("Indica n_clusters o height, no los dos.")
+        raise ValueError("Set n_clusters or height, not both.")
     names = labels
     if names is None and isinstance(X, pd.DataFrame):
         names = list(X.index)
@@ -382,13 +382,13 @@ def plot_dendrogram(
 
         prep, est = _final_step(model)
         if not hasattr(est, "children_") and not hasattr(est, "fit"):
-            raise TypeError("model debe ser un AgglomerativeClustering, un Pipeline que termine en él o "
-                            "una matriz de enlace de scipy.")
+            raise TypeError("model must be an AgglomerativeClustering, a Pipeline ending in one or "
+                            "a scipy linkage matrix.")
         if not _has_full_tree(est):
             if X is None:
-                raise ValueError("El modelo no tiene el árbol completo con sus distancias (se ajustó con "
-                                 "n_clusters y sin compute_distances=True, o no está ajustado). Pasa los "
-                                 "datos: plot_dendrogram(model, X).")
+                raise ValueError("The model does not keep the full tree with its distances (it was fitted with "
+                                 "n_clusters and without compute_distances=True, or it is not fitted). Pass the "
+                                 "data: plot_dendrogram(model, X).")
             new = clone(est)
             params = new.get_params()
             upd = {"compute_distances": True}
@@ -413,7 +413,7 @@ def plot_dendrogram(
 
     n = Z.shape[0] + 1
     if names is not None and len(names) != n:
-        raise ValueError(f"labels tiene {len(names)} nombres y hay {n} observaciones.")
+        raise ValueError(f"labels has {len(names)} names and there are {n} observations.")
 
     # tabla de las últimas fusiones: k = grupos antes de la fusión
     h = np.sort(Z[:, 2])
@@ -530,7 +530,7 @@ def Hclust_selected_k(  # noqa: N802  (mismo estilo que Kmeans_selected_k)
     from .kmeans import _check_ks, _matrix, _select_k
 
     if linkage == "ward" and metric != "euclidean":
-        raise ValueError('El enlace "ward" solo admite metric="euclidean".')
+        raise ValueError('The "ward" linkage only accepts metric="euclidean".')
     A = _matrix(X, scale)
     ks = _check_ks(k_values, len(A))
 

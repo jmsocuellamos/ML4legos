@@ -77,7 +77,7 @@ def register_regression_model(
         Reemplazar un modelo que ya exista con el mismo ``id``.
     """
     if id in _REG_MODELS and not overwrite:
-        raise ValueError(f"Ya existe el modelo '{id}'. Usa overwrite=True para reemplazarlo.")
+        raise ValueError(f"Model '{id}' already exists. Use overwrite=True to replace it.")
     _REG_MODELS[id] = RegressionModelSpec(id, name, family, factory, note)
 
 
@@ -111,7 +111,7 @@ def register_regression_metric(
         Reemplazar una métrica que ya exista con el mismo nombre.
     """
     if name in _REG_METRICS and not overwrite:
-        raise ValueError(f"Ya existe la métrica '{name}'. Usa overwrite=True para reemplazarla.")
+        raise ValueError(f"Metric '{name}' already exists. Use overwrite=True to replace it.")
     _REG_METRICS[name] = BinaryMetricSpec(name, func, "pred", greater_is_better, description, bounds)
     for alias in (name, *aliases):
         _REG_ALIASES[_key(alias)] = name
@@ -127,7 +127,7 @@ def _register_defaults() -> None:
     reg("knn", "K Neighbors", lambda s: KNeighborsRegressor(), "Neighbors")
     reg("svr_linear", "SVR (linear)", lambda s: LinearSVR(random_state=s), "SVM")
     reg("svr_rbf", "SVR (RBF kernel)", lambda s: SVR(), "SVM",
-        note="lento con muchos casos (más de unos 10 000)")
+        note="slow with many cases (more than about 10,000)")
     reg("dt", "Decision Tree", lambda s: DecisionTreeRegressor(random_state=s), "Tree")
     reg("rf", "Random Forest", lambda s: RandomForestRegressor(random_state=s), "Ensemble (bagging)")
     reg("et", "Extra Trees", lambda s: ExtraTreesRegressor(random_state=s), "Ensemble (bagging)")
@@ -178,24 +178,24 @@ _NEEDS_P = {"Adjusted R2"}
 
 def _register_default_metrics() -> None:
     reg = register_regression_metric
-    reg("MAE", skm.mean_absolute_error, description="Error absoluto medio",
+    reg("MAE", skm.mean_absolute_error, description="Mean absolute error",
         aliases=("mean_absolute_error", "neg_mean_absolute_error"))
-    reg("MSE", skm.mean_squared_error, description="Error cuadrático medio",
+    reg("MSE", skm.mean_squared_error, description="Mean squared error",
         aliases=("mean_squared_error", "neg_mean_squared_error"))
     reg("RMSE", lambda y, p: float(np.sqrt(skm.mean_squared_error(y, p))),
-        description="Raíz del error cuadrático medio (en las unidades de y)",
+        description="Root mean squared error (in the units of y)",
         aliases=("root_mean_squared_error", "neg_root_mean_squared_error"))
     reg("MAPE", skm.mean_absolute_percentage_error,
-        description="Error absoluto medio relativo a y (0.1 = 10 %)",
+        description="Mean absolute error relative to y (0.1 = 10 %)",
         aliases=("mean_absolute_percentage_error",))
     reg("SMAPE", _smape,
-        description="Error porcentual absoluto simétrico: media de 2|y - ŷ| / (|y| + |ŷ|), de 0 a 2 (0.1 = 10 %)",
+        description="Symmetric absolute percentage error: mean of 2|y - ŷ| / (|y| + |ŷ|), from 0 to 2 (0.1 = 10 %)",
         aliases=("symmetric_mean_absolute_percentage_error", "smape"), bounds=(0.0, 2.0))
     reg("R2", skm.r2_score, greater_is_better=True,
-        description="Coeficiente de determinación (1 = ajuste perfecto)", aliases=("r2_score", "r^2"),
+        description="Coefficient of determination (1 = perfect fit)", aliases=("r2_score", "r^2"),
         bounds=(None, 1.0))
     reg("Adjusted R2", _adjusted_r2, greater_is_better=True,
-        description="R2 corregido por el número de predictoras p: 1 - (1 - R2)(n - 1)/(n - p - 1)",
+        description="R2 adjusted for the number of predictors p: 1 - (1 - R2)(n - 1)/(n - p - 1)",
         aliases=("adjusted_r2", "r2_adjusted", "adj_r2", "r2_ajustado"), bounds=(None, 1.0))
 
 
@@ -213,7 +213,7 @@ def list_regression_models() -> pd.DataFrame:
     for mid, pkg in _OPTIONAL.items():
         if mid not in _REG_MODELS:
             rows.append({"ID": mid, "Model": pkg, "Family": "Boosting", "Estimator": "-",
-                         "Note": 'no instalado: pip install "ml4legos[boosting]"'})
+                         "Note": 'not installed: pip install "ml4legos[boosting]"'})
     return pd.DataFrame(rows).set_index("ID")
 
 
@@ -242,7 +242,7 @@ def resolve_metric(name: str) -> str:
     key = _key(name)
     if key not in _REG_ALIASES:
         raise ValueError(
-            f"Métrica desconocida: {name!r}. Disponibles: {list(_REG_METRICS)} (ver list_regression_metrics())."
+            f"Unknown metric: {name!r}. Available: {list(_REG_METRICS)} (see list_regression_metrics())."
         )
     return _REG_ALIASES[key]
 

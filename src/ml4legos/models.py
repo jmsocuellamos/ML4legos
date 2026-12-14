@@ -41,7 +41,7 @@ _CATALOG: dict[str, dict[str, ModelSpec]] = {t: {} for t in TASKS}
 def _check_task(task: str) -> None:
     if task not in TASKS:
         raise ValueError(
-            f"La tarea {task!r} no existe. Usa una de estas: {', '.join(TASKS)}."
+            f"Task {task!r} does not exist. Use one of: {', '.join(TASKS)}."
         )
 
 
@@ -68,7 +68,7 @@ def register_model(
     _check_task(task)
     if id in _CATALOG[task] and not overwrite:
         raise ValueError(
-            f"Ya existe un modelo '{id}' para {task}. Usa overwrite=True para reemplazarlo."
+            f"A model '{id}' already exists for {task}. Use overwrite=True to replace it."
         )
     _CATALOG[task][id] = ModelSpec(id, name, factory, task)
 

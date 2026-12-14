@@ -93,7 +93,7 @@ def _umap(n, s, **p):
     try:
         from umap import UMAP
     except ImportError as exc:
-        raise ImportError("UMAP necesita el extra 'manifold': pip install 'ml4legos[manifold]'.") from exc
+        raise ImportError("UMAP needs the 'manifold' extra: pip install 'ml4legos[manifold]'.") from exc
     return UMAP(n_components=n, random_state=s, **p)
 
 
@@ -171,7 +171,7 @@ class Projection:
     def transform(self, X: pd.DataFrame) -> pd.DataFrame:
         """Proyecta datos nuevos (no disponible en t-SNE, MDS ni Spectral Embedding)."""
         if self.model is None or not hasattr(self.model, "transform"):
-            raise AttributeError(f"{self.name} no puede proyectar datos nuevos; solo los usados al ajustar.")
+            raise AttributeError(f"{self.name} cannot project new data; only the data used for fitting.")
         Z = X[self.columns].to_numpy(dtype=float)
         if self.scaler is not None:
             Z = self.scaler.transform(Z)
@@ -243,17 +243,17 @@ def dimred(
         Modelo ajustado, coordenadas, cargas, correlaciones, varianza y calidad.
     """
     if method not in _METHODS:
-        raise ValueError(f"Método {method!r} no válido. Opciones: {', '.join(_METHODS)}.")
+        raise ValueError(f"Invalid method {method!r}. Options: {', '.join(_METHODS)}.")
     if not isinstance(X, pd.DataFrame):
         X = pd.DataFrame(X, columns=[f"x{i + 1}" for i in range(np.asarray(X).shape[1])])
     name, build, family, prefix = _METHODS[method]
     if distance != "euclidean" and family != "mds":
-        raise ValueError("distance solo se usa con escalado multidimensional (cmds, mds, nmds).")
+        raise ValueError("distance is only used with multidimensional scaling (cmds, mds, nmds).")
     precomputed = distance == "precomputed"
     if not precomputed:
         _check_numeric(X)
     elif X.isna().any().any():
-        raise ValueError("La matriz de disimilaridades tiene valores perdidos.")
+        raise ValueError("The dissimilarity matrix has missing values.")
 
     n, p = X.shape
     if n_components is None:
@@ -264,14 +264,14 @@ def dimred(
         else:
             n_components = 2
     if method == "nmf" and scale == "standard":
-        warnings.warn("NMF necesita datos no negativos: se usa scale='minmax'.", stacklevel=2)
+        warnings.warn("NMF needs non-negative data: using scale='minmax'.", stacklevel=2)
         scale = "minmax"
     if precomputed:
         Z, scaler = X.to_numpy(dtype=float), None
     else:
         Z, scaler = _scale_data(X, scale)
     if method == "nmf" and (Z < 0).any():
-        raise ValueError("NMF necesita datos no negativos. Usa scale='minmax'.")
+        raise ValueError("NMF needs non-negative data. Use scale='minmax'.")
 
     diagnostics: dict = {}
     quality: dict = {}
@@ -326,17 +326,17 @@ def _check_numeric(X: pd.DataFrame) -> None:
     non_numeric = [c for c in X.columns if not pd.api.types.is_numeric_dtype(X[c]) or pd.api.types.is_bool_dtype(X[c])]
     if non_numeric:
         raise TypeError(
-            f"Hay columnas no numéricas: {non_numeric}. Preprocesa antes los datos, por ejemplo con preproces_df."
+            f"There are non-numeric columns: {non_numeric}. Preprocess the data first, for example with preproces_df."
         )
     if X.isna().any().any():
-        raise ValueError("Hay valores perdidos. Imputa antes los datos, por ejemplo con preproces_df.")
+        raise ValueError("There are missing values. Impute the data first, for example with preproces_df.")
 
 
 def _scale_data(X, scale):
     """Devuelve (matriz numpy escalada, escalador ajustado o None)."""
     scalers = {"standard": StandardScaler, "minmax": MinMaxScaler}
     if scale not in (None, *scalers):
-        raise ValueError("scale debe ser 'standard', 'minmax' o None.")
+        raise ValueError("scale must be 'standard', 'minmax' or None.")
     A = np.asarray(X, dtype=float)
     if not scale:
         return A, None
@@ -414,8 +414,8 @@ def _variance(model, family, Z, S, comps):
 def _need_variance(proj: Projection) -> pd.DataFrame:
     if proj.variance is None:
         raise ValueError(
-            f"{proj.name} no tiene varianza explicada (es un método manifold). "
-            "Usa proj.quality (trustworthiness) para valorar la proyección."
+            f"{proj.name} has no explained variance (it is a manifold method). "
+            "Use proj.quality (trustworthiness) to assess the projection."
         )
     return proj.variance
 
@@ -443,13 +443,13 @@ def choose_n_components(proj: Projection, variance: float = 80) -> int:
         Porcentaje de varianza acumulada requerido (entre 0 y 100).
     """
     if not 0 < variance <= 100:
-        raise ValueError("variance es un porcentaje entre 0 y 100.")
+        raise ValueError("variance is a percentage between 0 and 100.")
     cum = _need_variance(proj)["Cumulative variance (%)"].to_numpy()
     reached = np.nonzero(cum >= variance - 1e-9)[0]
     if len(reached) == 0:
         warnings.warn(
-            f"Las {len(cum)} componentes calculadas solo explican el {cum[-1]:.1f} %. "
-            "Ajusta dimred con más componentes.", stacklevel=2)
+            f"The {len(cum)} computed components only explain {cum[-1]:.1f} %. "
+            "Fit dimred with more components.", stacklevel=2)
         return len(cum)
     return int(reached[0] + 1)
 
@@ -507,9 +507,9 @@ def _matrix(proj: Projection, kind: str | None) -> tuple[pd.DataFrame, str]:
     """Cargas, contribuciones (%) o correlaciones, solo para métodos con cargas."""
     if not proj.has_loadings:
         raise ValueError(
-            f"{proj.name} no tiene cargas: es un método no lineal y sus dimensiones no son combinaciones de "
-            "las variables, así que no hay contribuciones ni flechas de variables que interpretar. "
-            "Para ver cómo se reparte cada variable en la proyección usa plot_variable_map(proj, X)."
+            f"{proj.name} has no loadings: it is a nonlinear method and its dimensions are not combinations of "
+            "the variables, so there are no contributions or variable arrows to interpret. "
+            "To see how each variable is spread over the projection use plot_variable_map(proj, X)."
         )
     kind = kind or "loadings"
     if kind == "loadings":
@@ -519,16 +519,16 @@ def _matrix(proj: Projection, kind: str | None) -> tuple[pd.DataFrame, str]:
         return 100 * L2 / L2.sum(axis=0), "contribution"
     if kind == "correlation":
         return proj.correlations, "correlation"
-    raise ValueError("kind debe ser 'loadings', 'contribution' o 'correlation'.")
+    raise ValueError("kind must be 'loadings', 'contribution' or 'correlation'.")
 
 
 def _comp(proj: Projection, c) -> str:
     if isinstance(c, (int, np.integer)):
         if not 1 <= c <= len(proj.components):
-            raise ValueError(f"La componente debe estar entre 1 y {len(proj.components)}.")
+            raise ValueError(f"The component must be between 1 and {len(proj.components)}.")
         return proj.components[c - 1]
     if c not in proj.components:
-        raise ValueError(f"Componente {c!r} no válida. Opciones: {proj.components}.")
+        raise ValueError(f"Invalid component {c!r}. Options: {proj.components}.")
     return c
 
 
@@ -616,7 +616,7 @@ def plot_variables(proj: Projection, components=(1, 2), kind: str | None = None,
     import matplotlib.pyplot as plt
 
     if kind == "contribution":
-        raise ValueError("plot_variables usa kind='loadings' o 'correlation'.")
+        raise ValueError("plot_variables uses kind='loadings' or 'correlation'.")
     mat, kind = _matrix(proj, kind)
     c1, c2 = _comp(proj, components[0]), _comp(proj, components[1])
     fig, ax = plt.subplots(figsize=figsize)
@@ -737,7 +737,7 @@ def biplot(proj: Projection, y=None, components=(1, 2), kind: str | None = None,
     import matplotlib.pyplot as plt
 
     if kind == "contribution":
-        raise ValueError("biplot usa kind='loadings' o 'correlation'.")
+        raise ValueError("biplot uses kind='loadings' or 'correlation'.")
     mat, kind = _matrix(proj, kind)
     c1, c2 = _comp(proj, components[0]), _comp(proj, components[1])
     y = _align(y, proj)

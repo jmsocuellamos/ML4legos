@@ -38,7 +38,7 @@ def my_metric(y_true, y_pred) -> float:
     Registro: ``register_metric("MyMetric", my_metric, "regression")``.
     """
     # TODO: sustituye por tu métrica.
-    raise NotImplementedError("Rellena my_metric en ml4legos/contrib/templates.py")
+    raise NotImplementedError("Fill in my_metric in ml4legos/contrib/templates.py")
 
 
 def register_custom_pieces() -> None:

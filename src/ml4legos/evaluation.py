@@ -40,10 +40,10 @@ def register_metric(
     """
     _check_task(task)
     if task not in ("classification", "regression"):
-        raise ValueError("register_metric solo admite 'classification' y 'regression'.")
+        raise ValueError("register_metric only accepts 'classification' and 'regression'.")
     if name in _CATALOG[task] and not overwrite:
         raise ValueError(
-            f"Ya existe la métrica '{name}' para {task}. Usa overwrite=True para reemplazarla."
+            f"Metric '{name}' already exists for {task}. Use overwrite=True to replace it."
         )
     if isinstance(scorer, str):
         scorer = get_scorer(scorer)
