@@ -2,6 +2,16 @@
 
 Registro de las funciones que se van incorporando a la librería, de la más reciente a la más antigua.
 
+## 2026-12-14 · versión 0.1.2
+
+- [`dimred`](referencia/proyecciones.md): por defecto calcula el **máximo de componentes posible**,
+  `min(n, p)` (n individuos, p variables), en PCA, Incremental PCA, Kernel PCA, Sparse PCA y análisis
+  factorial (`min(n, p - 1)` en Truncated SVD). Antes pedía tantas como variables y fallaba con datos con
+  más variables que individuos, como los de expresión génica.
+- La **trustworthiness** de `dimred` y de `compare_embeddings` se calcula sobre una muestra aleatoria de
+  5 000 individuos cuando hay más (nuevo parámetro `trust_samples` en `dimred`; `None` usa todos). Compara
+  todos los pares de individuos, y con 20 000 filas necesitaba unos 10 GB de memoria.
+
 ## 2026-12-13 · versión 0.1.1
 
 - Primera versión archivada en Zenodo con DOI (la 0.1.0 ya estaba en PyPI y no se puede volver a subir).

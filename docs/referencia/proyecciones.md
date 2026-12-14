@@ -59,6 +59,11 @@ $$
 donde $U_i(k)$ son los puntos que están entre los *k* vecinos de *i* en la proyección pero no en el
 espacio original, y $r(i,j)$ es el puesto de *j* entre los vecinos de *i* en el espacio original.
 
+Como compara las distancias entre **todos los pares** de individuos, con muchos individuos necesita
+mucha memoria (unos 10 GB con 20 000 filas). Por eso, si hay más de 5 000, `dimred` y
+`compare_embeddings` la calculan sobre una **muestra aleatoria** de 5 000 individuos, que da un valor
+muy parecido. El tamaño se cambia con el parámetro `trust_samples` de `dimred` (`None` usa todos).
+
 | Valor | Lectura orientativa |
 |---|---|
 | 1 | ningún falso vecino: la estructura local se conserva por completo |

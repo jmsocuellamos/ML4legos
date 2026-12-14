@@ -19,9 +19,10 @@ import numpy as np
 import pandas as pd
 from sklearn.base import clone
 from sklearn.decomposition import PCA, FactorAnalysis, FastICA, KernelPCA, TruncatedSVD
-from sklearn.manifold import MDS, TSNE, Isomap, LocallyLinearEmbedding, SpectralEmbedding, trustworthiness
+from sklearn.manifold import MDS, TSNE, Isomap, LocallyLinearEmbedding, SpectralEmbedding
 from sklearn.pipeline import Pipeline
 
+from ._trust import sampled_trustworthiness
 from .clustering import _select, _transformed
 from .compare import Leaderboard
 from .models import get_models, register_model
@@ -113,7 +114,7 @@ def compare_embeddings(
                 warnings.simplefilter("ignore")
                 embedding = np.asarray(pipe.fit_transform(X))
                 X_model = _transformed(pipe, X)
-                trust = trustworthiness(X_model, embedding, n_neighbors=n_neighbors)
+                trust = sampled_trustworthiness(X_model, embedding, n_neighbors=n_neighbors, seed=seed)
         except Exception as exc:  # noqa: BLE001
             if errors == "raise":
                 raise
