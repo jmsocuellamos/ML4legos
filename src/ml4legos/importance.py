@@ -39,7 +39,7 @@ def _as_model(model) -> TrainedModel:
         return model
     if hasattr(model, "model") and isinstance(model.model, TrainedModel):
         return model.model  # OptimizationResult o SelectionResult
-    raise ValueError("model debe ser el resultado de model_train, optimize_model o variable_selection.")
+    raise ValueError("model must be the result of model_train, optimize_model or variable_selection.")
 
 
 def _variables(model: TrainedModel) -> list[str]:
@@ -51,7 +51,7 @@ def _variables(model: TrainedModel) -> list[str]:
     if cols is None:
         cols = getattr(pipe[-1], "feature_names_in_", None)
     if cols is None:
-        raise ValueError("El modelo no guarda los nombres de las predictoras: entrénalo con un DataFrame.")
+        raise ValueError("The model does not store the predictor names: train it with a DataFrame.")
     return [str(c) for c in cols]
 
 
@@ -62,7 +62,7 @@ def _model_columns(model: TrainedModel, n_out: int | None = None) -> list[str]:
         return _variables(model)
     names = [str(c) for c in steps.get_feature_names_out()]
     if n_out is not None and len(names) != n_out:
-        raise ValueError("No se pueden relacionar las columnas del modelo con las predictoras originales.")
+        raise ValueError("The model columns cannot be matched to the original predictors.")
     return names
 
 
@@ -201,14 +201,14 @@ def variable_importance(model, show: bool = True, top: int | None = None) -> Imp
     model = _as_model(model)
     task = "regression" if model.task == "regression" else "classification"
     if model.members or model.id in _ENSEMBLES:
-        raise ValueError("Las combinaciones de modelos (votación o stacking) no tienen una importancia propia "
-                         "de las predictoras: usa shapley_values.")
+        raise ValueError("Model ensembles (voting or stacking) have no predictor importance "
+                         "of their own: use shapley_values.")
     kind = _importance_kind(model.estimator)
     if kind is None:
         avail = list_importance_models(task)
         yes = list(avail.index[avail["Available"] == "Yes"])
-        raise ValueError(f"{model.name} no da coeficientes ni importancias de las variables. "
-                         f"Modelos que sí: {yes}. Para este modelo usa shapley_values.")
+        raise ValueError(f"{model.name} gives neither coefficients nor variable importances. "
+                         f"Models that do: {yes}. For this model use shapley_values.")
     raw = _raw_importance(model.estimator)
     columns = _model_columns(model, len(raw))
     variables = _variables(model)
@@ -275,7 +275,7 @@ def list_shap_models(task: str = "classification") -> pd.DataFrame:
         Una fila por modelo con ``Model``, ``Explainer`` y ``Output`` (qué se explica).
     """
     if task not in ("classification", "regression"):
-        raise ValueError("task debe ser 'classification' o 'regression'.")
+        raise ValueError("task must be 'classification' or 'regression'.")
     if task == "regression":
         from .regression import _REG_MODELS as registry
     else:
@@ -473,7 +473,7 @@ class ShapResult:
         import matplotlib.pyplot as plt
 
         if predictor not in self.values.columns:
-            raise ValueError(f"{predictor!r} no es una predictora del modelo: {list(self.values.columns)}.")
+            raise ValueError(f"{predictor!r} is not a predictor of the model: {list(self.values.columns)}.")
         vals, out = self._class_values(class_)
         if ax is None:
             _, ax = plt.subplots(figsize=(7, 4.4))
@@ -553,7 +553,7 @@ class ShapResult:
         if class_ is None or not self.all_values:
             return self.values, self.output
         if class_ not in self.all_values:
-            raise ValueError(f"Clase desconocida: {class_!r}. Clases: {list(self.all_values)}.")
+            raise ValueError(f"Unknown class: {class_!r}. Classes: {list(self.all_values)}.")
         return self.all_values[class_], f"probability of {class_}"
 
     def __repr__(self) -> str:
@@ -690,15 +690,15 @@ def shapley_values(
     try:
         import shap
     except ImportError as exc:  # pragma: no cover
-        raise ImportError('shapley_values necesita la librería shap: pip install "ml4legos[explain]"') from exc
+        raise ImportError('shapley_values needs the shap library: pip install "ml4legos[explain]"') from exc
 
     model = _as_model(model)
     if not isinstance(X, pd.DataFrame):
-        raise ValueError("X debe ser un DataFrame con las predictoras.")
+        raise ValueError("X must be a DataFrame with the predictors.")
     variables = _variables(model)
     missing = [c for c in variables if c not in X.columns]
     if missing:
-        raise ValueError(f"Faltan en X predictoras del modelo: {missing}.")
+        raise ValueError(f"X is missing predictors of the model: {missing}.")
     X = X[variables]
     Xs = _sample(X, n_samples, seed)
     bg = background if isinstance(background, pd.DataFrame) else _sample(X, int(background), seed + 1)
@@ -782,7 +782,7 @@ def shapley_values(
         else:
             shown = class_ if class_ is not None else code_classes[0]
             if shown not in all_values:
-                raise ValueError(f"Clase desconocida: {shown!r}. Clases: {code_classes}.")
+                raise ValueError(f"Unknown class: {shown!r}. Classes: {code_classes}.")
             vdf, bval = all_values[shown], base_values[shown]
     else:
         vdf = pd.DataFrame(values, index=index, columns=variables)

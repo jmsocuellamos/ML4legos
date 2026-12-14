@@ -137,7 +137,7 @@ def test_errors(wine):
         plot_loadings(p, 5, show=False)
     with pytest.raises(AttributeError):
         dimred(X, "tsne", seed=0).transform(X)
-    with pytest.raises(ValueError, match="no tiene cargas"):
+    with pytest.raises(ValueError, match="has no loadings"):
         plot_loadings(dimred(X, "kpca", n_components=2), 1, show=False)
     import warnings
     with warnings.catch_warnings():

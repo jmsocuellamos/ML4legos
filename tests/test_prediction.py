@@ -61,9 +61,9 @@ def test_predict_binary_test_and_profile(binary):
 def test_predict_errors(binary):
     X, y = binary
     m = model_train(X, y, "ridge", show=False)
-    with pytest.raises(ValueError, match="Faltan columnas"):
+    with pytest.raises(ValueError, match="Missing columns"):
         predict_model(m, X.drop(columns="x0"), show=False)
-    with pytest.raises(ValueError, match="no conoce"):
+    with pytest.raises(ValueError, match="unknown to the model"):
         predict_model(m, X.iloc[:3], ["yes", "no", "maybe"], show=False)
     with pytest.raises(ValueError, match="threshold"):
         predict_model(m, X, threshold=1.5, show=False)

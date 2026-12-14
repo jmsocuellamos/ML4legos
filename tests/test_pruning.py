@@ -59,7 +59,7 @@ def test_prune_multiclass_regression_and_optimized():
 def test_not_a_tree(binary):
     X, y = binary
     m = model_train(X, y, "lr", preprocessor=make_preprocessor(X), show=False)
-    with pytest.raises(ValueError, match="árboles de decisión"):
+    with pytest.raises(ValueError, match="decision trees"):
         prune_tree(m, X, y, show=False)
 
 

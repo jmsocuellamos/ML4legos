@@ -47,10 +47,10 @@ def _subject_frame(subject, X: pd.DataFrame) -> pd.DataFrame | None:
     elif isinstance(subject, pd.Series):
         subject = subject.to_frame().T
     if not isinstance(subject, pd.DataFrame) or len(subject) != 1:
-        raise ValueError("subject debe ser un diccionario, una fila (Series) o un DataFrame de una fila.")
+        raise ValueError("subject must be a dictionary, a row (Series) or a one-row DataFrame.")
     missing = [c for c in X.columns if c not in subject.columns]
     if missing:
-        raise ValueError(f"Faltan predictoras en subject: {missing}.")
+        raise ValueError(f"subject is missing predictors: {missing}.")
     return _typed(subject[list(X.columns)].reset_index(drop=True), X)
 
 
@@ -110,7 +110,7 @@ def _prediction_groups(model: TrainedModel, X_train: pd.DataFrame, y_train=None,
     if model.task == "binary":
         out, oname = _output(model, X_train.iloc[:2])
         if oname.startswith("Decision"):
-            raise ValueError("El modelo no calcula probabilidades: los tramos de probabilidad no se pueden formar.")
+            raise ValueError("The model does not compute probabilities: probability bands cannot be formed.")
         edges = np.asarray(bins if bins is not None else (0, 0.25, 0.5, 0.75, 1.0), dtype=float)
         fmt, what = "{:.2f}", oname
     else:
@@ -144,21 +144,21 @@ def _prepare(model, X_test, X_train, predictors):
     variables = [c for c in X_train.columns if c in variables] + [c for c in variables if c not in X_train.columns]
     for nm, D in (("X_test", X_test), ("X_train", X_train)):
         if not isinstance(D, pd.DataFrame):
-            raise ValueError(f"{nm} debe ser un DataFrame con las predictoras.")
+            raise ValueError(f"{nm} must be a DataFrame with the predictors.")
         missing = [c for c in variables if c not in D.columns]
         if missing:
-            raise ValueError(f"Faltan en {nm} predictoras del modelo: {missing}.")
+            raise ValueError(f"{nm} is missing predictors of the model: {missing}.")
     Xtr = X_train[variables].reset_index(drop=True)
     numeric = [c for c in variables if not _is_factor(Xtr[c])]
     factors = [c for c in variables if _is_factor(Xtr[c])]
     if predictors is not None:
         unknown = [c for c in predictors if c not in variables]
         if unknown:
-            raise ValueError(f"Predictoras desconocidas: {unknown}.")
+            raise ValueError(f"Unknown predictors: {unknown}.")
         numeric = [c for c in predictors if c in numeric]
         factors = [c for c in predictors if c in factors]
     if len(numeric) < 3:
-        raise ValueError("El radar necesita al menos tres predictoras numéricas: indícalas con predictors=.")
+        raise ValueError("The radar chart needs at least three numeric predictors: set them with predictors=.")
     return model, variables, Xtr, numeric, factors
 
 
@@ -354,7 +354,7 @@ def predict_pattern(
         Con ``numeric``, ``factors``, ``groups`` y ``plot()``.
     """
     if stat not in ("median", "mean"):
-        raise ValueError("stat debe ser 'median' o 'mean'.")
+        raise ValueError("stat must be 'median' or 'mean'.")
     model, variables, Xtr, numeric, factors = _prepare(model, X_test, X_train, predictors)
     Xte = _typed(X_test[variables].reset_index(drop=True), Xtr)
     names, assign, what = _prediction_groups(model, Xtr, y_train, bins)
@@ -522,7 +522,7 @@ def predict_subject(
     if subjects is not None:
         unknown = [s for s in subjects if s not in X_test.index]
         if unknown:
-            raise ValueError(f"Estos sujetos no están en el índice de X_test: {unknown}.")
+            raise ValueError(f"These subjects are not in the index of X_test: {unknown}.")
         S = X_test.loc[list(subjects), variables]
     else:
         S = X_test[variables].sample(n=min(int(n), len(X_test)), random_state=seed)

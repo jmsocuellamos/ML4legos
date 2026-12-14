@@ -59,7 +59,7 @@ def test_reproducible(df_clf):
 
 
 def test_continuous_target_warns(df_reg):
-    with pytest.warns(UserWarning, match="continuo"):
+    with pytest.warns(UserWarning, match="continuous"):
         train, test = split_sample(df_reg, "y", seed=0)
     assert len(train) == 400
     with warnings.catch_warnings():
@@ -76,11 +76,11 @@ def test_errors(df_clf):
         split_sample(df_clf, "y", train_size=0.8, validation_size=0.3)
     bad = df_clf.astype({"y": float})
     bad.loc[0, "y"] = np.nan
-    with pytest.raises(ValueError, match="perdidos"):
+    with pytest.raises(ValueError, match="missing"):
         split_sample(bad, "y")
 
 
 def test_verbose(df_clf, capsys):
     split_sample(df_clf, "y", seed=0, verbose=True)
     out = capsys.readouterr().out
-    assert "Estratificado" in out and "Entrenamiento" in out
+    assert "Stratified" in out and "Train" in out

@@ -86,7 +86,7 @@ from .projection import (
 from .preprocessing import build_preprocessor, infer_column_types, make_preprocessor, preproces_df
 from .workflow import Classification, Clustering, DimensionalityReduction, Regression, TimeSeries
 
-__version__ = "0.1.2"
+__version__ = "0.1.3"
 
 __all__ = [
     "PatternResult",

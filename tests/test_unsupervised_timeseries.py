@@ -108,7 +108,7 @@ def test_errors(series):
 
     with pytest.raises(ValueError, match="compare_clusterings"):
         compare_task_models(pd.DataFrame({"a": [1, 2]}), [0, 1], "clustering")
-    with pytest.raises(ValueError, match="corta"):
+    with pytest.raises(ValueError, match="too short"):
         backtest(NaiveForecaster(), series[:10], horizon=6, folds=3)
     with pytest.raises(RuntimeError, match="setup"):
         Clustering().compare_models()

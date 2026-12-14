@@ -44,37 +44,37 @@ from sklearn.preprocessing import (
 
 # --------------------------------------------------------------------------- opciones
 NUMERIC_IMPUTATIONS = {
-    "mean": "Media de la variable (SimpleImputer).",
-    "median": "Mediana de la variable (SimpleImputer). Robusta frente a atípicos.",
-    "most_frequent": "Valor más frecuente (SimpleImputer). Alias: 'mode'.",
-    "constant": "Valor fijo indicado en numeric_fill_value (por defecto 0) (SimpleImputer).",
-    "knn": "Media de los k casos más parecidos (KNNImputer, k = knn_neighbors).",
-    "iterative": "Regresión de cada variable sobre las demás, por rondas (IterativeImputer).",
-    "none": "No imputa (los valores perdidos se mantienen).",
+    "mean": "Mean of the variable (SimpleImputer).",
+    "median": "Median of the variable (SimpleImputer). Robust to outliers.",
+    "most_frequent": "Most frequent value (SimpleImputer). Alias: 'mode'.",
+    "constant": "Fixed value given in numeric_fill_value (default 0) (SimpleImputer).",
+    "knn": "Mean of the k most similar cases (KNNImputer, k = knn_neighbors).",
+    "iterative": "Regression of each variable on the others, in rounds (IterativeImputer).",
+    "none": "No imputation (missing values are kept).",
 }
 
 SCALINGS = {
-    "standard": "Media 0 y desviación típica 1 (StandardScaler).",
-    "minmax": "Reescala al intervalo [0, 1] (MinMaxScaler).",
-    "maxabs": "Divide por el máximo valor absoluto: intervalo [-1, 1] (MaxAbsScaler).",
-    "robust": "Resta la mediana y divide por el rango intercuartílico (RobustScaler).",
-    "quantile-uniform": "Transforma a una distribución uniforme en [0, 1] con los cuantiles (QuantileTransformer).",
-    "quantile-normal": "Transforma a una distribución normal con los cuantiles (QuantileTransformer).",
-    "yeo-johnson": "Transformación de potencia Yeo-Johnson hacia la normalidad + media 0 y DT 1 (PowerTransformer).",
-    "box-cox": "Transformación de potencia Box-Cox + media 0 y DT 1; solo valores > 0 (PowerTransformer).",
-    "none": "Sin estandarizar.",
+    "standard": "Mean 0 and standard deviation 1 (StandardScaler).",
+    "minmax": "Rescales to the interval [0, 1] (MinMaxScaler).",
+    "maxabs": "Divides by the maximum absolute value: interval [-1, 1] (MaxAbsScaler).",
+    "robust": "Subtracts the median and divides by the interquartile range (RobustScaler).",
+    "quantile-uniform": "Maps to a uniform distribution on [0, 1] using quantiles (QuantileTransformer).",
+    "quantile-normal": "Maps to a normal distribution using quantiles (QuantileTransformer).",
+    "yeo-johnson": "Yeo-Johnson power transformation towards normality + mean 0 and SD 1 (PowerTransformer).",
+    "box-cox": "Box-Cox power transformation + mean 0 and SD 1; only values > 0 (PowerTransformer).",
+    "none": "No scaling.",
 }
 
 CATEGORICAL_IMPUTATIONS = {
-    "most_frequent": "Categoría más frecuente (SimpleImputer). Alias: 'mode'.",
-    "constant": "Nueva categoría con el valor de categorical_fill_value, por defecto 'missing' (SimpleImputer).",
-    "none": "No imputa (la codificación one-hot trata el perdido como una categoría más).",
+    "most_frequent": "Most frequent category (SimpleImputer). Alias: 'mode'.",
+    "constant": "New category with the value of categorical_fill_value, default 'missing' (SimpleImputer).",
+    "none": "No imputation (one-hot encoding treats missing as one more category).",
 }
 
 ENCODINGS = {
-    "onehot": "Una columna 0/1 por categoría (OneHotEncoder).",
-    "ordinal": "Un entero por categoría, en orden alfabético o el del tipo category (OrdinalEncoder).",
-    "target": "Media del objetivo en cada categoría, con validación cruzada interna (TargetEncoder).",
+    "onehot": "One 0/1 column per category (OneHotEncoder).",
+    "ordinal": "One integer per category, in alphabetical order or that of the category dtype (OrdinalEncoder).",
+    "target": "Mean of the target in each category, with internal cross-validation (TargetEncoder).",
 }
 
 _ALIASES = {"mode": "most_frequent", None: "none", False: "none"}
@@ -83,7 +83,7 @@ _ALIASES = {"mode": "most_frequent", None: "none", False: "none"}
 def _option(value, options: dict, what: str) -> str:
     value = _ALIASES.get(value, value)
     if value not in options:
-        raise ValueError(f"{what} {value!r} no válido. Opciones: {', '.join(options)}.")
+        raise ValueError(f"Invalid {what} {value!r}. Options: {', '.join(options)}.")
     return value
 
 
@@ -127,7 +127,7 @@ def infer_column_types(
     given = list(numeric_features or []) + list(categorical_features or []) + list(ignore_features or [])
     unknown = [c for c in given if c not in X.columns]
     if unknown:
-        raise KeyError(f"Estas columnas no están en los datos: {unknown}.")
+        raise KeyError(f"These columns are not in the data: {unknown}.")
     fixed = set(given)
     num = list(numeric_features or [])
     cat = list(categorical_features or [])
@@ -166,8 +166,8 @@ def numeric_pipeline(
     seed
         Semilla para los métodos con azar (iterative, quantile).
     """
-    imputation = _option(imputation, NUMERIC_IMPUTATIONS, "Imputación numérica")
-    scaling = _option(scaling, SCALINGS, "Estandarización")
+    imputation = _option(imputation, NUMERIC_IMPUTATIONS, "numeric imputation")
+    scaling = _option(scaling, SCALINGS, "scaling")
     steps = []
     if imputation in ("mean", "median", "most_frequent", "constant"):
         extra = {"fill_value": 0 if fill_value is None else fill_value} if imputation == "constant" else {}
@@ -223,11 +223,11 @@ def categorical_pipeline(
     seed
         Semilla para ``encoding="target"``.
     """
-    imputation = _option(imputation, CATEGORICAL_IMPUTATIONS, "Imputación categórica")
+    imputation = _option(imputation, CATEGORICAL_IMPUTATIONS, "categorical imputation")
     if encoding not in ENCODINGS:
-        raise ValueError(f"Codificación {encoding!r} no válida. Opciones: {', '.join(ENCODINGS)}.")
+        raise ValueError(f"Invalid encoding {encoding!r}. Options: {', '.join(ENCODINGS)}.")
     if onehot_drop not in (None, "first", "if_binary"):
-        raise ValueError("onehot_drop debe ser 'first', 'if_binary' o None.")
+        raise ValueError("onehot_drop must be 'first', 'if_binary' or None.")
     steps = [("to_object", FunctionTransformer(_to_object, feature_names_out="one-to-one"))]
     if imputation != "none":
         extra = {"fill_value": fill_value} if imputation == "constant" else {}
@@ -300,7 +300,7 @@ def build_preprocessor(
             categorical_imputation, encoding, categorical_fill_value, onehot_drop, max_categories, seed),
             list(categorical_features)))
     if not transformers:
-        raise ValueError("No hay variables numéricas ni categóricas que preprocesar.")
+        raise ValueError("There are no numeric or categorical variables to preprocess.")
     columns = ColumnTransformer(transformers, verbose_feature_names_out=False)
     columns.set_output(transform="pandas")  # DataFrames con nombres de columna
     steps: list[tuple[str, object]] = [("columns", columns)]
@@ -480,15 +480,15 @@ def preproces_df(
         ``pipeline.transform(X_nuevo)`` o poner delante de un modelo.
     """
     if not isinstance(train, pd.DataFrame):
-        raise TypeError("train debe ser un DataFrame de pandas.")
+        raise TypeError("train must be a pandas DataFrame.")
     if test is not None and not isinstance(test, pd.DataFrame):
-        raise TypeError("test debe ser un DataFrame de pandas o None.")
+        raise TypeError("test must be a pandas DataFrame or None.")
     if target not in train.columns:
-        raise KeyError(f"La columna objetivo '{target}' no está en train. Columnas: {list(train.columns)}.")
+        raise KeyError(f"The target column '{target}' is not in train. Columns: {list(train.columns)}.")
     if train[target].isna().any():
         raise ValueError(
-            f"La columna objetivo '{target}' tiene valores perdidos en train. "
-            "Elimínalos antes, por ejemplo con df.dropna(subset=[target])."
+            f"The target column '{target}' has missing values in train. "
+            "Remove them first, for example with df.dropna(subset=[target])."
         )
 
     X_train = train.drop(columns=[target])
@@ -498,7 +498,7 @@ def preproces_df(
         y_test = test[target] if target in test.columns else None
         missing_cols = [c for c in X_train.columns if c not in X_test.columns]
         if missing_cols:
-            raise KeyError(f"Estas columnas de train no están en test: {missing_cols}.")
+            raise KeyError(f"These train columns are not in test: {missing_cols}.")
         X_test = X_test[X_train.columns]
     else:
         X_test = y_test = None
@@ -524,7 +524,7 @@ def preproces_df(
     except ValueError as exc:
         if scaling == "box-cox" and "strictly positive" in str(exc):
             raise ValueError(
-                "Box-Cox solo admite valores estrictamente positivos. Usa scaling='yeo-johnson'."
+                "Box-Cox only accepts strictly positive values. Use scaling='yeo-johnson'."
             ) from exc
         raise
     Xt_test = pipeline.transform(X_test) if X_test is not None else None  # solo TRANSFORMA test
@@ -536,16 +536,16 @@ def preproces_df(
 
 def _print_summary(numeric, categorical, ignored, pipeline, Xt_train, Xt_test) -> None:
     cols = pipeline.named_steps["columns"]
-    print(f"Numéricas ({len(numeric)}): {', '.join(numeric) or '-'}")
+    print(f"Numeric ({len(numeric)}): {', '.join(numeric) or '-'}")
     if "num" in cols.named_transformers_:
         steps = [type(s).__name__ for _, s in cols.named_transformers_["num"].steps]
-        print(f"  pasos: {' -> '.join(steps)}")
-    print(f"Categóricas ({len(categorical)}): {', '.join(categorical) or '-'}")
+        print(f"  steps: {' -> '.join(steps)}")
+    print(f"Categorical ({len(categorical)}): {', '.join(categorical) or '-'}")
     if "cat" in cols.named_transformers_:
         steps = [type(s).__name__ for n, s in cols.named_transformers_["cat"].steps if n != "to_object"]
-        print(f"  pasos: {' -> '.join(steps)}")
+        print(f"  steps: {' -> '.join(steps)}")
     if ignored:
-        print(f"Descartadas: {', '.join(ignored)}")
-    print(f"Entrenamiento: {Xt_train.shape[0]} filas x {Xt_train.shape[1]} columnas")
+        print(f"Ignored: {', '.join(ignored)}")
+    print(f"Train: {Xt_train.shape[0]} rows x {Xt_train.shape[1]} columns")
     if Xt_test is not None:
-        print(f"Test:          {Xt_test.shape[0]} filas x {Xt_test.shape[1]} columnas")
+        print(f"Test:  {Xt_test.shape[0]} rows x {Xt_test.shape[1]} columns")

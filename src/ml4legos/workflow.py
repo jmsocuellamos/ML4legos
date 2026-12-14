@@ -71,8 +71,8 @@ class _Workflow:
         """Divide en entrenamiento y prueba y monta el preprocesado. Devuelve el propio objeto."""
         if self.target not in data.columns:
             raise KeyError(
-                f"La columna objetivo '{self.target}' no está en los datos. "
-                f"Columnas disponibles: {list(data.columns)}."
+                f"The target column '{self.target}' is not in the data. "
+                f"Available columns: {list(data.columns)}."
             )
         # SUPOSICIÓN: las filas sin valor en el objetivo se descartan.
         data = data.dropna(subset=[self.target])
@@ -141,7 +141,7 @@ class _Workflow:
 
     def _check_setup(self) -> None:
         if not self._is_setup:
-            raise RuntimeError("Antes de este paso ejecuta setup(data).")
+            raise RuntimeError("Run setup(data) before this step.")
 
 
 class Classification(_Workflow):
@@ -213,7 +213,7 @@ class _Unsupervised:
 
     def _check_setup(self) -> None:
         if not self._is_setup:
-            raise RuntimeError("Antes de este paso ejecuta setup(data).")
+            raise RuntimeError("Run setup(data) before this step.")
 
 
 class Clustering(_Unsupervised):
@@ -320,19 +320,19 @@ class TimeSeries:
         """Prepara la serie y separa la prueba final. Devuelve el propio objeto."""
         if self.target not in data.columns:
             raise KeyError(
-                f"La columna objetivo '{self.target}' no está en los datos. "
-                f"Columnas disponibles: {list(data.columns)}."
+                f"The target column '{self.target}' is not in the data. "
+                f"Available columns: {list(data.columns)}."
             )
         df = data
         if self.time_column is not None:
             if self.time_column not in data.columns:
-                raise KeyError(f"La columna de tiempo '{self.time_column}' no está en los datos.")
+                raise KeyError(f"The time column '{self.time_column}' is not in the data.")
             df = data.sort_values(self.time_column).set_index(self.time_column)
         y = df[self.target]
         if y.isna().any():
-            raise ValueError("La serie tiene valores perdidos. Imputa o interpola antes de setup.")
+            raise ValueError("The series has missing values. Impute or interpolate before setup.")
         if len(y) <= 2 * self.horizon:
-            raise ValueError(f"La serie ({len(y)} observaciones) es corta para horizon={self.horizon}.")
+            raise ValueError(f"The series ({len(y)} observations) is too short for horizon={self.horizon}.")
         self.y = y
         self.y_train, self.y_test = y.iloc[: -self.horizon], y.iloc[-self.horizon:]
         self._is_setup = True
@@ -370,4 +370,4 @@ class TimeSeries:
 
     def _check_setup(self) -> None:
         if not self._is_setup:
-            raise RuntimeError("Antes de este paso ejecuta setup(data).")
+            raise RuntimeError("Run setup(data) before this step.")

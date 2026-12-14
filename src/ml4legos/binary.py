@@ -83,10 +83,10 @@ __all__ = [
 ]
 
 BINARY_WEIGHTING = {
-    "class_weight": "class_weight (1 mayoritaria, a minoritaria)",
-    "sample_weight": "sample_weight en fit (1 mayoritaria, a minoritaria)",
-    "priors": "probabilidades a priori = proporción de cada clase",
-    "none": "sin pesos (el modelo no los admite)",
+    "class_weight": "class_weight (1 for the majority class, a for the minority class)",
+    "sample_weight": "sample_weight in fit (1 for the majority class, a for the minority class)",
+    "priors": "prior probabilities = share of each class",
+    "none": "no weights (the model does not support them)",
 }
 """Formas de aplicar los pesos de clase según el modelo."""
 
@@ -137,10 +137,10 @@ def register_binary_model(
     """
     if weighting not in BINARY_WEIGHTING:
         raise ValueError(
-            f"weighting debe ser uno de {list(BINARY_WEIGHTING)}; se ha recibido {weighting!r}."
+            f"weighting must be one of {list(BINARY_WEIGHTING)}; got {weighting!r}."
         )
     if id in _MODELS and not overwrite:
-        raise ValueError(f"Ya existe el modelo '{id}'. Usa overwrite=True para reemplazarlo.")
+        raise ValueError(f"Model '{id}' already exists. Use overwrite=True to replace it.")
     _MODELS[id] = BinaryModelSpec(id, name, family, factory, weighting, weight_param)
 
 
@@ -240,7 +240,7 @@ def list_binary_models() -> pd.DataFrame:
     for mid, pkg in _OPTIONAL.items():
         if mid not in _MODELS:
             rows.append({"ID": mid, "Model": pkg, "Family": "Boosting", "Estimator": "-",
-                         "Class weights": f'no instalado: pip install "ml4legos[boosting]"'})
+                         "Class weights": f'not installed: pip install "ml4legos[boosting]"'})
     return pd.DataFrame(rows).set_index("ID")
 
 
@@ -311,9 +311,9 @@ def register_binary_metric(
 def _add_metric(multi, name, func, needs, greater_is_better, description, aliases, bounds, overwrite):
     store, alias_map = _registry(multi)
     if needs not in ("pred", "score", "proba"):
-        raise ValueError("needs debe ser 'pred', 'score' o 'proba'.")
+        raise ValueError("needs must be 'pred', 'score' or 'proba'.")
     if name in store and not overwrite:
-        raise ValueError(f"Ya existe la métrica '{name}'. Usa overwrite=True para reemplazarla.")
+        raise ValueError(f"Metric '{name}' already exists. Use overwrite=True to replace it.")
     store[name] = BinaryMetricSpec(name, func, needs, greater_is_better, description, bounds)
     for alias in (name, *aliases):
         alias_map[_key(alias)] = name
@@ -380,30 +380,30 @@ def _npv(y, p):
 
 def _register_default_metrics() -> None:
     reg = register_binary_metric
-    reg("Accuracy", skm.accuracy_score, description="Proporción de aciertos")
+    reg("Accuracy", skm.accuracy_score, description="Share of correct predictions")
     reg("Balanced Accuracy", skm.balanced_accuracy_score,
-        description="Media de sensibilidad y especificidad", aliases=("balanced_accuracy", "bacc"))
+        description="Mean of sensitivity and specificity", aliases=("balanced_accuracy", "bacc"))
     reg("Recall", lambda y, p: skm.recall_score(y, p, zero_division=0),
-        description="Sensibilidad: positivos detectados entre los positivos reales",
+        description="Sensitivity: positives detected among the actual positives",
         aliases=("sensitivity", "tpr", "sensibilidad"))
     reg("Specificity", _specificity,
-        description="Especificidad: negativos acertados entre los negativos reales",
+        description="Specificity: negatives correctly identified among the actual negatives",
         aliases=("tnr", "especificidad"))
     reg("Precision", lambda y, p: skm.precision_score(y, p, zero_division=0),
-        description="Valor predictivo positivo: aciertos entre los predichos positivos",
+        description="Positive predictive value: correct among the predicted positives",
         aliases=("ppv", "precision"))
-    reg("NPV", _npv, description="Valor predictivo negativo: aciertos entre los predichos negativos",
+    reg("NPV", _npv, description="Negative predictive value: correct among the predicted negatives",
         aliases=("vpn",))
     reg("F1", lambda y, p: skm.f1_score(y, p, zero_division=0),
-        description="Media armónica de precisión y sensibilidad", aliases=("f1_score",))
-    reg("Kappa", skm.cohen_kappa_score, description="Kappa de Cohen", bounds=(-1.0, 1.0), aliases=("cohen_kappa",))
-    reg("AUC", skm.roc_auc_score, needs="score", description="Área bajo la curva ROC",
+        description="Harmonic mean of precision and sensitivity", aliases=("f1_score",))
+    reg("Kappa", skm.cohen_kappa_score, description="Cohen's kappa", bounds=(-1.0, 1.0), aliases=("cohen_kappa",))
+    reg("AUC", skm.roc_auc_score, needs="score", description="Area under the ROC curve",
         aliases=("roc_auc", "auc_roc"))
     reg("PR-AUC", skm.average_precision_score, needs="score",
-        description="Área bajo la curva precisión-sensibilidad (average precision)",
+        description="Area under the precision-recall curve (average precision)",
         aliases=("average_precision", "ap", "auprc"))
     reg("Brier", skm.brier_score_loss, needs="proba", greater_is_better=False,
-        description="Error cuadrático medio de la probabilidad (menor es mejor)",
+        description="Mean squared error of the probability (lower is better)",
         aliases=("brier_score", "brier_score_loss"))
 
 
@@ -457,30 +457,30 @@ def _register_default_multiclass_metrics() -> None:
     def reg(name, func, needs="pred", greater=True, description="", aliases=(), bounds=(0.0, 1.0)):
         _add_metric(True, name, func, needs, greater, description, aliases, bounds, False)
 
-    reg("Accuracy", skm.accuracy_score, description="Proporción de aciertos")
+    reg("Accuracy", skm.accuracy_score, description="Share of correct predictions")
     reg("Balanced Accuracy", skm.balanced_accuracy_score,
-        description="Media de la sensibilidad de cada clase (igual a Recall macro)",
+        description="Mean of the sensitivity of each class (equal to macro Recall)",
         aliases=("balanced_accuracy", "bacc"))
     reg("Recall", lambda y, p: skm.recall_score(y, p, average="macro", zero_division=0),
-        description="Sensibilidad media de las clases (macro)",
+        description="Mean sensitivity over the classes (macro)",
         aliases=("sensitivity", "recall_macro", "sensibilidad"))
-    reg("Specificity", _m_specificity, description="Especificidad media de las clases (macro)",
+    reg("Specificity", _m_specificity, description="Mean specificity over the classes (macro)",
         aliases=("especificidad", "tnr"))
     reg("Precision", lambda y, p: skm.precision_score(y, p, average="macro", zero_division=0),
-        description="Precisión media de las clases (macro)", aliases=("precision_macro", "ppv"))
-    reg("NPV", _m_npv, description="Valor predictivo negativo medio de las clases (macro)",
+        description="Mean precision over the classes (macro)", aliases=("precision_macro", "ppv"))
+    reg("NPV", _m_npv, description="Mean negative predictive value over the classes (macro)",
         aliases=("vpn",))
     reg("F1", lambda y, p: skm.f1_score(y, p, average="macro", zero_division=0),
-        description="F1 media de las clases (macro)", aliases=("f1_macro", "f1_score"))
-    reg("Kappa", skm.cohen_kappa_score, description="Kappa de Cohen", aliases=("cohen_kappa",),
+        description="Mean F1 over the classes (macro)", aliases=("f1_macro", "f1_score"))
+    reg("Kappa", skm.cohen_kappa_score, description="Cohen's kappa", aliases=("cohen_kappa",),
         bounds=(-1.0, 1.0))
-    reg("AUC", _m_auc, needs="proba", description="Área bajo la curva ROC, uno contra el resto (macro)",
+    reg("AUC", _m_auc, needs="proba", description="Area under the ROC curve, one-vs-rest (macro)",
         aliases=("roc_auc", "roc_auc_ovr", "auc_roc"))
     reg("PR-AUC", _m_ap, needs="proba",
-        description="Área bajo la curva precisión-sensibilidad, uno contra el resto (macro)",
+        description="Area under the precision-recall curve, one-vs-rest (macro)",
         aliases=("average_precision", "ap", "auprc"))
     reg("Brier", _m_brier, needs="proba", greater=False,
-        description="Suma de errores cuadráticos de las probabilidades (menor es mejor)",
+        description="Sum of squared errors of the probabilities (lower is better)",
         aliases=("brier_score", "brier_score_loss"), bounds=(0.0, 2.0))
 
 
@@ -527,7 +527,7 @@ def _resolve_metric(name: str, multi: bool = False) -> str:
     key = _key(name)
     if key not in alias_map:
         lister = "list_multiclass_metrics()" if multi else "list_binary_metrics()"
-        raise ValueError(f"Métrica desconocida: {name!r}. Disponibles: {list(store)} (ver {lister}).")
+        raise ValueError(f"Unknown metric: {name!r}. Available: {list(store)} (see {lister}).")
     return alias_map[key]
 
 
@@ -561,7 +561,7 @@ def class_weights(y) -> dict:
     """
     counts = pd.Series(y).value_counts()
     if len(counts) < 2:
-        raise ValueError("La respuesta debe tener al menos dos niveles.")
+        raise ValueError("The response must have at least two levels.")
     return {lab: float(counts.iloc[0] / n) for lab, n in counts.items()}
 
 
@@ -583,10 +583,10 @@ def binary_class_weights(y, pos_label=None) -> dict:
     counts = pd.Series(y).value_counts()
     if len(counts) != 2:
         raise ValueError(
-            f"La respuesta debe tener exactamente dos niveles; tiene {len(counts)}: {list(counts.index)}."
+            f"The response must have exactly two levels; it has {len(counts)}: {list(counts.index)}."
         )
     if pos_label is not None and pos_label not in counts.index:
-        raise ValueError(f"pos_label={pos_label!r} no aparece en y. Niveles: {list(counts.index)}.")
+        raise ValueError(f"pos_label={pos_label!r} does not appear in y. Levels: {list(counts.index)}.")
     majority, minority = counts.index[0], counts.index[1]
     return {majority: 1.0, minority: float(counts.iloc[0] / counts.iloc[1])}
 
@@ -660,9 +660,9 @@ def _check_numeric_X(X, preprocessor):
         bad = [c for c in X.columns if not pd.api.types.is_numeric_dtype(X[c])]
         if bad or X.isna().any().any():
             raise ValueError(
-                "X tiene columnas no numéricas o valores perdidos "
-                f"({bad[:5] or 'perdidos'}). Pasa los datos preprocesados (preproces_df) o "
-                "indica preprocessor= para que se preprocesen dentro del entrenamiento."
+                "X has non-numeric columns or missing values "
+                f"({bad[:5] or 'missing'}). Pass preprocessed data (preproces_df) or "
+                "set preprocessor= so that they are preprocessed during training."
             )
 
 
@@ -670,22 +670,22 @@ def _prepare(X, y, pos_label, preprocessor, min_per_class=1, check_continuous=Tr
     X = X if isinstance(X, pd.DataFrame) else pd.DataFrame(X)
     y = pd.Series(y).reset_index(drop=True)
     if len(X) != len(y):
-        raise ValueError(f"X tiene {len(X)} filas e y tiene {len(y)}.")
+        raise ValueError(f"X has {len(X)} rows and y has {len(y)}.")
     if y.isna().any():
-        raise ValueError("La respuesta tiene valores perdidos; elimínalos antes de entrenar.")
+        raise ValueError("The response has missing values; remove them before training.")
     if y.nunique() < 2:
-        raise ValueError("La respuesta debe tener al menos dos niveles.")
+        raise ValueError("The response must have at least two levels.")
     if check_continuous and pd.api.types.is_float_dtype(y) and y.nunique() > 20:
         raise ValueError(
-            "La respuesta parece continua (más de 20 valores distintos): compare_models y cv_models "
-            "son para clasificación. Para regresión usa compare_task_models."
+            "The response looks continuous (more than 20 distinct values): compare_models and cv_models "
+            "are for classification. For regression use compare_task_models."
         )
     X = X.reset_index(drop=True)
     _check_numeric_X(X, preprocessor)
     counts = y.value_counts()
     if counts.min() < min_per_class:
         raise ValueError(
-            f"La clase menos frecuente tiene {counts.min()} casos; hacen falta al menos {min_per_class}."
+            f"The least frequent class has {counts.min()} cases; at least {min_per_class} are needed."
         )
     weights = class_weights(y)
     if len(counts) == 2:
@@ -696,7 +696,7 @@ def _prepare(X, y, pos_label, preprocessor, min_per_class=1, check_continuous=Tr
         classes = [lab for lab in counts.index if lab != pos_label] + [pos_label]
     else:
         if pos_label is not None:
-            raise ValueError("pos_label solo tiene sentido con dos clases.")
+            raise ValueError("pos_label only makes sense with two classes.")
         cat = y.astype("category")
         classes = list(cat.cat.categories)
         y01 = cat.cat.codes.to_numpy().astype(int)
@@ -720,12 +720,12 @@ def _model_ids(models, exclude=None, registry=None) -> list[str]:
         unknown = [m for m in models if m not in _MODELS_]
         if unknown:
             missing_opt = [m for m in unknown if m in _OPTIONAL_]
-            hint = (f' {missing_opt} necesitan pip install "ml4legos[boosting]".' if missing_opt else "")
-            raise ValueError(f"Modelos desconocidos: {unknown}. Disponibles: {list(_MODELS_)}.{hint}")
+            hint = (f' {missing_opt} need pip install "ml4legos[boosting]".' if missing_opt else "")
+            raise ValueError(f"Unknown models: {unknown}. Available: {list(_MODELS_)}.{hint}")
         ids = list(dict.fromkeys(models))
     ids = [m for m in ids if m not in set(exclude or [])]
     if not ids:
-        raise ValueError("La lista de modelos está vacía.")
+        raise ValueError("The list of models is empty.")
     return ids
 
 
@@ -749,8 +749,8 @@ def _defaults(multi, class_weight, chosen_metric):
     if multi:
         if class_weight:
             raise ValueError(
-                "En clasificación multiclase no se usan pesos de clase: la métrica por defecto, "
-                "Balanced Accuracy, ya da el mismo peso a todas las clases. Quita class_weight=True."
+                "Class weights are not used in multiclass classification: the default metric, "
+                "Balanced Accuracy, already gives the same weight to every class. Remove class_weight=True."
             )
         return False, chosen_metric or "Balanced Accuracy"
     return (True if class_weight is None else bool(class_weight)), chosen_metric or "Recall"
@@ -759,7 +759,7 @@ def _defaults(multi, class_weight, chosen_metric):
 def _is_regression(y: pd.Series, task: str | None) -> bool:
     if task is not None:
         if task not in ("classification", "regression"):
-            raise ValueError("task debe ser 'classification', 'regression' o None (automático).")
+            raise ValueError("task must be 'classification', 'regression' or None (automatic).")
         return task == "regression"
     if isinstance(y.dtype, pd.CategoricalDtype) or pd.api.types.is_bool_dtype(y):
         return False
@@ -842,15 +842,15 @@ def _context(X, y, task, pos_label, preprocessor, class_weight, min_per_class=1)
     if _is_regression(ys, task):
         Xd = X if isinstance(X, pd.DataFrame) else pd.DataFrame(X)
         if len(Xd) != len(ys):
-            raise ValueError(f"X tiene {len(Xd)} filas e y tiene {len(ys)}.")
+            raise ValueError(f"X has {len(Xd)} rows and y has {len(ys)}.")
         if ys.isna().any():
-            raise ValueError("La respuesta tiene valores perdidos; elimínalos antes de entrenar.")
+            raise ValueError("The response has missing values; remove them before training.")
         if not pd.api.types.is_numeric_dtype(ys):
-            raise ValueError("En regresión la respuesta debe ser numérica.")
+            raise ValueError("In regression the response must be numeric.")
         if class_weight:
-            raise ValueError("En regresión no hay pesos de clase. Quita class_weight=True.")
+            raise ValueError("There are no class weights in regression. Remove class_weight=True.")
         if pos_label is not None:
-            raise ValueError("pos_label solo tiene sentido en clasificación binaria.")
+            raise ValueError("pos_label only makes sense in binary classification.")
         Xd = Xd.reset_index(drop=True)
         _check_numeric_X(Xd, preprocessor)
         return _Ctx("regression", Xd, ys.to_numpy(dtype=float), [])
@@ -1019,7 +1019,7 @@ def compare_models(
         ``top(n)``.
     """
     if errors not in ("ignore", "raise"):
-        raise ValueError("errors debe ser 'ignore' o 'raise'.")
+        raise ValueError("errors must be 'ignore' or 'raise'.")
     ctx = _context(X, y, task, pos_label, preprocessor, class_weight)
     X, y01 = ctx.X, ctx.y
     registry = ctx.models()
@@ -1050,7 +1050,7 @@ def compare_models(
         if verbose:
             print(f"[ml4legos] {registry[0][mid].name}: {sort} = {row[sort]:.4f}")
     if not rows:
-        raise RuntimeError(f"No se ha podido entrenar ningún modelo. Errores: {failures}")
+        raise RuntimeError(f"No model could be trained. Errors: {failures}")
 
     asc = not ctx.spec(sort).greater_is_better
     table = (pd.DataFrame(rows).set_index("ID")
@@ -1263,11 +1263,11 @@ def cv_models(
     from joblib import Parallel, delayed
 
     if errors not in ("ignore", "raise"):
-        raise ValueError("errors debe ser 'ignore' o 'raise'.")
+        raise ValueError("errors must be 'ignore' or 'raise'.")
     if not 0 < confidence < 1:
-        raise ValueError("confidence debe estar entre 0 y 1.")
+        raise ValueError("confidence must be between 0 and 1.")
     if int(folds) < 2:
-        raise ValueError("folds debe ser al menos 2.")
+        raise ValueError("folds must be at least 2.")
     folds = int(folds)
     own_prep = isinstance(models, (list, tuple)) and len(models) > 0 and all(
         getattr(m, "has_preprocessor", False) for m in models)
@@ -1282,7 +1282,7 @@ def cv_models(
         for m in models:
             if hasattr(m, "unfitted") and hasattr(m, "task"):
                 if m.task != ctx.kind:
-                    raise ValueError(f"{m.name} se entrenó para un problema {m.task}; estos datos son {ctx.kind}.")
+                    raise ValueError(f"{m.name} was trained for a {m.task} problem; these data are {ctx.kind}.")
                 key = m.id if m.id not in objects else f"{m.id}_{len(objects) + 1}"
                 objects[key] = m
                 plain.append(key)
@@ -1322,7 +1322,7 @@ def cv_models(
         if verbose:
             print(f"[ml4legos] {names[mid]}: {metric} = {np.nanmean(vals):.4f}")
     if not fold_values:
-        raise RuntimeError(f"No se ha podido evaluar ningún modelo. Errores: {failures}")
+        raise RuntimeError(f"No model could be evaluated. Errors: {failures}")
 
     folds_df = pd.DataFrame(fold_values, index=[f"Fold {i}" for i in range(1, folds + 1)]).T
     folds_df.index.name = "ID"

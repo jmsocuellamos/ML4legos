@@ -107,9 +107,9 @@ def test_errors(data):
     train, test = data
     with pytest.raises(KeyError):
         preproces_df(train, test, "nope")
-    with pytest.raises(ValueError, match="no válid"):
+    with pytest.raises(ValueError, match="Invalid"):
         preproces_df(train, test, "y", scaling="zscore")
-    with pytest.raises(ValueError, match="no válid"):
+    with pytest.raises(ValueError, match="Invalid"):
         preproces_df(train, test, "y", encoding="dummy")
     with pytest.raises(KeyError):
         preproces_df(train, test.drop(columns="a"), "y")
