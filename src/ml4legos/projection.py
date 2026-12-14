@@ -61,9 +61,10 @@ from sklearn.decomposition import (
     SparsePCA,
     TruncatedSVD,
 )
-from sklearn.manifold import TSNE, Isomap, LocallyLinearEmbedding, SpectralEmbedding, trustworthiness
+from sklearn.manifold import TSNE, Isomap, LocallyLinearEmbedding, SpectralEmbedding
 from sklearn.preprocessing import MinMaxScaler, StandardScaler
 
+from ._trust import TRUST_MAX_SAMPLES, sampled_trustworthiness
 from .eda import is_factor
 from .mds import MDS_METHODS, dissimilarities, fit_mds, kruskal_label, mds_diagnostics
 
@@ -189,6 +190,7 @@ def dimred(
     seed: int | None = 42,
     n_neighbors: int = 5,
     distance: str = "euclidean",
+    trust_samples: int | None = TRUST_MAX_SAMPLES,
     **params,
 ) -> Projection:
     """Ajusta un método de reducción de la dimensión y devuelve sus resultados.
@@ -208,9 +210,9 @@ def dimred(
         escalado multidimensional, ``"cmds"`` (clásico), ``"mds"`` (métrico,
         SMACOF) y ``"nmds"`` (no métrico).
     n_components
-        Número de componentes. Por defecto: todas en PCA, Incremental PCA, Kernel
-        PCA (tantas como variables), Sparse PCA y análisis factorial; nº de
-        variables - 1 en Truncated SVD; 2 en el resto.
+        Número de componentes. Por defecto: el máximo posible, ``min(n, p)``
+        (n individuos y p variables), en PCA, Incremental PCA, Kernel PCA, Sparse
+        PCA y análisis factorial; ``min(n, p - 1)`` en Truncated SVD; 2 en el resto.
     scale
         Escalado previo: ``"standard"`` (por defecto, media 0 y DT 1, como en un
         PCA sobre la matriz de correlaciones), ``"minmax"`` o None (los datos ya
@@ -222,6 +224,10 @@ def dimred(
         Vecinos (k) para calcular la trustworthiness: proporción, entre 0 y 1, de
         vecinos de la proyección que también lo eran en los datos originales
         (penalizando más los falsos vecinos más lejanos). Ver la página de ayuda.
+    trust_samples
+        Con más individuos que este número, la trustworthiness se calcula sobre una
+        muestra aleatoria de ese tamaño (compara todos los pares de individuos y,
+        con decenas de miles, agotaría la memoria). None usa siempre todos.
     distance
         Solo MDS: disimilaridad entre individuos (``"euclidean"``,
         ``"manhattan"``, ``"cosine"``... ver ``ml4legos.mds.dissimilarities``) o
@@ -249,9 +255,14 @@ def dimred(
     elif X.isna().any().any():
         raise ValueError("La matriz de disimilaridades tiene valores perdidos.")
 
-    p = X.shape[1]
+    n, p = X.shape
     if n_components is None:
-        n_components = p if method in _DEFAULT_ALL else (p - 1 if method == "svd" else 2)
+        if method in _DEFAULT_ALL:
+            n_components = min(n, p)
+        elif method == "svd":
+            n_components = min(n, p - 1)
+        else:
+            n_components = 2
     if method == "nmf" and scale == "standard":
         warnings.warn("NMF necesita datos no negativos: se usa scale='minmax'.", stacklevel=2)
         scale = "minmax"
@@ -296,12 +307,10 @@ def dimred(
         variance, note = _variance(model, family, Z, scores_arr, comps)
 
     try:
-        k = min(n_neighbors, max(1, (len(X) - 1) // 2 - 1))
-        if precomputed:
-            t = trustworthiness(Z, scores_arr[:, :2], n_neighbors=k, metric="precomputed")
-        else:
-            t = trustworthiness(Z, scores_arr[:, :2], n_neighbors=k)
-        quality["Trustworthiness (2D)"] = float(t)
+        t = sampled_trustworthiness(Z, scores_arr[:, :2], n_neighbors=n_neighbors,
+                                    metric="precomputed" if precomputed else "euclidean",
+                                    max_samples=trust_samples, seed=seed)
+        quality["Trustworthiness (2D)"] = t
     except ValueError:
         pass
     for attr, label in [("reconstruction_error_", "Reconstruction error"), ("reconstruction_err_", "Reconstruction error"),

@@ -143,3 +143,29 @@ def test_errors(wine):
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         dimred(X, "pca", scale=None).transform(X)  # sin aviso de nombres de columnas
+
+
+def test_dimred_por_defecto_min_n_p():
+    # Más variables que individuos: por defecto min(n, p) componentes, sin error
+    rng = np.random.default_rng(0)
+    X = pd.DataFrame(rng.normal(size=(30, 200)))
+    p = dimred(X, "pca", scale=None)
+    assert p.scores.shape == (30, 30)
+    p = dimred(X, "svd", scale=None)
+    assert p.scores.shape[1] == 30
+    # Más individuos que variables: todas las variables
+    p = dimred(pd.DataFrame(rng.normal(size=(50, 4))), "pca")
+    assert p.scores.shape == (50, 4)
+
+
+def test_trustworthiness_submuestra():
+    from ml4legos._trust import sampled_trustworthiness
+
+    rng = np.random.default_rng(1)
+    X = rng.normal(size=(600, 5))
+    emb = X[:, :2]
+    total = sampled_trustworthiness(X, emb, max_samples=None)
+    muestra = sampled_trustworthiness(X, emb, max_samples=300)
+    assert abs(total - muestra) < 0.05
+    p = dimred(pd.DataFrame(X), "pca", trust_samples=300)
+    assert 0 < p.quality["Trustworthiness (2D)"] <= 1
