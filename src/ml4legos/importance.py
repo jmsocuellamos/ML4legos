@@ -1,15 +1,15 @@
-"""Importancia de las predictoras y valores de Shapley.
+"""Predictor importance and Shapley values.
 
-* ``variable_importance`` da la importancia que calcula el propio modelo
-  (coeficientes en los lineales, reducción de impureza o ganancia en los
-  árboles y sus combinaciones), agrupada en las predictoras originales.
-* ``shapley_values`` calcula los valores de Shapley (SHAP) de cada predictora
-  en cada observación con la librería ``shap``: con ``TreeExplainer`` en los
-  modelos de árboles y con el método de permutaciones, que sirve para
-  cualquier modelo, en el resto (también en las combinaciones de modelos).
+* ``variable_importance`` gives the importance computed by the model itself
+  (coefficients in linear models, impurity reduction or gain in trees and their
+  ensembles), grouped into the original predictors.
+* ``shapley_values`` computes the Shapley values (SHAP) of each predictor for
+  each observation with the ``shap`` library: with ``TreeExplainer`` for tree
+  models and with the permutation method, which works for any model, for the
+  rest (ensembles of models included).
 
-Las dos funciones trabajan con las predictoras **originales**: en un factor
-se suman las columnas *dummy* que lo representan.
+Both functions work with the **original** predictors: for a factor, the
+*dummy* columns that represent it are summed.
 """
 
 from __future__ import annotations
@@ -43,7 +43,7 @@ def _as_model(model) -> TrainedModel:
 
 
 def _variables(model: TrainedModel) -> list[str]:
-    """Predictoras originales que recibe el modelo."""
+    """Original predictors received by the model."""
     pipe = model.pipeline
     if "select" in pipe.named_steps:
         return list(pipe.named_steps["select"].columns)
@@ -56,7 +56,7 @@ def _variables(model: TrainedModel) -> list[str]:
 
 
 def _model_columns(model: TrainedModel, n_out: int | None = None) -> list[str]:
-    """Nombres de las columnas que recibe el estimador final."""
+    """Names of the columns received by the final estimator."""
     steps = model.pipeline[:-1]
     if len(steps) == 0:
         return _variables(model)
@@ -95,42 +95,42 @@ def _barh(series: pd.Series, xlabel: str, title: str, ax=None, fmt="{:.1f}"):
 
 # =========================================================================== variable_importance
 def list_importance_models(task: str = "classification") -> pd.DataFrame:
-    """Modelos del catálogo que dan una importancia propia de las predictoras.
+    """Catalogue models that provide their own predictor importance.
 
-    Son los mismos que admiten la selección por RFE (``list_selection_models``):
-    los lineales (coeficientes) y los de árboles (importancia de las variables).
+    They are the same ones that support RFE selection (``list_selection_models``):
+    linear models (coefficients) and tree models (feature importances).
 
     Parameters
     ----------
     task : {"classification", "regression"}
-        Tipo de problema.
+        Type of problem.
 
     Returns
     -------
     pandas.DataFrame
-        Una fila por modelo con ``Model``, ``Available`` (Yes/No) e ``Importance``.
+        One row per model with ``Model``, ``Available`` (Yes/No) and ``Importance``.
     """
     return list_selection_models(task).rename(columns={"RFE": "Available"})
 
 
 @dataclass
 class ImportanceResult:
-    """Resultado de ``variable_importance``.
+    """Result of ``variable_importance``.
 
     Attributes
     ----------
     table : pandas.DataFrame
-        Una fila por predictora, de la más a la menos importante: ``Importance``
-        (valor del modelo), ``Relative (%)`` (porcentaje del total),
-        ``Cumulative (%)`` y ``Columns`` (columnas del modelo que la representan).
+        One row per predictor, from most to least important: ``Importance``
+        (model value), ``Relative (%)`` (percentage of the total),
+        ``Cumulative (%)`` and ``Columns`` (model columns that represent it).
     detail : pandas.DataFrame
-        Importancia de cada columna del modelo (por ejemplo, cada *dummy* de un
-        factor); en los modelos lineales de una sola salida, también el
-        coeficiente con su signo.
+        Importance of each model column (for example, each *dummy* of a
+        factor); for single-output linear models, also the coefficient with
+        its sign.
     importance_type : str
-        Medida de importancia usada.
+        Importance measure used.
     model : TrainedModel
-        Modelo analizado.
+        Model analysed.
     """
 
     table: pd.DataFrame
@@ -139,14 +139,14 @@ class ImportanceResult:
     model: TrainedModel = field(repr=False)
 
     def plot(self, top: int | None = None, ax=None):
-        """Gráfico de barras de la importancia relativa, de mayor a menor.
+        """Bar chart of the relative importance, from largest to smallest.
 
         Parameters
         ----------
         top : int, optional
-            Número de predictoras que se dibujan (por defecto, todas).
+            Number of predictors drawn (all by default).
         ax : matplotlib.axes.Axes, optional
-            Ejes donde dibujar.
+            Axes to draw on.
 
         Returns
         -------
@@ -166,37 +166,37 @@ class ImportanceResult:
 
 
 def variable_importance(model, show: bool = True, top: int | None = None) -> ImportanceResult:
-    """Importancia de cada predictora según el propio modelo, ordenada de mayor a menor.
+    """Importance of each predictor according to the model itself, sorted from largest to smallest.
 
-    La importancia es la que da el modelo entrenado:
+    The importance is the one given by the trained model:
 
-    * modelos lineales (regresión lineal y logística, LDA, SVM lineal, RANSAC):
-      valor absoluto de los coeficientes, que son comparables porque el
-      preprocesado estandariza las numéricas (en multiclase, suma sobre las
-      clases);
-    * árboles, bosques y *boosting*: importancia de las variables
-      (``feature_importances_``): reducción total de la impureza o ganancia de
-      las divisiones que usan cada predictora.
+    * linear models (linear and logistic regression, LDA, linear SVM, RANSAC):
+      absolute value of the coefficients, which are comparable because the
+      preprocessing standardises the numeric variables (in multiclass, summed
+      over the classes);
+    * trees, forests and *boosting*: feature importances
+      (``feature_importances_``): total impurity reduction or gain of the
+      splits that use each predictor.
 
-    En un factor se suma la importancia de sus columnas *dummy*. Los modelos
-    sin importancia propia (K vecinos, SVM con núcleo radial, QDA, Naive
-    Bayes, HGB) y las combinaciones de modelos no la tienen: para ellos se usan
-    los valores de Shapley (``shapley_values``).
+    For a factor, the importance of its *dummy* columns is summed. Models
+    without their own importance (K neighbours, SVM with radial kernel, QDA,
+    Naive Bayes, HGB) and ensembles of models do not have it: for them, use
+    Shapley values (``shapley_values``).
 
     Parameters
     ----------
     model : TrainedModel, OptimizationResult or SelectionResult
-        Modelo entrenado (``model_train``), optimizado (``optimize_model``) o
-        con las predictoras seleccionadas (``variable_selection``).
+        Trained model (``model_train``), optimised model (``optimize_model``) or
+        model with the selected predictors (``variable_selection``).
     show : bool
-        Mostrar la tabla y el gráfico.
+        Show the table and the plot.
     top : int, optional
-        Número de predictoras del gráfico (por defecto, todas).
+        Number of predictors in the plot (all by default).
 
     Returns
     -------
     ImportanceResult
-        Con ``table``, ``detail`` y ``plot()``.
+        With ``table``, ``detail`` and ``plot()``.
     """
     model = _as_model(model)
     task = "regression" if model.task == "regression" else "classification"
@@ -256,23 +256,22 @@ def _is_tree(est) -> bool:
 
 
 def list_shap_models(task: str = "classification") -> pd.DataFrame:
-    """Cómo calcula ``shapley_values`` los valores de Shapley en cada modelo del catálogo.
+    """How ``shapley_values`` computes the Shapley values for each catalogue model.
 
-    Se pueden calcular en **todos** los modelos: en los de árboles con
-    ``TreeExplainer`` (exacto y rápido) y en el resto con el método de
-    permutaciones (aproximado y más lento), que solo necesita las predicciones
-    del modelo. También en las combinaciones de modelos (votación, stacking),
-    con permutaciones.
+    They can be computed for **every** model: for tree models with
+    ``TreeExplainer`` (exact and fast) and for the rest with the permutation
+    method (approximate and slower), which only needs the model's predictions.
+    Also for ensembles of models (voting, stacking), with permutations.
 
     Parameters
     ----------
     task : {"classification", "regression"}
-        Tipo de problema.
+        Type of problem.
 
     Returns
     -------
     pandas.DataFrame
-        Una fila por modelo con ``Model``, ``Explainer`` y ``Output`` (qué se explica).
+        One row per model with ``Model``, ``Explainer`` and ``Output`` (what is explained).
     """
     if task not in ("classification", "regression"):
         raise ValueError("task must be 'classification' or 'regression'.")
@@ -298,7 +297,7 @@ def list_shap_models(task: str = "classification") -> pd.DataFrame:
 
 
 class _Encoder:
-    """Pasa las predictoras originales a una matriz numérica (los factores a códigos) y al revés."""
+    """Convert the original predictors to a numeric matrix (factors to codes) and back."""
 
     def __init__(self, X: pd.DataFrame):
         self.columns = list(X.columns)
@@ -336,28 +335,27 @@ class _Encoder:
 
 @dataclass
 class ShapResult:
-    """Resultado de ``shapley_values``.
+    """Result of ``shapley_values``.
 
     Attributes
     ----------
     values : pandas.DataFrame
-        Valor de Shapley de cada predictora (columnas) en cada observación
-        analizada (filas), para la salida mostrada (``output``).
+        Shapley value of each predictor (columns) for each analysed
+        observation (rows), for the output shown (``output``).
     data : pandas.DataFrame
-        Valores de las predictoras de esas observaciones.
+        Predictor values of those observations.
     base_value : float
-        Valor medio de la salida del modelo en los datos de referencia: la
-        predicción de cada observación es ``base_value`` más la suma de sus
-        valores de Shapley.
+        Mean value of the model output on the background data: the prediction
+        for each observation is ``base_value`` plus the sum of its Shapley values.
     importance : pandas.DataFrame
-        Media del valor absoluto de Shapley de cada predictora (y su porcentaje),
-        de mayor a menor.
+        Mean absolute Shapley value of each predictor (and its percentage),
+        from largest to smallest.
     output : str
-        Qué se explica (probabilidad de una clase, predicción...).
+        What is explained (probability of a class, prediction...).
     explainer : str
-        ``"tree"`` o ``"permutation"``.
+        ``"tree"`` or ``"permutation"``.
     all_values : dict
-        En multiclase, los valores de cada clase (clase -> DataFrame).
+        In multiclass, the values of each class (class -> DataFrame).
     """
 
     values: pd.DataFrame
@@ -375,14 +373,14 @@ class ShapResult:
         return order[:top] if top else order
 
     def plot_importance(self, top: int | None = None, ax=None):
-        """Barras con la media del valor absoluto de Shapley de cada predictora, de mayor a menor.
+        """Bars with the mean absolute Shapley value of each predictor, from largest to smallest.
 
         Parameters
         ----------
         top : int, optional
-            Número de predictoras que se dibujan.
+            Number of predictors drawn.
         ax : matplotlib.axes.Axes, optional
-            Ejes donde dibujar.
+            Axes to draw on.
 
         Returns
         -------
@@ -395,21 +393,21 @@ class ShapResult:
                      f"SHAP importance: {self.model.name}", ax, fmt="{:.4g}")
 
     def plot_summary(self, top: int | None = None, class_=None, ax=None):
-        """Valores de Shapley de cada observación (gráfico de enjambre).
+        """Shapley values of each observation (beeswarm plot).
 
-        Cada punto es una observación: su posición horizontal es el valor de
-        Shapley (cuánto sube o baja la salida del modelo esa predictora) y el
-        color, el valor de la predictora (claro = bajo, oscuro = alto; gris en
-        los factores). Las predictoras se ordenan de más a menos importante.
+        Each point is an observation: its horizontal position is the Shapley
+        value (how much that predictor raises or lowers the model output) and
+        the colour, the value of the predictor (light = low, dark = high; grey
+        for factors). Predictors are sorted from most to least important.
 
         Parameters
         ----------
         top : int, optional
-            Número de predictoras que se dibujan.
+            Number of predictors drawn.
         class_ : optional
-            En multiclase, clase que se dibuja (por defecto, la de ``values``).
+            In multiclass, class drawn (by default, that of ``values``).
         ax : matplotlib.axes.Axes, optional
-            Ejes donde dibujar.
+            Axes to draw on.
 
         Returns
         -------
@@ -452,19 +450,19 @@ class ShapResult:
         return fig
 
     def plot_dependence(self, predictor: str, class_=None, ax=None):
-        """Valor de Shapley de una predictora frente a su valor.
+        """Shapley value of a predictor against its value.
 
-        En el eje x, el valor de la predictora; en el y, su valor de Shapley. En
-        los factores, un diagrama de cajas por nivel (con la media como punto).
+        On the x axis, the value of the predictor; on the y axis, its Shapley
+        value. For factors, a box plot per level (with the mean as a point).
 
         Parameters
         ----------
         predictor : str
-            Predictora.
+            Predictor.
         class_ : optional
-            En multiclase, clase que se dibuja.
+            In multiclass, class drawn.
         ax : matplotlib.axes.Axes, optional
-            Ejes donde dibujar.
+            Axes to draw on.
 
         Returns
         -------
@@ -497,23 +495,23 @@ class ShapResult:
         return fig
 
     def plot_observation(self, i: int = 0, class_=None, top: int | None = None, ax=None):
-        """Contribución de cada predictora a la predicción de una observación.
+        """Contribution of each predictor to the prediction for one observation.
 
-        Barras horizontales con el valor de Shapley de cada predictora en la
-        observación ``i`` (posición en ``values``): oscuras las que suben la
-        salida del modelo y claras las que la bajan. El título da el valor base
-        y la predicción (valor base + suma de las contribuciones).
+        Horizontal bars with the Shapley value of each predictor for observation
+        ``i`` (position in ``values``): dark those that raise the model output
+        and light those that lower it. The title gives the base value and the
+        prediction (base value + sum of the contributions).
 
         Parameters
         ----------
         i : int
-            Posición de la observación en ``values``.
+            Position of the observation in ``values``.
         class_ : optional
-            En multiclase, clase que se dibuja.
+            In multiclass, class drawn.
         top : int, optional
-            Número de predictoras (las de mayor contribución en valor absoluto).
+            Number of predictors (those with the largest absolute contribution).
         ax : matplotlib.axes.Axes, optional
-            Ejes donde dibujar.
+            Axes to draw on.
 
         Returns
         -------
@@ -564,14 +562,14 @@ class ShapResult:
 
 
 def _gather_model(model, Xs, bg, variables):
-    """Versión rápida del modelo para el método de permutaciones.
+    """Fast version of the model for the permutation method.
 
-    Si el preprocesado trata cada predictora por separado (imputación,
-    estandarización y codificación columna a columna), mezclar predictoras de
-    dos observaciones y preprocesar es lo mismo que mezclar sus columnas ya
-    preprocesadas. Entonces se preprocesan una sola vez la muestra y los datos
-    de referencia, y cada predictora se codifica como el número de fila de la
-    que se toma. Devuelve None si no se cumple (se usa entonces el pipeline).
+    If the preprocessing treats each predictor separately (column-wise
+    imputation, standardisation and encoding), mixing the predictors of two
+    observations and then preprocessing is the same as mixing their already
+    preprocessed columns. The sample and the background data are then
+    preprocessed only once, and each predictor is encoded as the row number it
+    is taken from. Returns None if that does not hold (the pipeline is used then).
     """
     pipe, est = model.pipeline, model.estimator
     steps = pipe[:-1]
@@ -630,61 +628,57 @@ def shapley_values(
     show: bool = True,
     top: int | None = None,
 ) -> ShapResult:
-    """Valores de Shapley (SHAP) de cada predictora con la librería ``shap``.
+    """Shapley values (SHAP) of each predictor with the ``shap`` library.
 
-    El valor de Shapley de una predictora en una observación es lo que esa
-    predictora suma o resta a la salida del modelo (probabilidad de una clase o
-    predicción) respecto a la salida media: la predicción de la observación es
-    el valor base más la suma de los valores de todas sus predictoras.
+    The Shapley value of a predictor for an observation is what that predictor
+    adds to or subtracts from the model output (probability of a class or
+    prediction) relative to the mean output: the prediction for the observation
+    is the base value plus the sum of the values of all its predictors.
 
-    Se pueden calcular para **todos** los modelos (``list_shap_models``):
+    They can be computed for **every** model (``list_shap_models``):
 
-    * árboles, bosques y *boosting* (incluido HGB): ``shap.TreeExplainer``,
-      exacto y rápido, sobre las columnas del modelo; en un factor se suman
-      los valores de sus columnas *dummy*;
-    * el resto (lineales, LDA, QDA, Naive Bayes, K vecinos, SVM, AdaBoost) y
-      las combinaciones de modelos: método de permutaciones
-      (``shap.PermutationExplainer``), que solo usa las predicciones del
-      modelo y trabaja directamente con las predictoras originales; es
-      aproximado y más lento.
+    * trees, forests and *boosting* (HGB included): ``shap.TreeExplainer``,
+      exact and fast, on the model columns; for a factor the values of its
+      *dummy* columns are summed;
+    * the rest (linear, LDA, QDA, Naive Bayes, K neighbours, SVM, AdaBoost) and
+      ensembles of models: permutation method (``shap.PermutationExplainer``),
+      which only uses the model's predictions and works directly with the
+      original predictors; it is approximate and slower.
 
-    En clasificación se explica la probabilidad de la clase positiva (binaria)
-    o de cada clase (multiclase); si el modelo no da probabilidades (SVM), su
-    función de decisión. En regresión, la predicción.
+    In classification, the probability of the positive class (binary) or of
+    each class (multiclass) is explained; if the model does not give
+    probabilities (SVM), its decision function. In regression, the prediction.
 
     Parameters
     ----------
     model : TrainedModel, OptimizationResult or SelectionResult
-        Modelo entrenado (también combinaciones de ``model_ensemble``).
+        Trained model (ensembles from ``model_ensemble`` too).
     X : pandas.DataFrame
-        Observaciones que se explican, sin preprocesar (por ejemplo, la muestra
-        de test). Si tiene más de ``n_samples`` filas, se toma una muestra.
+        Observations to explain, unpreprocessed (for example, the test sample).
+        If it has more than ``n_samples`` rows, a sample is taken.
     n_samples : int or None
-        Observaciones que se explican (None = todas).
+        Observations explained (None = all).
     background : int or pandas.DataFrame
-        Datos de referencia con los que se "quita" una predictora: un número de
-        filas que se toman de ``X`` o un DataFrame (por ejemplo, una muestra del
-        entrenamiento).
+        Background data used to "remove" a predictor: a number of rows taken
+        from ``X`` or a DataFrame (for example, a sample of the training data).
     class_ : optional
-        En multiclase, clase que se muestra (por defecto, la primera); se
-        calculan todas.
+        In multiclass, class shown (by default, the first); all are computed.
     seed : int, default 42
-        Semilla de las muestras y de las permutaciones.
+        Seed of the samples and permutations.
     max_evals : int or "auto"
-        Solo permutaciones: evaluaciones del modelo por observación. Con
-        ``"auto"``, ``10 (2p + 1)`` (diez permutaciones de las ``p``
-        predictoras, recorridas en los dos sentidos); más evaluaciones dan
-        valores más precisos y más lentos.
+        Permutations only: model evaluations per observation. With ``"auto"``,
+        ``10 (2p + 1)`` (ten permutations of the ``p`` predictors, traversed in
+        both directions); more evaluations give more precise and slower values.
     show : bool
-        Mostrar la tabla y los gráficos de importancia y de enjambre.
+        Show the table and the importance and beeswarm plots.
     top : int, optional
-        Número de predictoras de los gráficos.
+        Number of predictors in the plots.
 
     Returns
     -------
     ShapResult
-        Con ``values``, ``data``, ``base_value``, ``importance``,
-        ``plot_importance()``, ``plot_summary()``, ``plot_dependence()`` y
+        With ``values``, ``data``, ``base_value``, ``importance``,
+        ``plot_importance()``, ``plot_summary()``, ``plot_dependence()`` and
         ``plot_observation()``.
     """
     try:

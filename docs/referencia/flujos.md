@@ -1,6 +1,6 @@
-# Flujos por tarea
+# Task workflows
 
-Clases que encadenan división, preprocesado y comparación de modelos para cada tarea. Módulo `ml4legos.workflow`.
+Classes that chain splitting, preprocessing and model comparison for each task. Module `ml4legos.workflow`.
 
 ::: ml4legos.workflow.Classification
 

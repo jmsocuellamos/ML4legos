@@ -1,5 +1,5 @@
-# Series temporales
+# Time series
 
-Predicción de series univariantes con validación por ventana creciente. Módulo `ml4legos.timeseries`.
+Forecasting of univariate series with expanding-window validation. Module `ml4legos.timeseries`.
 
 ::: ml4legos.timeseries

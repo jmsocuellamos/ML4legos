@@ -1,87 +1,87 @@
-# Patrones de predicción
+# Prediction patterns
 
-Módulo `ml4legos.profiles`. Dos gráficos de radar para ver **cómo son los sujetos** a los que el modelo da
-cada predicción:
+Module `ml4legos.profiles`. Two radar charts to see **what the subjects look like** to whom the model gives
+each prediction:
 
-- `predict_pattern`: el **patrón** de cada grupo de predicción. Un radar por grupo con el perfil mediano de
-  los sujetos de test que caen en él, y barras con los factores.
-- `predict_subject`: el perfil de **sujetos concretos** de test (al azar o elegidos), con su predicción y
-  el grupo en el que caen, para compararlos con el patrón de ese grupo.
+- `predict_pattern`: the **pattern** of each prediction group. One radar per group with the median profile of
+  the test subjects that fall into it, and bars for the factors.
+- `predict_subject`: the profile of **specific** test **subjects** (random or chosen), with their prediction and
+  the group they fall into, to compare them with the pattern of that group.
 
-Sirven para cualquier modelo (simples, optimizados, con predictoras seleccionadas y combinaciones),
-porque solo usan sus predicciones, y trabajan con las predictoras originales sin preprocesar.
+They work with any model (simple, tuned, with selected predictors and ensembles),
+because they only use its predictions, and they work with the original, unpreprocessed predictors.
 
-Con el modelo que devuelve [`variable_selection`](seleccion.md) (el resultado o su `.model`) solo se
-muestran las **predictoras seleccionadas**, y el título indica cuántas son. Así se pueden comparar los
-patrones del modelo con todas las predictoras y con las seleccionadas:
+With the model returned by [`variable_selection`](seleccion.md) (the result or its `.model`) only the
+**selected predictors** are shown, and the title says how many there are. This way the
+patterns of the model with all the predictors and with the selected ones can be compared:
 
 ```python
-sel = variable_selection(modelo_opt, X_tr, y_tr)
-predict_pattern(sel, X_te, X_tr)                    # radares solo con las seleccionadas
-predict_subject(sel, X_te, X_tr, n=9, y_test=y_te)  # mismos sujetos (misma semilla) que con modelo_opt
+sel = variable_selection(tuned_model, X_tr, y_tr)
+predict_pattern(sel, X_te, X_tr)                    # radars with the selected predictors only
+predict_subject(sel, X_te, X_tr, n=9, y_test=y_te)  # same subjects (same seed) as with tuned_model
 ```
 
 ```python
 from ml4legos import predict_pattern, predict_subject
 
-# patrón: un radar por grupo de predicción (rejilla de 2 columnas)
-pat = predict_pattern(modelo, X_te, X_tr)          # en regresión, añadir y_train=y_tr
-pat.groups                                         # sujetos de test en cada grupo
-pat.numeric                                        # percentil mediano de cada numérica en cada grupo
-pat.factors                                        # % de sujetos de cada grupo con cada nivel
+# pattern: one radar per prediction group (2-column grid)
+pat = predict_pattern(model, X_te, X_tr)           # in regression, add y_train=y_tr
+pat.groups                                         # test subjects in each group
+pat.numeric                                        # median percentile of each numeric predictor in each group
+pat.factors                                        # % of subjects in each group with each level
 pat.plot()
 
-# sujetos: 9 sujetos de test al azar (rejilla de 3 columnas)
-suj = predict_subject(modelo, X_te, X_tr, n=9, y_test=y_te)
-suj = predict_subject(modelo, X_te, X_tr, subjects=[12, 345, 1020], y_test=y_te)  # sujetos elegidos
-suj.subjects                                       # predicción, grupo y observado de cada sujeto
-suj.percentiles                                    # percentil de cada numérica en cada sujeto
+# subjects: 9 random test subjects (3-column grid)
+subj = predict_subject(model, X_te, X_tr, n=9, y_test=y_te)
+subj = predict_subject(model, X_te, X_tr, subjects=[12, 345, 1020], y_test=y_te)  # chosen subjects
+subj.subjects                                      # prediction, group and observed value of each subject
+subj.percentiles                                   # percentile of each numeric predictor in each subject
 ```
 
-## Fundamento
+## Background
 
-### Grupos de predicción
+### Prediction groups
 
-Los sujetos de test se reparten en grupos según lo que predice el modelo:
+The test subjects are split into groups according to what the model predicts:
 
-| Problema | Grupos |
+| Problem | Groups |
 |---|---|
-| Clasificación binaria | Cuatro tramos de la probabilidad de la clase positiva: [0, 0.25), [0.25, 0.5), [0.5, 0.75) y [0.75, 1] |
-| Multiclase | La clase predicha |
-| Regresión | Los cuartiles de la respuesta de entrenamiento (`y_train`); sin ella, los de las predicciones en `X_train` |
+| Binary classification | Four bands of the probability of the positive class: [0, 0.25), [0.25, 0.5), [0.5, 0.75) and [0.75, 1] |
+| Multiclass | The predicted class |
+| Regression | The quartiles of the training response (`y_train`); without it, those of the predictions on `X_train` |
 
-Con `bins` se pueden dar otros límites (de probabilidad o de predicción). Los grupos sin ningún sujeto de
-test no se dibujan.
+Other limits (of probability or prediction) can be given with `bins`. Groups with no test
+subjects are not drawn.
 
-### Ejes del radar: percentiles
+### Radar axes: percentiles
 
-Las predictoras tienen escalas muy distintas, así que cada eje del radar es el **percentil** del valor
-respecto a la muestra de **entrenamiento** (0-100). Un valor en el percentil 80 es mayor que el 80 % de los
-valores con los que aprendió el modelo. El centro del radar es el mínimo y el borde, el máximo; el
-percentil 50 (la mediana de entrenamiento) es el perfil "típico".
+The predictors have very different scales, so each axis of the radar is the **percentile** of the value
+with respect to the **training** sample (0-100). A value at the 80th percentile is larger than 80 % of the
+values the model learned from. The centre of the radar is the minimum and the edge, the maximum; the
+50th percentile (the training median) is the "typical" profile.
 
-En `predict_pattern` la línea de cada grupo es la **mediana** de los percentiles de sus sujetos
-(`stat="mean"` usa la media). La mediana es más robusta frente a sujetos extremos.
+In `predict_pattern` the line of each group is the **median** of the percentiles of its subjects
+(`stat="mean"` uses the mean). The median is more robust to extreme subjects.
 
-### Factores
+### Factors
 
-Un factor codificado 0-1 no se lee bien en un radar: su "percentil" solo toma dos valores. Por eso los
-factores se muestran aparte:
+A factor coded 0-1 does not read well on a radar: its "percentile" only takes two values. That is why
+factors are shown separately:
 
-- en `predict_pattern`, en barras con el **porcentaje de sujetos** del grupo con cada nivel (en un factor
-  de dos niveles solo se muestra el segundo, por ejemplo `hypertension = 1`);
-- en `predict_subject`, escritos debajo del radar de cada sujeto (`gender = Male`, ...).
+- in `predict_pattern`, as bars with the **percentage of subjects** in the group with each level (for a two-level
+  factor only the second one is shown, for example `hypertension = 1`);
+- in `predict_subject`, written below the radar of each subject (`gender = Male`, ...).
 
-### Cómo leer los gráficos
+### How to read the plots
 
-- Comparando los radares de `predict_pattern` se ve qué predictoras **separan** los grupos: las que cambian
-  mucho de un grupo a otro son las que el modelo asocia con la predicción. Es una lectura descriptiva y
-  complementa a la [importancia y los valores de Shapley](importancia.md).
-- En `predict_subject`, un sujeto cuyo perfil se parece poco al patrón de su grupo es un caso atípico para
-  el modelo; si además el valor observado no coincide con la predicción, merece revisarse.
-- Con pocas predictoras numéricas el radar es un polígono sencillo (con tres, un triángulo).
+- Comparing the radars of `predict_pattern` shows which predictors **separate** the groups: those that change
+  a lot from one group to another are the ones the model associates with the prediction. It is a descriptive reading and
+  complements the [importance and Shapley values](importancia.md).
+- In `predict_subject`, a subject whose profile is quite unlike the pattern of its group is an unusual case for
+  the model; if the observed value also differs from the prediction, it deserves a closer look.
+- With few numeric predictors the radar is a simple polygon (with three, a triangle).
 
-## Referencia
+## Reference
 
 ::: ml4legos.profiles.predict_pattern
 

@@ -1,8 +1,8 @@
-"""Clustering: catálogo de modelos, comparación y elección del número de grupos.
+"""Clustering: model catalogue, comparison and choice of the number of clusters.
 
-Las métricas son internas (no necesitan etiquetas reales): silueta,
-Calinski-Harabasz y Davies-Bouldin. Si se pasan etiquetas reales ``y``, se
-añaden el índice de Rand ajustado (ARI) y la información mutua normalizada (NMI).
+The metrics are internal (they do not need true labels): silhouette,
+Calinski-Harabasz and Davies-Bouldin. If true labels ``y`` are given, the
+adjusted Rand index (ARI) and the normalised mutual information (NMI) are added.
 """
 
 from __future__ import annotations
@@ -49,7 +49,7 @@ register_model("hdbscan", "HDBSCAN", lambda s, k: HDBSCAN(), _t)
 
 
 def _fit_labels(pipe: Pipeline, X) -> np.ndarray:
-    """Ajusta el pipeline y devuelve las etiquetas de grupo."""
+    """Fit the pipeline and return the cluster labels."""
     if hasattr(pipe, "fit_predict"):
         try:
             return np.asarray(pipe.fit_predict(X))
@@ -63,17 +63,17 @@ def _fit_labels(pipe: Pipeline, X) -> np.ndarray:
 
 
 def _transformed(pipe: Pipeline, X) -> np.ndarray:
-    """Datos tal como los ve el modelo (después del preprocesado)."""
+    """Data as the model sees them (after preprocessing)."""
     if len(pipe.steps) > 1:
         return np.asarray(pipe[:-1].transform(X))
     return np.asarray(X, dtype=float)
 
 
 def cluster_metrics(X_model, labels, y=None) -> dict[str, float]:
-    """Métricas de calidad de una partición. ``X_model`` son los datos ya preprocesados.
+    """Quality metrics of a partition. ``X_model`` is the already preprocessed data.
 
-    Los puntos marcados como ruido (etiqueta -1, en DBSCAN y HDBSCAN) se excluyen.
-    Con menos de dos grupos las métricas internas quedan como NaN.
+    Points marked as noise (label -1, in DBSCAN and HDBSCAN) are excluded.
+    With fewer than two clusters the internal metrics are NaN.
     """
     labels = np.asarray(labels)
     mask = labels != -1
@@ -105,23 +105,23 @@ def compare_clusterings(
     errors: str = "ignore",
     verbose: bool = False,
 ) -> Leaderboard:
-    """Ajusta cada modelo de clustering del catálogo y los ordena por una métrica.
+    """Fit each clustering model in the catalogue and sort them by a metric.
 
     Parameters
     ----------
     X
-        Datos (sin variable objetivo).
+        Data (without target variable).
     preprocessor
-        Transformador que se pone delante de cada modelo (por ejemplo
-        ``make_preprocessor(X)``). Recomendable: el clustering es sensible a la escala.
+        Transformer placed in front of each model (for example
+        ``make_preprocessor(X)``). Recommended: clustering is sensitive to scale.
     n_clusters
-        Número de grupos para los modelos que lo necesitan (DBSCAN y HDBSCAN lo ignoran).
+        Number of clusters for the models that need it (DBSCAN and HDBSCAN ignore it).
     y
-        Etiquetas reales opcionales, solo para evaluar (ARI, NMI); no se usan al ajustar.
+        Optional true labels, only for evaluation (ARI, NMI); not used for fitting.
     sort
-        "Silhouette", "Calinski-Harabasz", "Davies-Bouldin" o, con ``y``, "ARI" / "NMI".
+        "Silhouette", "Calinski-Harabasz", "Davies-Bouldin" or, with ``y``, "ARI" / "NMI".
     n_select
-        Cuántos de los mejores pipelines se devuelven (ya ajustados con ``X``).
+        How many of the best pipelines are returned (already fitted on ``X``).
     """
     if errors not in ("ignore", "raise"):
         raise ValueError("errors must be 'ignore' or 'raise'.")
@@ -175,10 +175,10 @@ def choose_k(
     model: str = "kmeans",
     seed: int | None = 42,
 ) -> pd.DataFrame:
-    """Prueba varios números de grupos con un modelo y devuelve las métricas por k.
+    """Try several numbers of clusters with one model and return the metrics per k.
 
-    Para K-Means incluye también la inercia (método del codo). Usa la tabla para
-    elegir k: silueta alta, Calinski-Harabasz alto, Davies-Bouldin bajo.
+    For K-Means it also includes the inertia (elbow method). Use the table to
+    choose k: high silhouette, high Calinski-Harabasz, low Davies-Bouldin.
     """
     spec = get_models(TASK).get(model)
     if spec is None:
@@ -200,7 +200,7 @@ def choose_k(
 
 
 def cluster_profile(X: pd.DataFrame, labels) -> pd.DataFrame:
-    """Media de cada variable numérica por grupo, con el tamaño de cada grupo."""
+    """Mean of each numeric variable per cluster, with the size of each cluster."""
     df = X.select_dtypes("number").copy()
     df["Cluster"] = np.asarray(labels)
     profile = df.groupby("Cluster").mean()

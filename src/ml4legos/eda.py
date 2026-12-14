@@ -1,16 +1,14 @@
-"""Análisis exploratorio (EDA) de un DataFrame respecto de su variable objetivo.
+"""Exploratory data analysis (EDA) of a DataFrame with respect to its target variable.
 
-La función principal es ``dea_df``. Los tipos de las columnas deben estar
-asignados ANTES de llamarla:
+The main function is ``dea_df``. The column types must be set BEFORE calling it:
 
-- variable numérica: dtype numérico (int o float);
-- factor: dtype ``category``, ``object``, ``string`` o ``bool``.
+- numeric variable: numeric dtype (int or float);
+- factor: dtype ``category``, ``object``, ``string`` or ``bool``.
 
-Por ejemplo, una variable 0/1 que es un factor se convierte con
+For example, a 0/1 variable that is a factor is converted with
 ``df["x"] = df["x"].astype("category")``.
 
-Los títulos de tablas y gráficos están en inglés y usan los nombres de las
-columnas del DataFrame.
+Table and plot titles are in English and use the DataFrame's column names.
 """
 
 from __future__ import annotations
@@ -30,7 +28,7 @@ _MAX_POINTS = 5000
 
 # --------------------------------------------------------------------------- formato
 def _fmt(v: float) -> str:
-    """Número legible: miles con separador, el resto con 3-4 cifras significativas."""
+    """Readable number: thousands with separator, the rest with 3-4 significant digits."""
     if pd.isna(v):
         return "NA"
     return f"{v:,.0f}" if abs(v) >= 1000 else f"{v:.4g}"
@@ -41,14 +39,14 @@ def _fmt_p(p: float) -> str:
 
 
 def _round(table: pd.DataFrame, digits: int = 4) -> pd.DataFrame:
-    """Redondea salvo los p-valores, que se dejan completos para no mostrar 0.0."""
+    """Round everything except p-values, which are left in full so as not to show 0.0."""
     cols = [c for c in table.columns if c != "p-value"]
     return table.round({c: digits for c in cols})
 
 
 # --------------------------------------------------------------------------- tipos
 def is_factor(s: pd.Series) -> bool:
-    """True si la columna se trata como factor (categórica)."""
+    """True if the column is treated as a factor (categorical)."""
     return (
         isinstance(s.dtype, pd.CategoricalDtype)
         or pd.api.types.is_object_dtype(s)
@@ -58,7 +56,7 @@ def is_factor(s: pd.Series) -> bool:
 
 
 def is_numeric(s: pd.Series) -> bool:
-    """True si la columna se trata como variable numérica."""
+    """True if the column is treated as a numeric variable."""
     return pd.api.types.is_numeric_dtype(s) and not pd.api.types.is_bool_dtype(s)
 
 
@@ -71,7 +69,7 @@ def _kind(s: pd.Series) -> str:
 
 
 def _levels(s: pd.Series) -> list:
-    """Niveles del factor en su orden (el de la categoría si lo tiene)."""
+    """Levels of the factor in their order (that of the category, if any)."""
     if isinstance(s.dtype, pd.CategoricalDtype):
         return [c for c in s.cat.categories if (s == c).any()]
     return sorted(s.dropna().unique(), key=str)
@@ -80,7 +78,7 @@ def _levels(s: pd.Series) -> list:
 # --------------------------------------------------------------------------- informe
 @dataclass
 class Relation:
-    """Resultado del análisis de una predictora frente al objetivo."""
+    """Result of analysing one predictor against the target."""
 
     predictor: str
     kind: str  # "numeric-numeric", "numeric-factor" o "factor-factor"
@@ -91,7 +89,7 @@ class Relation:
 
 @dataclass
 class EDAReport:
-    """Resultado de ``dea_df``: tablas, contrastes y figuras de cada apartado."""
+    """Result of ``dea_df``: tables, tests and figures for each section."""
 
     target: str
     target_type: str
@@ -482,57 +480,56 @@ def dea_df(
     plots: bool = True,
     show: bool = True,
 ) -> EDAReport:
-    """Análisis descriptivo del DataFrame respecto de la variable objetivo.
+    """Descriptive analysis of the DataFrame with respect to the target variable.
 
-    La salida tiene tres apartados:
+    The output has three sections:
 
-    1. **Target analysis**: si el objetivo es un factor, tabla de frecuencias y
-       porcentajes (con los valores perdidos) y gráfico de barras; si es numérico,
-       resumen (media, mediana, desviación típica, cuartiles, asimetría...) y
-       gráfico combinado de histograma y diagrama de cajas.
-    2. **Missing values analysis**: número y porcentaje de valores perdidos en cada
-       predictora, respecto del total de filas.
-    3. **Relational analysis**: el objetivo frente a cada predictora:
+    1. **Target analysis**: if the target is a factor, frequency and percentage
+       table (including missing values) and bar chart; if it is numeric, summary
+       (mean, median, standard deviation, quartiles, skewness...) and combined
+       histogram and box plot.
+    2. **Missing values analysis**: number and percentage of missing values in
+       each predictor, relative to the total number of rows.
+    3. **Relational analysis**: the target against each predictor:
 
-       - numérica vs numérica: correlaciones de Pearson y Spearman y diagrama de
-         dispersión (predictora en el eje x, objetivo en el eje y) con la recta
-         de regresión;
-       - numérica vs factor: medias y desviaciones típicas por nivel, ANOVA y
-         Kruskal-Wallis, gráfico de medias ± desviación típica y de cajas;
-       - factor vs factor: tabla de contingencia con porcentajes por fila, test
-         ji-cuadrado con la V de Cramer, gráfico de barras apiladas al 100 % y
-         mapa de calor de la tabla en tonos azules (% dentro de cada nivel de la predictora).
+       - numeric vs numeric: Pearson and Spearman correlations and scatter plot
+         (predictor on the x axis, target on the y axis) with the regression line;
+       - numeric vs factor: means and standard deviations per level, ANOVA and
+         Kruskal-Wallis, plot of means ± standard deviation and box plots;
+       - factor vs factor: contingency table with row percentages, chi-square
+         test with Cramér's V, 100 % stacked bar chart and heat map of the table
+         in shades of blue (% within each level of the predictor).
 
-    Los tipos de las columnas deben estar asignados antes: numéricas con dtype
-    numérico y factores con dtype ``category``, ``object``, ``string`` o ``bool``.
-    En cada relación se usan los casos sin valores perdidos en las dos variables.
+    The column types must be set beforehand: numeric variables with a numeric
+    dtype and factors with dtype ``category``, ``object``, ``string`` or ``bool``.
+    Each relation uses the cases without missing values in both variables.
 
     Parameters
     ----------
     df
-        DataFrame completo, con el objetivo.
+        Full DataFrame, with the target.
     target
-        Nombre de la columna objetivo.
+        Name of the target column.
     predictors
-        Predictoras a analizar. Por defecto, todas las columnas salvo el objetivo.
+        Predictors to analyse. By default, every column except the target.
     ignore
-        Columnas a excluir (por ejemplo, identificadores).
+        Columns to exclude (for example, identifiers).
     max_levels
-        Los factores con más niveles que este valor no se analizan en el
-        apartado relacional (salen en ``skipped``), porque sus tablas y gráficos
-        no se pueden leer. El objetivo siempre se analiza.
+        Factors with more levels than this value are not analysed in the
+        relational section (they appear in ``skipped``), because their tables and
+        plots cannot be read. The target is always analysed.
     plots
-        Si es False, no genera gráficos (solo tablas).
+        If False, no plots are produced (tables only).
     show
-        Si es True, imprime las tablas y muestra los gráficos. Si es False, no
-        muestra nada y solo devuelve el informe.
+        If True, prints the tables and shows the plots. If False, shows nothing
+        and only returns the report.
 
     Returns
     --------
     EDAReport
-        Con todas las tablas, contrastes y figuras: ``target_table``,
-        ``target_figure``, ``missing``, ``missing_figure`` y ``relations``
-        (un ``Relation`` por predictora con ``table``, ``tests`` y ``figure``).
+        With all the tables, tests and figures: ``target_table``,
+        ``target_figure``, ``missing``, ``missing_figure`` and ``relations``
+        (one ``Relation`` per predictor with ``table``, ``tests`` and ``figure``).
     """
     if not isinstance(df, pd.DataFrame):
         raise TypeError("df must be a pandas DataFrame.")

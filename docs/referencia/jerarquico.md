@@ -1,74 +1,74 @@
-# Cluster jerárquico: dendrograma y número de grupos
+# Hierarchical clustering: dendrogram and number of clusters
 
-Módulo `ml4legos.hierarchical`. Funciones para el análisis cluster jerárquico aglomerativo con
-`AgglomerativeClustering` de scikit-learn:
+Module `ml4legos.hierarchical`. Functions for agglomerative hierarchical cluster analysis with
+scikit-learn's `AgglomerativeClustering`:
 
-- `plot_dendrogram`: dendrograma del árbol de fusiones;
-- `Hclust_selected_k`: elección del número de grupos con los mismos cuatro criterios que
-  [`Kmeans_selected_k`](kmedias.md) (codo de la suma de cuadrados dentro de los grupos, silueta,
-  Calinski-Harabasz y Davies-Bouldin).
+- `plot_dendrogram`: dendrogram of the merge tree;
+- `Hclust_selected_k`: choice of the number of clusters with the same four criteria as
+  [`Kmeans_selected_k`](kmedias.md) (elbow of the within-cluster sum of squares, silhouette,
+  Calinski-Harabasz and Davies-Bouldin).
 
-Una vez elegido el número de grupos, el resto del análisis es el mismo que en K-medias:
-`silhouette_plot` (con `method="hierarchical"` o con las etiquetas, `labels=`) y `validate_clusters`.
+Once the number of clusters is chosen, the rest of the analysis is the same as for K-means:
+`silhouette_plot` (with `method="hierarchical"` or with the labels, `labels=`) and `validate_clusters`.
 
 ```python
 from ml4legos import Hclust_selected_k, plot_dendrogram, silhouette_plot, validate_clusters
 
-hk = Hclust_selected_k(X, k_values=range(2, 11), linkage="ward")  # tipifica X por defecto
-hk.table, hk.best, hk.k                     # criterios, óptimo de cada uno y k propuesto
-den = plot_dendrogram(hk.models[4], X)      # dendrograma con el corte en 4 grupos
+hk = Hclust_selected_k(X, k_values=range(2, 11), linkage="ward")  # standardizes X by default
+hk.table, hk.best, hk.k                     # criteria, optimum of each one and proposed k
+den = plot_dendrogram(hk.models[4], X)      # dendrogram cut into 4 clusters
 sil = silhouette_plot(X, k=4, method="hierarchical", linkage="ward")
-val = validate_clusters(y, hk.labels[4], X) # si se conoce la clase
+val = validate_clusters(y, hk.labels[4], X) # if the class is known
 ```
 
-Los enlaces disponibles son `ward` (une los grupos que menos aumentan la suma de cuadrados dentro de los
-grupos; solo con distancia euclídea), `complete` (distancia máxima entre observaciones de los dos grupos),
-`average` (distancia media) y `single` (distancia mínima; tiende a encadenar grupos). Con `metric=` se elige la
-distancia (`"manhattan"`, `"cosine"`...), que también usa la silueta.
+The available linkages are `ward` (merges the clusters that least increase the within-cluster sum of
+squares; Euclidean distance only), `complete` (maximum distance between observations of the two clusters),
+`average` (mean distance) and `single` (minimum distance; tends to chain clusters). `metric=` chooses the
+distance (`"manhattan"`, `"cosine"`...), which the silhouette also uses.
 
-## Del modelo de scikit-learn al dendrograma
+## From the scikit-learn model to the dendrogram
 
-`AgglomerativeClustering` no dibuja el dendrograma; lo dibuja scipy. El puente es el atributo `children_`,
-una matriz $(n-1) \times 2$ cuya fila $i$ son los dos nodos fusionados en el paso $i$: un índice menor que
-$n$ es una observación original y uno mayor o igual que $n$ es un grupo ya formado (el del paso
-$\text{índice} - n$). Con `children_`, las alturas `distances_` (de ahí `compute_distances=True`) y el número
-de observaciones que hay debajo de cada fusión se reconstruye la **matriz de enlace** que espera scipy,
-`[hijo1, hijo2, distancia, nº de observaciones]`. Es lo que hace `linkage_matrix`; con enlace de Ward da las
-mismas alturas que `scipy.cluster.hierarchy.linkage`.
+`AgglomerativeClustering` does not draw the dendrogram; scipy does. The bridge is the `children_` attribute,
+an $(n-1) \times 2$ matrix whose row $i$ holds the two nodes merged at step $i$: an index smaller than
+$n$ is an original observation and one greater than or equal to $n$ is a cluster already formed (the one from step
+$\text{index} - n$). With `children_`, the heights `distances_` (hence `compute_distances=True`) and the number
+of observations below each merge, the **linkage matrix** expected by scipy is rebuilt,
+`[child1, child2, distance, number of observations]`. This is what `linkage_matrix` does; with Ward linkage it gives the
+same heights as `scipy.cluster.hierarchy.linkage`.
 
-`plot_dendrogram` se adapta a cada situación:
+`plot_dendrogram` adapts to each situation:
 
-| Situación | Qué hace |
+| Situation | What it does |
 |---|---|
-| Modelo ajustado con `distance_threshold=0, n_clusters=None` o con `compute_distances=True` | Usa su árbol directamente |
-| Modelo ajustado con `n_clusters` y sin distancias (árbol incompleto) | Con `X`, reajusta una copia con `compute_distances=True` y `compute_full_tree=True` (mismos grupos); sin `X`, error explicativo |
-| Modelo sin ajustar | Lo ajusta con `X` |
-| `Pipeline` (por ejemplo, `StandardScaler` + `AgglomerativeClustering`) | Usa el último paso; si reajusta, `X` pasa antes por el preprocesado |
-| Matriz de enlace de scipy | La usa directamente |
-| Pocas observaciones (hasta `max_leaves=50`) | Árbol completo, con el índice del DataFrame como etiqueta de las hojas |
-| Muchas observaciones | Trunca el árbol (`truncate_mode="lastp"`, `p=30`): cada hoja es una rama colapsada con su número de observaciones entre paréntesis, y las fusiones contraídas se marcan con pequeñas marcas |
-| Corte con `n_clusters` o `height` (o el del modelo) | Línea de corte, ramas de cada grupo en un tono de azul (por encima del corte, en gris) y grupos devueltos en `labels`, numerados de izquierda a derecha |
+| Model fitted with `distance_threshold=0, n_clusters=None` or with `compute_distances=True` | Uses its tree directly |
+| Model fitted with `n_clusters` and without distances (incomplete tree) | With `X`, refits a copy with `compute_distances=True` and `compute_full_tree=True` (same clusters); without `X`, explanatory error |
+| Unfitted model | Fits it with `X` |
+| `Pipeline` (for example, `StandardScaler` + `AgglomerativeClustering`) | Uses the last step; if it refits, `X` first goes through the preprocessing |
+| scipy linkage matrix | Uses it directly |
+| Few observations (up to `max_leaves=50`) | Full tree, with the DataFrame index as leaf labels |
+| Many observations | Truncates the tree (`truncate_mode="lastp"`, `p=30`): each leaf is a collapsed branch with its number of observations in brackets, and contracted merges are shown with small ticks |
+| Cut with `n_clusters` or `height` (or the model's one) | Cut line, branches of each cluster in a shade of blue (grey above the cut) and clusters returned in `labels`, numbered from left to right |
 
-## Truncado
+## Truncation
 
-Con muchas observaciones el árbol completo es un «peine» ilegible. Lo que interesa para elegir grupos son
-las **últimas fusiones**, la parte superior del árbol:
+With many observations the full tree is an unreadable "comb". What matters for choosing clusters are
+the **last merges**, the top of the tree:
 
-- `truncate="lastp"` con `p`: muestra solo los $p$ nodos superiores, es decir, $p$ hojas y las $p-1$ últimas
-  fusiones; cada hoja es una rama entera con su número de observaciones entre paréntesis;
-- `truncate="level"` con `p`: muestra como mucho $p$ niveles por debajo de la raíz;
-- `truncate=None`: árbol completo (sin etiquetas si hay más de 200 observaciones).
+- `truncate="lastp"` with `p`: shows only the top $p$ nodes, that is, $p$ leaves and the last $p-1$
+  merges; each leaf is a whole branch with its number of observations in brackets;
+- `truncate="level"` with `p`: shows at most $p$ levels below the root;
+- `truncate=None`: full tree (without labels if there are more than 200 observations).
 
-Cualquier otro argumento de `scipy.cluster.hierarchy.dendrogram` (`orientation`, `color_threshold`,
-`leaf_rotation`, `leaf_font_size`, `ax`...) se puede pasar a `plot_dendrogram` o a `DendrogramResult.plot`.
+Any other argument of `scipy.cluster.hierarchy.dendrogram` (`orientation`, `color_threshold`,
+`leaf_rotation`, `leaf_font_size`, `ax`...) can be passed to `plot_dendrogram` or to `DendrogramResult.plot`.
 
-## Elegir el número de grupos
+## Choosing the number of clusters
 
-La salida incluye las alturas de las últimas fusiones, indexadas por el número de grupos $k$ que hay antes
-de cada una, con el **salto** respecto a la fusión anterior (diferencia `Jump` y cociente `Ratio`). Si al
-pasar de $k$ a $k-1$ grupos la altura se dispara, se están uniendo grupos lejanos, y $k$ es un buen
-candidato. Se propone el $k$ entre 2 y 10 con el mayor salto **relativo** (`Ratio`): la diferencia favorece
-siempre a los $k$ pequeños, porque las alturas crecen al subir por el árbol.
+The output includes the heights of the last merges, indexed by the number of clusters $k$ before
+each one, with the **jump** with respect to the previous merge (difference `Jump` and ratio `Ratio`). If
+going from $k$ to $k-1$ clusters makes the height shoot up, distant clusters are being merged, and $k$ is a good
+candidate. The $k$ between 2 and 10 with the largest **relative** jump (`Ratio`) is proposed: the difference always favours
+small $k$, because heights grow as one goes up the tree.
 
 ```python
 from sklearn.cluster import AgglomerativeClustering
@@ -76,17 +76,17 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from ml4legos import plot_dendrogram
 
-modelo = make_pipeline(StandardScaler(), AgglomerativeClustering(n_clusters=4, linkage="ward")).fit(X)
-den = plot_dendrogram(modelo, X)          # reajusta con distancias; corte en los 4 grupos del modelo
-den.merges                                # alturas de las últimas fusiones
-den.labels, den.sizes                     # grupos del corte
-den.plot(truncate="level", p=4)           # otro truncado
+model = make_pipeline(StandardScaler(), AgglomerativeClustering(n_clusters=4, linkage="ward")).fit(X)
+den = plot_dendrogram(model, X)           # refits with distances; cut at the model's 4 clusters
+den.merges                                # heights of the last merges
+den.labels, den.sizes                     # clusters of the cut
+den.plot(truncate="level", p=4)           # another truncation
 den.plot(orientation="right", p=20)       # horizontal
 
-# varios dendrogramas en una figura
+# several dendrograms in one figure
 fig, ax = plt.subplots(1, 2, figsize=(14, 4))
-plot_dendrogram(modelo, X, truncate="lastp", p=12, ax=ax[0], show=False)
-plot_dendrogram(modelo, X, truncate="level", p=3, ax=ax[1], show=False)
+plot_dendrogram(model, X, truncate="lastp", p=12, ax=ax[0], show=False)
+plot_dendrogram(model, X, truncate="level", p=3, ax=ax[1], show=False)
 ```
 
 ::: ml4legos.hierarchical.Hclust_selected_k

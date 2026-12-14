@@ -1,51 +1,54 @@
-# Instalación
+# Installation
 
-ML4legos necesita **Python 3.11 o superior**. Instala sus dependencias (numpy, pandas, scipy,
-scikit-learn y matplotlib) automáticamente.
+ML4legos needs **Python 3.11 or later**. It installs its dependencies (numpy, pandas, scipy,
+scikit-learn and matplotlib) automatically.
 
-## En Google Colab o con pip
+## In Google Colab or with pip
 
-El repositorio es público, así que se instala directamente desde GitHub:
+ML4legos is published on [PyPI](https://pypi.org/project/ML4legos/):
 
 ```python
-!pip install git+https://github.com/jmsocuellamos/ML4legos.git   # en Colab
+!pip install ML4legos          # in Colab
 ```
 
 ```bash
-pip install git+https://github.com/jmsocuellamos/ML4legos.git    # en tu ordenador
+pip install ML4legos           # on your computer
 ```
 
-Los datos de ejemplo se leen directamente del repositorio, por ejemplo:
+To install the latest development version, straight from GitHub:
+
+```bash
+pip install git+https://github.com/jmsocuellamos/ML4legos.git
+```
+
+The example data are read directly from the repository, for example:
 
 ```python
 import pandas as pd
-DATOS = "https://raw.githubusercontent.com/jmsocuellamos/ML4legos/main/datos/kaggle_uci"
-ictus = pd.read_csv(f"{DATOS}/healthcare-dataset-stroke-data.csv")
+DATA = "https://raw.githubusercontent.com/jmsocuellamos/ML4legos/main/datos/kaggle_uci"
+stroke = pd.read_csv(f"{DATA}/healthcare-dataset-stroke-data.csv")
 ```
 
-!!! note "Cuando esté en PyPI"
-    Bastará con `pip install ml4legos`.
-
-## En tu ordenador, para desarrollar
+## On your computer, for development
 
 ```bash
 git clone https://github.com/jmsocuellamos/ML4legos.git
 cd ML4legos
-python -m venv .venv && source .venv/bin/activate   # en Windows: .venv\Scripts\activate
+python -m venv .venv && source .venv/bin/activate   # on Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
-pytest                                              # comprueba que todo funciona
+pytest                                              # checks that everything works
 ```
 
-## Extras opcionales
+## Optional extras
 
-| Extra | Instala | Para |
+| Extra | Installs | For |
 |---|---|---|
-| `boosting` | xgboost, lightgbm, catboost | modelos de *boosting* en `compare_models` y `cv_models` |
-| `manifold` | umap-learn | UMAP en reducción de dimensión |
-| `timeseries` | statsmodels | modelos ETS y ARIMA en series temporales |
-| `tuning` | optuna | búsqueda bayesiana en `optimize_model` (`method="bayes"`) |
-| `explain` | shap | valores de Shapley (`shapley_values`) |
-| `all` | todo lo anterior | |
-| `docs` | mkdocs-material, mkdocstrings | generar esta documentación |
+| `boosting` | xgboost, lightgbm, catboost | *boosting* models in `compare_models` and `cv_models` |
+| `manifold` | umap-learn | UMAP in dimensionality reduction |
+| `timeseries` | statsmodels | ETS and ARIMA models for time series |
+| `tuning` | optuna | Bayesian search in `optimize_model` (`method="bayes"`) |
+| `explain` | shap | Shapley values (`shapley_values`) |
+| `all` | all of the above | |
+| `docs` | mkdocs-material, mkdocstrings | building this documentation |
 
-Por ejemplo: `pip install -e ".[boosting,timeseries]"`.
+For example: `pip install "ML4legos[boosting,timeseries]"`.

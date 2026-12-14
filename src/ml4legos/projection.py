@@ -1,47 +1,48 @@
-"""Componentes principales, otras proyecciones lineales y manifold learning: ajuste y gráficos.
+"""Principal components, other linear projections and manifold learning: fitting and plots.
 
-Adaptación de las funciones de ``cpl_lib.py`` (pensadas para PCA) a todos los
-métodos de reducción de la dimensión de scikit-learn:
+Adaptation of the functions in ``cpl_lib.py`` (designed for PCA) to all of
+scikit-learn's dimensionality reduction methods:
 
-| Función original | Función nueva |
+| Original function | New function |
 |---|---|
-| ``var_contrib`` | ``dimred`` (``.loadings`` y ``.scores``) |
-| ``plot_var_explained``, ``graf_PCA`` | ``variance_table`` y ``plot_variance`` |
+| ``var_contrib`` | ``dimred`` (``.loadings`` and ``.scores``) |
+| ``plot_var_explained``, ``graf_PCA`` | ``variance_table`` and ``plot_variance`` |
 | ``optim_ncomp`` | ``choose_n_components`` |
 | ``plot_contrib`` | ``plot_loadings`` |
 | ``biplot_loadings`` | ``plot_variables`` |
 | ``biplot_coordenadas`` | ``plot_scores`` |
 | ``biplot_conjoint`` | ``biplot`` |
-| (nueva) | ``plot_projections``: varios métodos lado a lado |
-| (nueva) | ``plot_variable_map``: proyección coloreada por cada variable |
+| (new) | ``plot_projections``: several methods side by side |
+| (new) | ``plot_variable_map``: projection coloured by each variable |
 
-Qué ofrece cada método:
+What each method offers:
 
-- **Métodos lineales** (PCA, Incremental PCA, Truncated SVD, Sparse PCA,
-  análisis factorial, ICA, NMF): cada componente es una combinación de las
-  variables, así que tienen **cargas** y contribuciones (``plot_loadings``,
-  ``plot_variables``, ``biplot``). La varianza explicada es exacta en
-  PCA/SVD; en el análisis factorial es la suma de cargas² de cada factor; en
-  Sparse PCA, ICA y NMF, el R² de reconstruir los datos con las primeras k
-  componentes. En ICA las cargas son la matriz de mezcla (``mixing_``).
-- **Kernel PCA**: varianza en el espacio del núcleo, pero sin cargas.
-- **Manifold** (Isomap, LLE, Spectral, t-SNE, UMAP): sin varianza ni cargas;
-  se valoran con la trustworthiness.
-- **Escalado multidimensional** (clásico, métrico y no métrico): sin cargas;
-  se valoran con el Stress-1 de Kruskal, RSQ y, en el clásico, la bondad de
-  ajuste de los autovalores (ver ``ml4legos.mds``).
+- **Linear methods** (PCA, Incremental PCA, Truncated SVD, Sparse PCA, factor
+  analysis, ICA, NMF): each component is a combination of the variables, so
+  they have **loadings** and contributions (``plot_loadings``,
+  ``plot_variables``, ``biplot``). The explained variance is exact in PCA/SVD;
+  in factor analysis it is the sum of squared loadings of each factor; in
+  Sparse PCA, ICA and NMF, the R² of reconstructing the data with the first k
+  components. In ICA the loadings are the mixing matrix (``mixing_``).
+- **Kernel PCA**: variance in the kernel space, but no loadings.
+- **Manifold** (Isomap, LLE, Spectral, t-SNE, UMAP): no variance or loadings;
+  they are assessed with trustworthiness.
+- **Multidimensional scaling** (classical, metric and non-metric): no loadings;
+  assessed with Kruskal's Stress-1, RSQ and, for classical MDS, the
+  goodness of fit of the eigenvalues (see ``ml4legos.mds``).
 
-Todos los métodos se comparan con la **trustworthiness** (Venna y Kaski,
-2001) de las dos primeras dimensiones: proporción, entre 0 y 1, de vecinos
-locales que se conservan. Para cada individuo se miran sus k vecinos en la
-proyección (``n_neighbors``) y se penalizan los que no eran vecinos en los datos
-originales, más cuanto más lejos estaban. 1 = ningún falso vecino; > 0.95 muy
-buena; ~0.90 buena; < 0.80 la proyección junta puntos lejanos. Solo mide la
-estructura local, no las distancias entre grupos.
+All methods are compared with the **trustworthiness** (Venna and Kaski,
+2001) of the first two dimensions: proportion, between 0 and 1, of local
+neighbours that are preserved. For each observation its k neighbours in the
+projection (``n_neighbors``) are examined and those that were not neighbours in
+the original data are penalised, the more the further away they were.
+1 = no false neighbours; > 0.95 very good; ~0.90 good; < 0.80 the projection
+brings distant points together. It only measures local structure, not the
+distances between groups.
 
-En los métodos sin cargas las dimensiones no son combinaciones de las
-variables, así que no hay contribuciones que interpretar. Para ver cómo se
-reparte cada variable en la proyección se usa ``plot_variable_map``.
+In methods without loadings the dimensions are not combinations of the
+variables, so there are no contributions to interpret. To see how each variable
+is distributed over the projection, use ``plot_variable_map``.
 """
 
 from __future__ import annotations
@@ -110,39 +111,39 @@ LINEAR_FAMILIES = ("variance", "factor", "linear")
 # --------------------------------------------------------------------------- resultado
 @dataclass
 class Projection:
-    """Resultado de ``dimred``: el modelo ajustado y todo lo necesario para las tablas y gráficos.
+    """Result of ``dimred``: the fitted model and everything needed for the tables and plots.
 
     Attributes
     ----------
     method
-        Identificador del método (``"pca"``, ``"tsne"``...).
+        Method identifier (``"pca"``, ``"tsne"``...).
     name
-        Nombre legible del método.
+        Readable name of the method.
     family
-        ``"variance"``, ``"kernel"``, ``"factor"``, ``"linear"`` o ``"manifold"``.
+        ``"variance"``, ``"kernel"``, ``"factor"``, ``"linear"`` or ``"manifold"``.
     model
-        Estimador de scikit-learn ya ajustado.
+        Fitted scikit-learn estimator.
     scaler
-        Escalador ajustado aplicado antes (o None).
+        Fitted scaler applied beforehand (or None).
     scores
-        Coordenadas de cada individuo en cada componente (filas = índices de ``X``).
+        Coordinates of each observation on each component (rows = indices of ``X``).
     loadings
-        Cargas de cada variable en cada componente (``components_``), o None si el
-        método no las tiene (Kernel PCA y manifold).
+        Loadings of each variable on each component (``components_``), or None if
+        the method has none (Kernel PCA and manifold).
     correlations
-        Correlación de Pearson de cada variable original con cada componente.
-        En los métodos no lineales es solo descriptiva (no son contribuciones).
-        None si se parte de una matriz de disimilaridades.
+        Pearson correlation of each original variable with each component.
+        In non-linear methods it is only descriptive (they are not contributions).
+        None when starting from a dissimilarity matrix.
     variance
-        Tabla de varianza explicada (%) y acumulada (%), o None (manifold).
+        Table of explained (%) and cumulative (%) variance, or None (manifold).
     variance_note
-        Cómo se ha calculado la varianza para este método.
+        How the variance was computed for this method.
     quality
-        Medidas de calidad: ``Trustworthiness (2D)`` y, según el método, error de
-        reconstrucción, divergencia KL o, en MDS, Stress-1, RSQ y GOF.
+        Quality measures: ``Trustworthiness (2D)`` and, depending on the method,
+        reconstruction error, KL divergence or, in MDS, Stress-1, RSQ and GOF.
     diagnostics
-        En MDS: disimilaridades, distancias, disparidades y stress de cada punto
-        (ver ``ml4legos.mds.mds_diagnostics``).
+        In MDS: dissimilarities, distances, disparities and point stress
+        (see ``ml4legos.mds.mds_diagnostics``).
     """
 
     method: str
@@ -161,7 +162,7 @@ class Projection:
 
     @property
     def has_loadings(self) -> bool:
-        """True si el método tiene cargas, es decir, contribuciones de las variables (métodos lineales)."""
+        """True if the method has loadings, i.e. contributions of the variables (linear methods)."""
         return self.loadings is not None
 
     @property
@@ -169,7 +170,7 @@ class Projection:
         return list(self.scores.columns)
 
     def transform(self, X: pd.DataFrame) -> pd.DataFrame:
-        """Proyecta datos nuevos (no disponible en t-SNE, MDS ni Spectral Embedding)."""
+        """Project new data (not available for t-SNE, MDS or Spectral Embedding)."""
         if self.model is None or not hasattr(self.model, "transform"):
             raise AttributeError(f"{self.name} cannot project new data; only the data used for fitting.")
         Z = X[self.columns].to_numpy(dtype=float)
@@ -193,54 +194,57 @@ def dimred(
     trust_samples: int | None = TRUST_MAX_SAMPLES,
     **params,
 ) -> Projection:
-    """Ajusta un método de reducción de la dimensión y devuelve sus resultados.
+    """Fit a dimensionality reduction method and return its results.
 
-    Sustituye a ``var_contrib``: las cargas están en ``.loadings`` y las
-    coordenadas de los individuos en ``.scores``.
+    Replaces ``var_contrib``: the loadings are in ``.loadings`` and the
+    coordinates of the observations in ``.scores``.
 
     Parameters
     ----------
     X
-        Datos numéricos sin la variable objetivo, por ejemplo ``X_train`` de
-        ``preproces_df``. Las columnas no numéricas dan error.
+        Numeric data without the target variable, for example ``X_train`` from
+        ``preproces_df``. Non-numeric columns raise an error.
     method
-        Identificador del método (ver ``METHODS``): ``"pca"``, ``"ipca"``,
+        Method identifier (see ``METHODS``): ``"pca"``, ``"ipca"``,
         ``"svd"``, ``"kpca"``, ``"sparsepca"``, ``"fa"``, ``"ica"``, ``"nmf"``,
-        ``"isomap"``, ``"lle"``, ``"spectral"``, ``"tsne"``, ``"umap"`` o, para
-        escalado multidimensional, ``"cmds"`` (clásico), ``"mds"`` (métrico,
-        SMACOF) y ``"nmds"`` (no métrico).
+        ``"isomap"``, ``"lle"``, ``"spectral"``, ``"tsne"``, ``"umap"`` or, for
+        multidimensional scaling, ``"cmds"`` (classical), ``"mds"`` (metric,
+        SMACOF) and ``"nmds"`` (non-metric).
     n_components
-        Número de componentes. Por defecto: el máximo posible, ``min(n, p)``
-        (n individuos y p variables), en PCA, Incremental PCA, Kernel PCA, Sparse
-        PCA y análisis factorial; ``min(n, p - 1)`` en Truncated SVD; 2 en el resto.
+        Number of components. By default: the maximum possible, ``min(n, p)``
+        (n observations and p variables), in PCA, Incremental PCA, Kernel PCA,
+        Sparse PCA and factor analysis; ``min(n, p - 1)`` in Truncated SVD; 2 in
+        the rest.
     scale
-        Escalado previo: ``"standard"`` (por defecto, media 0 y DT 1, como en un
-        PCA sobre la matriz de correlaciones), ``"minmax"`` o None (los datos ya
-        vienen escalados, por ejemplo de ``preproces_df``). NMF necesita datos no
-        negativos: con ``"standard"`` se cambia a ``"minmax"`` con un aviso.
+        Prior scaling: ``"standard"`` (default, mean 0 and SD 1, as in a PCA on
+        the correlation matrix), ``"minmax"`` or None (the data are already
+        scaled, for example from ``preproces_df``). NMF needs non-negative data:
+        with ``"standard"`` it switches to ``"minmax"`` with a warning.
     seed
-        Semilla para los métodos con azar.
+        Seed for the random methods.
     n_neighbors
-        Vecinos (k) para calcular la trustworthiness: proporción, entre 0 y 1, de
-        vecinos de la proyección que también lo eran en los datos originales
-        (penalizando más los falsos vecinos más lejanos). Ver la página de ayuda.
+        Neighbours (k) to compute the trustworthiness: proportion, between 0 and
+        1, of neighbours in the projection that were also neighbours in the
+        original data (penalising more the farther false neighbours). See the
+        help page.
     trust_samples
-        Con más individuos que este número, la trustworthiness se calcula sobre una
-        muestra aleatoria de ese tamaño (compara todos los pares de individuos y,
-        con decenas de miles, agotaría la memoria). None usa siempre todos.
+        With more observations than this number, the trustworthiness is computed
+        on a random sample of that size (it compares every pair of observations
+        and, with tens of thousands, would exhaust the memory). None always uses
+        all of them.
     distance
-        Solo MDS: disimilaridad entre individuos (``"euclidean"``,
-        ``"manhattan"``, ``"cosine"``... ver ``ml4legos.mds.dissimilarities``) o
-        ``"precomputed"`` si ``X`` ya es una matriz cuadrada de disimilaridades
-        (sus índices dan nombre a los individuos).
+        MDS only: dissimilarity between observations (``"euclidean"``,
+        ``"manhattan"``, ``"cosine"``... see ``ml4legos.mds.dissimilarities``) or
+        ``"precomputed"`` if ``X`` is already a square dissimilarity matrix (its
+        indices name the observations).
     **params
-        Otros parámetros del estimador de scikit-learn, por ejemplo
-        ``kernel="poly"`` en Kernel PCA o ``perplexity=50`` en t-SNE.
+        Other parameters of the scikit-learn estimator, for example
+        ``kernel="poly"`` in Kernel PCA or ``perplexity=50`` in t-SNE.
 
     Returns
     -------
     Projection
-        Modelo ajustado, coordenadas, cargas, correlaciones, varianza y calidad.
+        Fitted model, coordinates, loadings, correlations, variance and quality.
     """
     if method not in _METHODS:
         raise ValueError(f"Invalid method {method!r}. Options: {', '.join(_METHODS)}.")
@@ -333,7 +337,7 @@ def _check_numeric(X: pd.DataFrame) -> None:
 
 
 def _scale_data(X, scale):
-    """Devuelve (matriz numpy escalada, escalador ajustado o None)."""
+    """Return (scaled numpy matrix, fitted scaler or None)."""
     scalers = {"standard": StandardScaler, "minmax": MinMaxScaler}
     if scale not in (None, *scalers):
         raise ValueError("scale must be 'standard', 'minmax' or None.")
@@ -421,26 +425,26 @@ def _need_variance(proj: Projection) -> pd.DataFrame:
 
 
 def variance_table(proj: Projection) -> pd.DataFrame:
-    """Tabla de varianza explicada y acumulada (%) de cada componente.
+    """Table of explained and cumulative variance (%) of each component.
 
-    Sustituye a la tabla de ``plot_var_explained`` y ``graf_PCA``. Para Kernel
-    PCA, análisis factorial, Sparse PCA, ICA y NMF la varianza se calcula como se
-    indica en ``proj.variance_note``.
+    Replaces the table of ``plot_var_explained`` and ``graf_PCA``. For Kernel
+    PCA, factor analysis, Sparse PCA, ICA and NMF the variance is computed as
+    stated in ``proj.variance_note``.
     """
     return _need_variance(proj).copy()
 
 
 def choose_n_components(proj: Projection, variance: float = 80) -> int:
-    """Número mínimo de componentes que explican al menos ``variance`` % de la varianza.
+    """Minimum number of components that explain at least ``variance`` % of the variance.
 
-    Sustituye a ``optim_ncomp``.
+    Replaces ``optim_ncomp``.
 
     Parameters
     ----------
     proj
-        Resultado de ``dimred`` (mejor con todas las componentes, ``n_components=None``).
+        Result of ``dimred`` (best with all components, ``n_components=None``).
     variance
-        Porcentaje de varianza acumulada requerido (entre 0 y 100).
+        Required percentage of cumulative variance (between 0 and 100).
     """
     if not 0 < variance <= 100:
         raise ValueError("variance is a percentage between 0 and 100.")
@@ -455,23 +459,22 @@ def choose_n_components(proj: Projection, variance: float = 80) -> int:
 
 
 def plot_variance(proj: Projection, thresholds=(70, 80, 90), figsize=(12, 4.5), show: bool = True):
-    """Gráficos de varianza explicada: barras con la acumulada y gráfico de sedimentación.
+    """Explained variance plots: bars with the cumulative variance and scree plot.
 
-    Sustituye a ``plot_var_explained`` y ``graf_PCA``. A la izquierda, la
-    varianza explicada por cada componente (barras) y la acumulada (línea) con
-    los umbrales indicados; a la derecha, el gráfico de sedimentación (*scree*)
-    para buscar el codo.
+    Replaces ``plot_var_explained`` and ``graf_PCA``. On the left, the variance
+    explained by each component (bars) and the cumulative variance (line) with
+    the given thresholds; on the right, the scree plot to look for the elbow.
 
     Parameters
     ----------
     proj
-        Resultado de ``dimred``.
+        Result of ``dimred``.
     thresholds
-        Umbrales de varianza acumulada (%) que se marcan con líneas horizontales.
+        Cumulative variance thresholds (%) marked with horizontal lines.
     figsize
-        Tamaño de la figura.
+        Figure size.
     show
-        Si es True, muestra la figura.
+        If True, shows the figure.
     """
     import matplotlib.pyplot as plt
 
@@ -504,7 +507,7 @@ def plot_variance(proj: Projection, thresholds=(70, 80, 90), figsize=(12, 4.5), 
 
 # --------------------------------------------------------------------------- cargas y variables
 def _matrix(proj: Projection, kind: str | None) -> tuple[pd.DataFrame, str]:
-    """Cargas, contribuciones (%) o correlaciones, solo para métodos con cargas."""
+    """Loadings, contributions (%) or correlations, only for methods with loadings."""
     if not proj.has_loadings:
         raise ValueError(
             f"{proj.name} has no loadings: it is a nonlinear method and its dimensions are not combinations of "
@@ -540,28 +543,28 @@ def _axis_label(proj: Projection, comp: str) -> str:
 
 def plot_loadings(proj: Projection, component=1, kind: str | None = None, top: int | None = None,
                   figsize=None, show: bool = True):
-    """Contribución de cada variable a una componente (barras horizontales ordenadas).
+    """Contribution of each variable to a component (sorted horizontal bars).
 
-    Sustituye a ``plot_contrib``. Verde = contribución positiva; rojo = negativa.
+    Replaces ``plot_contrib``. Green = positive contribution; red = negative.
 
     Parameters
     ----------
     proj
-        Resultado de ``dimred``.
+        Result of ``dimred``.
     component
-        Componente: número (1, 2...) o nombre (``"PC1"``).
+        Component: number (1, 2...) or name (``"PC1"``).
     kind
-        ``"loadings"`` (por defecto): cargas con signo; ``"contribution"``:
-        contribución de cada variable a la componente en % (carga² / suma de
-        cargas² de la componente); ``"correlation"``: correlación
-        variable-componente. Solo para métodos lineales (PCA, SVD, Sparse PCA,
-        análisis factorial, ICA, NMF).
+        ``"loadings"`` (default): signed loadings; ``"contribution"``:
+        contribution of each variable to the component in % (loading² / sum of
+        squared loadings of the component); ``"correlation"``: variable-component
+        correlation. Linear methods only (PCA, SVD, Sparse PCA, factor analysis,
+        ICA, NMF).
     top
-        Mostrar solo las ``top`` variables con mayor contribución en valor absoluto.
+        Show only the ``top`` variables with the largest absolute contribution.
     figsize
-        Tamaño de la figura.
+        Figure size.
     show
-        Si es True, muestra la figura.
+        If True, shows the figure.
     """
     import matplotlib.pyplot as plt
 
@@ -594,24 +597,24 @@ def plot_loadings(proj: Projection, component=1, kind: str | None = None, top: i
 
 def plot_variables(proj: Projection, components=(1, 2), kind: str | None = None, figsize=(7, 7),
                    show: bool = True):
-    """Variables como flechas en el plano de dos componentes.
+    """Variables as arrows on the plane of two components.
 
-    Sustituye a ``biplot_loadings``. Con ``kind="correlation"`` es el círculo de
-    correlaciones: cada flecha es la correlación de la variable con cada
-    componente, y la longitud indica lo bien representada que está en el plano.
+    Replaces ``biplot_loadings``. With ``kind="correlation"`` it is the
+    correlation circle: each arrow is the correlation of the variable with each
+    component, and its length shows how well it is represented on the plane.
 
     Parameters
     ----------
     proj
-        Resultado de ``dimred``.
+        Result of ``dimred``.
     components
-        Las dos componentes del plano (números o nombres).
+        The two components of the plane (numbers or names).
     kind
-        ``"loadings"`` (por defecto) o ``"correlation"``. Solo para métodos lineales.
+        ``"loadings"`` (default) or ``"correlation"``. Linear methods only.
     figsize
-        Tamaño de la figura.
+        Figure size.
     show
-        Si es True, muestra la figura.
+        If True, shows the figure.
     """
     import matplotlib.pyplot as plt
 
@@ -643,7 +646,7 @@ def plot_variables(proj: Projection, components=(1, 2), kind: str | None = None,
 
 # --------------------------------------------------------------------------- individuos
 def _scatter_by(ax, x, y, labels, s=14):
-    """Dispersión coloreada por un factor (leyenda) o una numérica (barra de color)."""
+    """Scatter coloured by a factor (legend) or a numeric variable (colour bar)."""
     import matplotlib.pyplot as plt
 
     alpha = 0.7 if len(x) < 2000 else 0.35
@@ -667,27 +670,27 @@ def _scatter_by(ax, x, y, labels, s=14):
 
 def plot_scores(proj: Projection, y=None, components=(1, 2), labels: bool | None = None, figsize=(8, 6),
                 show: bool = True):
-    """Individuos en el plano de dos componentes, coloreados por el objetivo.
+    """Observations on the plane of two components, coloured by the target.
 
-    Sustituye a ``biplot_coordenadas``. Si ``y`` es un factor se usa un color por
-    categoría; si es numérico, una escala de color.
+    Replaces ``biplot_coordenadas``. If ``y`` is a factor, one colour per
+    category is used; if it is numeric, a colour scale.
 
     Parameters
     ----------
     proj
-        Resultado de ``dimred``.
+        Result of ``dimred``.
     y
-        Variable para colorear (por ejemplo, el objetivo ``y_train``), o None.
+        Variable used for colouring (for example, the target ``y_train``), or None.
     components
-        Las dos componentes del plano.
+        The two components of the plane.
     labels
-        Si es True, escribe junto a cada punto su nombre (el índice de los datos),
-        útil en MDS con pocos individuos (ciudades, países...). Por defecto, solo
-        si hay 60 individuos o menos.
+        If True, writes each point's name (the data index) next to it, useful in
+        MDS with few observations (cities, countries...). By default, only if
+        there are 60 observations or fewer.
     figsize
-        Tamaño de la figura.
+        Figure size.
     show
-        Si es True, muestra la figura.
+        If True, shows the figure.
     """
     import matplotlib.pyplot as plt
 
@@ -711,28 +714,28 @@ def plot_scores(proj: Projection, y=None, components=(1, 2), labels: bool | None
 
 def biplot(proj: Projection, y=None, components=(1, 2), kind: str | None = None, figsize=(8, 7),
            show: bool = True):
-    """Biplot: individuos y variables en el mismo plano.
+    """Biplot: observations and variables on the same plane.
 
-    Sustituye a ``biplot_conjoint``. Las coordenadas de los individuos se
-    reescalan dividiendo por su rango para que quepan junto a las flechas de las
-    variables (cargas o correlaciones). Solo para métodos lineales: en los no
-    lineales (Kernel PCA, manifold, MDS) no hay flechas de variables; usa
-    ``plot_scores`` y ``plot_variable_map``.
+    Replaces ``biplot_conjoint``. The coordinates of the observations are
+    rescaled by dividing by their range so that they fit alongside the arrows of
+    the variables (loadings or correlations). Linear methods only: non-linear
+    ones (Kernel PCA, manifold, MDS) have no variable arrows; use
+    ``plot_scores`` and ``plot_variable_map``.
 
     Parameters
     ----------
     proj
-        Resultado de ``dimred``.
+        Result of ``dimred``.
     y
-        Variable para colorear los individuos, o None.
+        Variable used to colour the observations, or None.
     components
-        Las dos componentes del plano.
+        The two components of the plane.
     kind
-        ``"loadings"`` (por defecto) o ``"correlation"`` para las flechas.
+        ``"loadings"`` (default) or ``"correlation"`` for the arrows.
     figsize
-        Tamaño de la figura.
+        Figure size.
     show
-        Si es True, muestra la figura.
+        If True, shows the figure.
     """
     import matplotlib.pyplot as plt
 
@@ -773,34 +776,34 @@ def plot_projections(
     params: dict | None = None,
     show: bool = True,
 ):
-    """Proyecciones 2D de varios métodos lado a lado, con su trustworthiness.
+    """2D projections of several methods side by side, with their trustworthiness.
 
-    Ajusta cada método con 2 componentes y dibuja los individuos coloreados por
-    ``y``. Sirve para comparar métodos lineales y manifold de un vistazo.
+    Fits each method with 2 components and draws the observations coloured by
+    ``y``. Useful to compare linear and manifold methods at a glance.
 
     Parameters
     ----------
     X
-        Datos numéricos sin el objetivo.
+        Numeric data without the target.
     methods
-        Identificadores de los métodos (ver ``METHODS``).
+        Method identifiers (see ``METHODS``).
     y
-        Variable para colorear, o None.
+        Variable used for colouring, or None.
     scale
-        Escalado previo, como en ``dimred``.
+        Prior scaling, as in ``dimred``.
     seed
-        Semilla.
+        Seed.
     ncols
-        Gráficos por fila.
+        Plots per row.
     params
-        Parámetros por método, por ejemplo ``{"tsne": {"perplexity": 50}}``.
+        Parameters per method, for example ``{"tsne": {"perplexity": 50}}``.
     show
-        Si es True, muestra la figura.
+        If True, shows the figure.
 
     Returns
     -------
     tuple
-        ``(figura, dict con la Projection de cada método)``.
+        ``(figure, dict with the Projection of each method)``.
     """
     import matplotlib.pyplot as plt
 
@@ -831,27 +834,27 @@ def plot_projections(
 
 def plot_variable_map(proj: Projection, X: pd.DataFrame, variables: list[str] | None = None, components=(1, 2),
                       ncols: int = 4, show: bool = True):
-    """Proyección coloreada por cada variable original (un gráfico por variable).
+    """Projection coloured by each original variable (one plot per variable).
 
-    Es la forma de interpretar las dimensiones de cualquier método, también de
-    los no lineales (Kernel PCA, manifold, MDS), en los que no hay cargas: se ve
-    en qué zonas de la proyección toma cada variable valores altos o bajos.
+    It is the way to interpret the dimensions of any method, including non-linear
+    ones (Kernel PCA, manifold, MDS), which have no loadings: it shows in which
+    regions of the projection each variable takes high or low values.
 
     Parameters
     ----------
     proj
-        Resultado de ``dimred``.
+        Result of ``dimred``.
     X
-        Datos originales (mismas filas que los usados en ``dimred``), por ejemplo
-        sin escalar para leer los valores en sus unidades.
+        Original data (same rows as those used in ``dimred``), for example
+        unscaled to read the values in their units.
     variables
-        Variables a dibujar; por defecto, todas las numéricas.
+        Variables to draw; by default, all numeric ones.
     components
-        Las dos componentes del plano.
+        The two components of the plane.
     ncols
-        Gráficos por fila.
+        Plots per row.
     show
-        Si es True, muestra la figura.
+        If True, shows the figure.
     """
     import matplotlib.pyplot as plt
 

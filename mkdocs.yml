@@ -1,5 +1,5 @@
 site_name: ML4legos
-site_description: Machine learning por piezas sobre scikit-learn, para docencia.
+site_description: Machine learning in pieces on top of scikit-learn, for teaching.
 repo_url: https://github.com/jmsocuellamos/ML4legos
 repo_name: jmsocuellamos/ML4legos
 edit_uri: edit/main/docs/
@@ -7,7 +7,7 @@ copyright: BSD-3-Clause
 
 theme:
   name: material
-  language: es
+  language: en
   features:
     - navigation.sections
     - navigation.top
@@ -17,17 +17,16 @@ theme:
   palette:
     - scheme: default
       primary: indigo
-      toggle: {icon: material/brightness-7, name: Modo oscuro}
+      toggle: {icon: material/brightness-7, name: Dark mode}
     - scheme: slate
       primary: indigo
-      toggle: {icon: material/brightness-4, name: Modo claro}
+      toggle: {icon: material/brightness-4, name: Light mode}
 
 plugins:
   - search:
-      lang: es
+      lang: en
   - mkdocstrings:
-      locale: es
-      custom_templates: docs/templates
+      locale: en
       handlers:
         python:
           paths: [src]
@@ -61,32 +60,32 @@ extra_javascript:
   - https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js
 
 nav:
-  - Inicio: index.md
-  - Instalación: instalacion.md
-  - Cuadernos de ejemplo: cuadernos.md
-  - Referencia de funciones:
-      - Resumen: referencia/index.md
-      - División de datos: referencia/datos.md
-      - Análisis descriptivo: referencia/eda.md
-      - Preprocesado: referencia/preprocesado.md
-      - Clasificación binaria y multiclase: referencia/binaria.md
-      - Regresión: referencia/regresion.md
-      - Entrenar y combinar modelos: referencia/entrenamiento.md
-      - Optimizar hiperparámetros: referencia/optimizacion.md
-      - Predecir y evaluar: referencia/prediccion.md
-      - Selección de predictoras: referencia/seleccion.md
-      - Importancia y valores de Shapley: referencia/importancia.md
-      - Patrones de predicción: referencia/patrones.md
-      - Comparar modelos: referencia/comparar.md
-      - Modelos y métricas: referencia/catalogo.md
-      - Flujos por tarea: referencia/flujos.md
+  - Home: index.md
+  - Installation: instalacion.md
+  - Example notebooks: cuadernos.md
+  - Function reference:
+      - Overview: referencia/index.md
+      - Data splitting: referencia/datos.md
+      - Descriptive analysis: referencia/eda.md
+      - Preprocessing: referencia/preprocesado.md
+      - Binary and multiclass classification: referencia/binaria.md
+      - Regression: referencia/regresion.md
+      - Train and combine models: referencia/entrenamiento.md
+      - Tune hyperparameters: referencia/optimizacion.md
+      - Predict and evaluate: referencia/prediccion.md
+      - Predictor selection: referencia/seleccion.md
+      - Importance and Shapley values: referencia/importancia.md
+      - Prediction patterns: referencia/patrones.md
+      - Compare models: referencia/comparar.md
+      - Models and metrics: referencia/catalogo.md
+      - Task workflows: referencia/flujos.md
       - Clustering: referencia/clustering.md
-      - K-medias y validación de grupos: referencia/kmedias.md
-      - Cluster jerárquico: referencia/jerarquico.md
-      - Componentes principales, manifold y MDS: referencia/proyecciones.md
-      - Comparar métodos de reducción: referencia/reduccion.md
-      - Series temporales: referencia/series.md
-      - Piezas propias: referencia/contrib.md
-  - Novedades: novedades.md
-  - Cómo citar: citar.md
-  - Cómo añadir funciones: contribuir.md
+      - K-means and cluster validation: referencia/kmedias.md
+      - Hierarchical clustering: referencia/jerarquico.md
+      - Principal components, manifold and MDS: referencia/proyecciones.md
+      - Compare reduction methods: referencia/reduccion.md
+      - Time series: referencia/series.md
+      - Your own pieces: referencia/contrib.md
+  - What's new: novedades.md
+  - How to cite: citar.md
+  - How to add functions: contribuir.md

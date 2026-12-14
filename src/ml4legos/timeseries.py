@@ -1,17 +1,17 @@
-"""Series temporales univariantes: previsores, backtesting y comparación.
+"""Univariate time series: forecasters, backtesting and comparison.
 
-Todos los previsores siguen la misma interfaz, sencilla para clase::
+All forecasters follow the same interface, simple for teaching::
 
-    f = LagForecaster(Ridge(), lags=12).fit(y)   # y: serie (pd.Series o array)
-    f.predict(horizon=6)                          # las 6 siguientes observaciones
+    f = LagForecaster(Ridge(), lags=12).fit(y)   # y: series (pd.Series or array)
+    f.predict(horizon=6)                          # the next 6 observations
 
-La evaluación usa *backtesting* con ventana creciente: se entrena con el pasado
-y se predice el bloque siguiente de ``horizon`` observaciones, varias veces.
-Nunca se usa información del futuro.
+Evaluation uses *backtesting* with an expanding window: the model is trained on
+the past and the next block of ``horizon`` observations is predicted, several
+times. Information from the future is never used.
 
-SUPOSICIÓN: esta primera versión trabaja con series univariantes sin variables
-exógenas. Los modelos clásicos (ETS, ARIMA) necesitan statsmodels (extra
-'timeseries').
+ASSUMPTION: this first version works with univariate series without exogenous
+variables. The classical models (ETS, ARIMA) need statsmodels ('timeseries'
+extra).
 """
 
 from __future__ import annotations
@@ -41,10 +41,10 @@ def _as_array(y) -> np.ndarray:
 
 
 def make_lags(y, lags: int = 12) -> pd.DataFrame:
-    """Tabla con los ``lags`` valores anteriores de cada observación (lag_1 = anterior).
+    """Table with the ``lags`` previous values of each observation (lag_1 = previous).
 
-    Útil para ver en clase cómo se convierte una serie en un problema de regresión.
-    Las primeras ``lags`` filas se descartan porque no tienen pasado suficiente.
+    Useful to show in class how a series becomes a regression problem.
+    The first ``lags`` rows are dropped because they do not have enough past.
     """
     arr = _as_array(y)
     if len(arr) <= lags:
@@ -56,10 +56,10 @@ def make_lags(y, lags: int = 12) -> pd.DataFrame:
 
 
 class NaiveForecaster(BaseEstimator):
-    """Previsores de referencia.
+    """Baseline forecasters.
 
-    strategy="last": repite el último valor. "mean": la media histórica.
-    "seasonal": repite el último ciclo de longitud ``sp`` (por ejemplo 12 en datos mensuales).
+    strategy="last": repeats the last value. "mean": the historical mean.
+    "seasonal": repeats the last cycle of length ``sp`` (for example 12 for monthly data).
     """
 
     def __init__(self, strategy: str = "last", sp: int = 12):
@@ -86,10 +86,10 @@ class NaiveForecaster(BaseEstimator):
 
 
 class LagForecaster(BaseEstimator):
-    """Previsión recursiva con cualquier regresor de scikit-learn.
+    """Recursive forecasting with any scikit-learn regressor.
 
-    Aprende a predecir cada valor a partir de los ``lags`` anteriores y, para
-    prever varios pasos, usa sus propias predicciones como nuevo pasado.
+    It learns to predict each value from the ``lags`` previous ones and, to
+    forecast several steps ahead, uses its own predictions as new past.
     """
 
     def __init__(self, estimator=None, lags: int = 12):
@@ -115,9 +115,9 @@ class LagForecaster(BaseEstimator):
 
 
 class StatsmodelsForecaster(BaseEstimator):
-    """Modelos clásicos de statsmodels: "ets" (Holt-Winters) o "arima".
+    """Classical statsmodels models: "ets" (Holt-Winters) or "arima".
 
-    Necesita ``pip install ml4legos[timeseries]``.
+    Requires ``pip install ml4legos[timeseries]``.
     """
 
     def __init__(self, method: str = "ets", sp: int | None = None, order=(1, 1, 1)):
@@ -181,7 +181,7 @@ _METRICS = {"MAE": False, "RMSE": False, "MAPE (%)": False}
 
 
 def forecast_metrics(y_true, y_pred) -> dict[str, float]:
-    """MAE, RMSE y MAPE. El MAPE ignora los valores reales iguales a cero."""
+    """MAE, RMSE and MAPE. MAPE ignores true values equal to zero."""
     yt, yp = np.asarray(y_true, float), np.asarray(y_pred, float)
     err = yt - yp
     nonzero = yt != 0
@@ -190,10 +190,10 @@ def forecast_metrics(y_true, y_pred) -> dict[str, float]:
 
 
 def backtest(forecaster, y, horizon: int, folds: int = 3) -> pd.DataFrame:
-    """Evalúa un previsor con ventana creciente.
+    """Evaluate a forecaster with an expanding window.
 
-    En cada pliegue se entrena con todo lo anterior y se predicen las
-    ``horizon`` observaciones siguientes. Devuelve las métricas de cada pliegue.
+    In each fold it is trained on everything before and the next ``horizon``
+    observations are predicted. Returns the metrics of each fold.
     """
     arr = _as_array(y)
     n = len(arr)
@@ -226,26 +226,26 @@ def compare_forecasters(
     errors: str = "ignore",
     verbose: bool = False,
 ) -> Leaderboard:
-    """Compara los previsores del catálogo con backtesting.
+    """Compare the forecasters in the catalogue with backtesting.
 
-    Los previsores de ``top`` se devuelven ya entrenados con toda la serie, listos
-    para ``predict(horizon)``.
+    The forecasters in ``top`` are returned already trained on the whole series,
+    ready for ``predict(horizon)``.
 
     Parameters
     ----------
     y
-        Serie temporal ordenada en el tiempo.
+        Time series ordered in time.
     horizon
-        Cuántas observaciones hacia delante se quieren prever.
+        How many observations ahead to forecast.
     folds
-        Número de bloques de backtesting.
+        Number of backtesting blocks.
     lags
-        Retardos de los previsores basados en regresión (por defecto 12).
+        Lags of the regression-based forecasters (12 by default).
     sp
-        Periodo estacional (12 mensual, 7 diario semanal...). Afecta a
-        "snaive" y a ETS.
+        Seasonal period (12 monthly, 7 daily with weekly cycle...). Affects
+        "snaive" and ETS.
     sort
-        "MAE", "RMSE" o "MAPE (%)" (menor es mejor).
+        "MAE", "RMSE" or "MAPE (%)" (lower is better).
     """
     if errors not in ("ignore", "raise"):
         raise ValueError("errors must be 'ignore' or 'raise'.")

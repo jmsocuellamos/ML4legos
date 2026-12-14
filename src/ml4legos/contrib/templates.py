@@ -1,7 +1,7 @@
-"""Plantillas para las piezas propias. Sustituye los TODO por tu código.
+"""Templates for custom pieces. Replace the TODOs with your code.
 
-Cada plantilla sigue la interfaz de scikit-learn (fit / transform) para que
-encaje en los Pipelines sin cambios en el resto de la librería.
+Each template follows the scikit-learn interface (fit / transform) so that it
+fits into Pipelines without changes to the rest of the library.
 """
 
 from __future__ import annotations
@@ -11,10 +11,10 @@ from sklearn.base import BaseEstimator, TransformerMixin
 
 
 class MyTransformer(BaseEstimator, TransformerMixin):
-    """HUECO: transformador propio (limpieza, nuevas variables, selección...).
+    """SLOT: custom transformer (cleaning, new variables, selection...).
 
-    Uso: ``make_preprocessor(X, custom_steps=[("mine", MyTransformer())])``.
-    Recibe la matriz ya imputada, escalada y codificada.
+    Usage: ``make_preprocessor(X, custom_steps=[("mine", MyTransformer())])``.
+    It receives the matrix already imputed, scaled and encoded.
     """
 
     def __init__(self, param: float = 1.0):
@@ -33,18 +33,18 @@ class MyTransformer(BaseEstimator, TransformerMixin):
 
 
 def my_metric(y_true, y_pred) -> float:
-    """HUECO: métrica propia ``f(y_true, y_pred) -> float``.
+    """SLOT: custom metric ``f(y_true, y_pred) -> float``.
 
-    Registro: ``register_metric("MyMetric", my_metric, "regression")``.
+    Registration: ``register_metric("MyMetric", my_metric, "regression")``.
     """
     # TODO: sustituye por tu métrica.
     raise NotImplementedError("Fill in my_metric in ml4legos/contrib/templates.py")
 
 
 def register_custom_pieces() -> None:
-    """HUECO: registra aquí de una vez tus modelos y métricas propios.
+    """SLOT: register all your custom models and metrics here at once.
 
-    Ejemplo::
+    Example::
 
         from ml4legos import register_model, register_metric
         register_model("my_model", "My model", lambda seed: MyModel(), "classification")

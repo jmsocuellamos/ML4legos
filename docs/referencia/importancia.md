@@ -1,139 +1,139 @@
-# Importancia de las predictoras y valores de Shapley
+# Predictor importance and Shapley values
 
-Módulo `ml4legos.importance`. Dos funciones para analizar cómo usa un modelo sus predictoras:
+Module `ml4legos.importance`. Two functions to analyse how a model uses its predictors:
 
-- `variable_importance`: la importancia que calcula el **propio modelo** (coeficientes o importancia de
-  las variables), solo en los modelos que la tienen.
-- `shapley_values`: los **valores de Shapley** (SHAP) de cada predictora en cada observación, con la
-  librería [`shap`](https://shap.readthedocs.io). Se pueden calcular para **todos** los modelos.
+- `variable_importance`: the importance computed by the **model itself** (coefficients or feature
+  importances), only for the models that have it.
+- `shapley_values`: the **Shapley values** (SHAP) of each predictor for each observation, with the
+  [`shap`](https://shap.readthedocs.io) library. They can be computed for **all** models.
 
-Las dos trabajan con las predictoras originales: en un factor se suman sus columnas *dummy*.
-`shapley_values` necesita el extra `explain` (`pip install "ml4legos[explain]"`).
+Both work with the original predictors: for a factor, its *dummy* columns are added up.
+`shapley_values` needs the `explain` extra (`pip install "ml4legos[explain]"`).
 
 ```python
 from ml4legos import (list_importance_models, list_shap_models, model_train, shapley_values,
                       variable_importance)
 
-modelo = model_train(X_tr, y_tr, "gbc", preprocessor=r.pipeline, seed=42)
+model = model_train(X_tr, y_tr, "gbc", preprocessor=r.pipeline, seed=42)
 
-list_importance_models("classification")   # modelos con importancia propia
-imp = variable_importance(modelo)           # tabla y gráfico de barras, de mayor a menor
-imp.table                                   # importancia, % del total y % acumulado
-imp.detail                                  # importancia de cada columna del modelo (cada dummy)
+list_importance_models("classification")   # models with their own importance
+imp = variable_importance(model)            # table and bar chart, from highest to lowest
+imp.table                                   # importance, % of the total and cumulative %
+imp.detail                                  # importance of each model column (each dummy)
 
-list_shap_models("classification")         # cómo se calculan los valores de Shapley en cada modelo
-sh = shapley_values(modelo, X_te)           # 100 observaciones de test, 50 de referencia
-sh.importance                               # media del valor absoluto de Shapley de cada predictora
-sh.plot_summary()                           # enjambre: un punto por observación y predictora
-sh.plot_dependence("age")                   # valor de Shapley frente al valor de la predictora
-sh.plot_observation(0)                      # contribuciones a la predicción de una observación
+list_shap_models("classification")         # how the Shapley values are computed for each model
+sh = shapley_values(model, X_te)            # 100 test observations, 50 as background
+sh.importance                               # mean absolute Shapley value of each predictor
+sh.plot_summary()                           # swarm: one point per observation and predictor
+sh.plot_dependence("age")                   # Shapley value against the value of the predictor
+sh.plot_observation(0)                      # contributions to the prediction of one observation
 ```
 
-Los dos aceptan el resultado de `model_train`, `optimize_model` o `variable_selection`;
-`shapley_values` también las combinaciones de `model_ensemble`.
+Both accept the result of `model_train`, `optimize_model` or `variable_selection`;
+`shapley_values` also accepts the ensembles from `model_ensemble`.
 
-## Qué modelos admiten cada análisis
+## Which models support each analysis
 
-| Modelos | `variable_importance` | `shapley_values` |
+| Models | `variable_importance` | `shapley_values` |
 |---|---|---|
-| Lineales: regresión lineal y logística, LDA, SVM lineal, RANSAC | valor absoluto de los coeficientes | permutaciones |
-| Árboles, bosques, Extra Trees, *gradient boosting*, XGBoost, LightGBM, CatBoost | importancia de las variables | `TreeExplainer` (exacto) |
-| AdaBoost | importancia de las variables | permutaciones |
-| Boosting por histogramas (HGB) | no | `TreeExplainer` (exacto) |
-| QDA, Naive Bayes, K vecinos, SVM con núcleo radial | no | permutaciones |
-| Combinaciones (votación, *stacking*) | no | permutaciones |
+| Linear: linear and logistic regression, LDA, linear SVM, RANSAC | absolute value of the coefficients | permutations |
+| Trees, forests, Extra Trees, *gradient boosting*, XGBoost, LightGBM, CatBoost | feature importances | `TreeExplainer` (exact) |
+| AdaBoost | feature importances | permutations |
+| Histogram boosting (HGB) | no | `TreeExplainer` (exact) |
+| QDA, Naive Bayes, K neighbours, SVM with radial kernel | no | permutations |
+| Ensembles (voting, *stacking*) | no | permutations |
 
-`TreeExplainer` tarda menos de un segundo; las permutaciones, de uno a unos 60 segundos con los valores
-por defecto (100 observaciones), según lo que tarde el modelo en predecir (las SVM y los K vecinos son
-los más lentos).
+`TreeExplainer` takes less than a second; permutations, from one to about 60 seconds with the default
+values (100 observations), depending on how long the model takes to predict (SVMs and K neighbours are
+the slowest).
 
-## Fundamento teórico
+## Theoretical background
 
-### Importancia propia del modelo
+### The model's own importance
 
-- **Modelos lineales.** La importancia de una columna es $|\hat\beta_j|$. Mide cuánto cambia la salida
-  (el *logit* en la regresión logística) al aumentar la predictora en una unidad; solo es comparable
-  entre predictoras porque el preprocesado estandariza las numéricas (una unidad = una desviación
-  típica). En `detail` se da también el coeficiente con su signo: positivo, la predictora aumenta la
-  probabilidad de la clase positiva (o la predicción).
-- **Árboles.** La importancia de una predictora es la reducción total de la impureza (Gini o entropía
-  en clasificación, error cuadrático en regresión) que consiguen las divisiones que la usan, ponderada
-  por el número de observaciones del nodo, sumada en todos los árboles y normalizada para que sume 1. En
-  XGBoost y LightGBM es la ganancia o el número de divisiones, según la librería.
+- **Linear models.** The importance of a column is $|\hat\beta_j|$. It measures how much the output
+  (the *logit* in logistic regression) changes when the predictor increases by one unit; it is only comparable
+  between predictors because the preprocessing standardizes the numeric ones (one unit = one standard
+  deviation). `detail` also gives the coefficient with its sign: if positive, the predictor increases the
+  probability of the positive class (or the prediction).
+- **Trees.** The importance of a predictor is the total reduction of impurity (Gini or entropy
+  in classification, squared error in regression) achieved by the splits that use it, weighted
+  by the number of observations in the node, added over all the trees and normalized to add up to 1. In
+  XGBoost and LightGBM it is the gain or the number of splits, depending on the library.
 
-Esta importancia se calcula con la muestra de entrenamiento y es **global**: no dice en qué sentido
-influye la predictora ni si su efecto cambia de unas observaciones a otras. En los árboles, además,
-favorece a las predictoras con muchos valores distintos (más divisiones posibles).
+This importance is computed on the training sample and is **global**: it does not say in which direction
+the predictor acts or whether its effect changes from one observation to another. In trees, moreover,
+it favours predictors with many distinct values (more possible splits).
 
-### Valores de Shapley
+### Shapley values
 
-Los valores de Shapley vienen de la teoría de juegos cooperativos (Shapley, 1953): reparten el pago de
-un juego entre los jugadores según lo que aporta cada uno. Lundberg y Lee (2017) los aplicaron a los
-modelos de *machine learning*: el "juego" es la predicción de una observación $x$ y los "jugadores",
-sus predictoras.
+Shapley values come from cooperative game theory (Shapley, 1953): they share out the payoff of
+a game among the players according to what each one contributes. Lundberg and Lee (2017) applied them to
+*machine learning* models: the "game" is the prediction for an observation $x$ and the "players",
+its predictors.
 
-Sea $f$ la salida del modelo (probabilidad de una clase o predicción) y $P$ el conjunto de las $p$
-predictoras. Para un subconjunto $S \subseteq P$, $f_S(x)$ es la salida esperada cuando solo se conocen
-las predictoras de $S$; las demás se sustituyen por los valores de unos **datos de referencia**
-(`background`). El valor de Shapley de la predictora $j$ en la observación $x$ es la media de lo que
-aporta al añadirla a todos los subconjuntos posibles:
+Let $f$ be the model output (probability of a class or prediction) and $P$ the set of the $p$
+predictors. For a subset $S \subseteq P$, $f_S(x)$ is the expected output when only the predictors in $S$
+are known; the others are replaced by the values of some **background data**
+(`background`). The Shapley value of predictor $j$ for observation $x$ is the mean of what it
+contributes when added to every possible subset:
 
 $$
 \phi_j(x) = \sum_{S \subseteq P \setminus \{j\}} \frac{|S|!\,(p-|S|-1)!}{p!}
 \left[ f_{S \cup \{j\}}(x) - f_S(x) \right].
 $$
 
-Es el único reparto que cumple a la vez:
+It is the only allocation that satisfies at the same time:
 
-- **eficiencia (aditividad)**: $f(x) = \phi_0 + \sum_j \phi_j(x)$, donde $\phi_0$ (`base_value`) es la
-  salida media en los datos de referencia; la predicción se descompone exactamente en la contribución
-  de cada predictora;
-- **simetría**: dos predictoras que aportan lo mismo reciben el mismo valor;
-- **predictora nula**: una predictora que no cambia la salida recibe 0;
-- **linealidad**: en una combinación de modelos, los valores son la combinación de los de cada modelo.
+- **efficiency (additivity)**: $f(x) = \phi_0 + \sum_j \phi_j(x)$, where $\phi_0$ (`base_value`) is the
+  mean output on the background data; the prediction is decomposed exactly into the contribution
+  of each predictor;
+- **symmetry**: two predictors that contribute the same receive the same value;
+- **null predictor**: a predictor that does not change the output receives 0;
+- **linearity**: for a combination of models, the values are the combination of those of each model.
 
-**Cálculo.** La fórmula tiene $2^{p-1}$ sumandos.
+**Computation.** The formula has $2^{p-1}$ terms.
 
-- En los modelos de árboles, `TreeExplainer` (Lundberg et al., 2020) los calcula **exactamente** en
-  tiempo polinómico recorriendo los árboles.
-- Para el resto se usa el **método de permutaciones**: se recorren las predictoras en un orden aleatorio
-  y se anota cuánto cambia la salida al ir añadiéndolas; la media sobre varias permutaciones (aquí, 10,
-  recorridas en los dos sentidos) aproxima $\phi_j$. Solo necesita las predicciones del modelo, por lo
-  que sirve para cualquiera, también para las combinaciones de modelos.
+- For tree models, `TreeExplainer` (Lundberg et al., 2020) computes them **exactly** in
+  polynomial time by traversing the trees.
+- For the rest the **permutation method** is used: the predictors are traversed in a random order
+  and the change in the output as they are added is recorded; the mean over several permutations (here, 10,
+  traversed in both directions) approximates $\phi_j$. It only needs the model predictions, so
+  it works for any model, including ensembles.
 
-**Lectura de los gráficos.**
+**Reading the plots.**
 
-- *Importancia* (`plot_importance`): media de $|\phi_j|$ en las observaciones; cuánto mueve, en
-  promedio, cada predictora la salida del modelo, en sus mismas unidades (puntos de probabilidad o
-  unidades de la respuesta).
-- *Enjambre* (`plot_summary`): cada punto es una observación; a la derecha de 0 la predictora sube la
-  salida y a la izquierda la baja. El color es el valor de la predictora (claro = bajo, oscuro = alto):
-  si los puntos oscuros están a la derecha, valores altos de la predictora aumentan la probabilidad o la
-  predicción.
-- *Dependencia* (`plot_dependence`): $\phi_j$ frente al valor de la predictora; muestra la forma del
-  efecto (lineal, umbral, saturación...). En los factores, un diagrama de cajas por nivel.
-- *Observación* (`plot_observation`): descomposición de una predicción individual, desde el valor base
-  hasta la predicción.
+- *Importance* (`plot_importance`): mean of $|\phi_j|$ over the observations; how much, on
+  average, each predictor moves the model output, in the same units (probability points or
+  units of the response).
+- *Swarm* (`plot_summary`): each point is an observation; to the right of 0 the predictor raises the
+  output and to the left it lowers it. The colour is the value of the predictor (light = low, dark = high):
+  if the dark points are on the right, high values of the predictor increase the probability or the
+  prediction.
+- *Dependence* (`plot_dependence`): $\phi_j$ against the value of the predictor; it shows the shape of the
+  effect (linear, threshold, saturation...). For factors, a box plot per level.
+- *Observation* (`plot_observation`): breakdown of an individual prediction, from the base value
+  to the prediction.
 
-**Diferencias con la importancia propia.** Los valores de Shapley son **locales** (uno por observación),
-tienen **signo** y están en las unidades de la salida, y se pueden comparar entre modelos distintos.
-Dependen de los datos de referencia y, con predictoras muy correlacionadas, el método sustituye valores
-de una predictora sin cambiar los de las otras, lo que puede crear combinaciones poco realistas. Explican
-el **modelo**, no la relación causal entre predictoras y respuesta.
+**Differences with the model's own importance.** Shapley values are **local** (one per observation),
+have a **sign**, are in the units of the output and can be compared between different models.
+They depend on the background data and, with highly correlated predictors, the method replaces values
+of one predictor without changing those of the others, which can create unrealistic combinations. They explain
+the **model**, not the causal relationship between predictors and response.
 
-### Referencias
+### References
 
-- Shapley, L. S. (1953). A value for n-person games. En *Contributions to the Theory of Games II*,
+- Shapley, L. S. (1953). A value for n-person games. In *Contributions to the Theory of Games II*,
   307-317. Princeton University Press.
-- Lundberg, S. M. y Lee, S.-I. (2017). A unified approach to interpreting model predictions.
+- Lundberg, S. M. and Lee, S.-I. (2017). A unified approach to interpreting model predictions.
   *Advances in Neural Information Processing Systems*, 30.
 - Lundberg, S. M. et al. (2020). From local explanations to global understanding with explainable AI
   for trees. *Nature Machine Intelligence*, 2, 56-67.
-- Molnar, C. (2022). *Interpretable Machine Learning* (2.ª ed.), capítulos 8.5 y 9.6.
+- Molnar, C. (2022). *Interpretable Machine Learning* (2nd ed.), chapters 8.5 and 9.6.
   https://christophm.github.io/interpretable-ml-book/
 - Breiman, L. (2001). Random forests. *Machine Learning*, 45, 5-32.
 
-## Referencia
+## Reference
 
 ::: ml4legos.importance.variable_importance
 

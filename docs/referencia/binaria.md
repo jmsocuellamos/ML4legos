@@ -1,138 +1,138 @@
-# Clasificación binaria y multiclase
+# Binary and multiclass classification
 
-Entrenamiento y comparación de los modelos de clasificación, en dos pasos. Las dos funciones sirven
-para respuestas con dos clases (binaria) o con más (multiclase): detectan el número de clases y usan
-las métricas que correspondan. Módulo
+Training and comparison of classification models, in two steps. Both functions work
+for responses with two classes (binary) or more (multiclass): they detect the number of classes and use
+the matching metrics. Module
 `ml4legos.binary`.
 
-1. **`compare_models`**: entrena todos los modelos (o los de una lista) con sus hiperparámetros por
-   defecto con **toda la muestra de entrenamiento**, sin pliegues, y da una tabla con los modelos en las
-   filas y las métricas en las columnas, ordenada por Recall en binaria, Balanced Accuracy en multiclase
-   (o la métrica elegida). Las métricas se
-   calculan sobre la propia muestra de entrenamiento: son medidas de ajuste, optimistas en los modelos
-   que memorizan los datos (un árbol sin podar acierta el 100 %).
-2. **`cv_models`**: validación cruzada estratificada (10 pliegues por defecto) de **una sola métrica**,
-   con el preprocesado ajustado dentro de cada pliegue. Da la media, la desviación típica y el intervalo
-   de confianza de cada modelo y un gráfico ordenado con los intervalos.
+1. **`compare_models`**: trains all the models (or those in a list) with their default
+   hyperparameters on **the whole training sample**, without folds, and gives a table with the models in the
+   rows and the metrics in the columns, sorted by Recall in binary problems and Balanced Accuracy in multiclass ones
+   (or the chosen metric). The metrics are
+   computed on the training sample itself: they are goodness-of-fit measures, optimistic for models
+   that memorize the data (an unpruned tree is 100 % accurate).
+2. **`cv_models`**: stratified cross-validation (10 folds by default) of **a single metric**,
+   with the preprocessing fitted inside each fold. It gives the mean, standard deviation and confidence
+   interval of each model and a sorted plot with the intervals.
 
 ```python
 from ml4legos import compare_models, cv_models, list_binary_models, list_binary_metrics
 
-list_binary_models()      # modelos disponibles y cómo se aplican los pesos de clase
-list_binary_metrics()     # métricas disponibles
+list_binary_models()      # available models and how class weights are applied
+list_binary_metrics()     # available metrics
 
 r = preproces_df(train, test, "stroke")
-comp = compare_models(r.X_train, r.y_train)                       # todos, ordenados por Recall
+comp = compare_models(r.X_train, r.y_train)                       # all of them, sorted by Recall
 comp = compare_models(r.X_train, r.y_train, models=["lr", "rf", "xgboost"], sort="AUC")
 
 cv = cv_models(train.drop(columns="stroke"), train["stroke"],
-               preprocessor=r.pipeline)                           # todos, Recall, 10 pliegues
+               preprocessor=r.pipeline)                           # all of them, Recall, 10 folds
 cv = cv_models(train.drop(columns="stroke"), train["stroke"], preprocessor=r.pipeline,
                models=comp.top(5), metric="AUC", folds=5)
-cv.table           # media, SD e intervalo de confianza por modelo
-cv.folds           # valor de cada pliegue
-cv.plot()          # gráfico ordenado con intervalos
+cv.table           # mean, SD and confidence interval by model
+cv.folds           # value of each fold
+cv.plot()          # sorted plot with intervals
 ```
 
-## Modelos
+## Models
 
-Todos usan sus hiperparámetros por defecto. Lasso necesita el *solver* `liblinear` y Elastic-Net
-`saga` con `l1_ratio=0.5`; es el único cambio.
+They all use their default hyperparameters. Lasso needs the `liblinear` *solver* and Elastic-Net
+`saga` with `l1_ratio=0.5`; that is the only change.
 
-| ID | Modelo | Pesos de clase |
+| ID | Model | Class weights |
 |---|---|---|
-| `lr` | Regresión logística sin penalización | `class_weight` |
-| `ridge` | Regresión logística Ridge (L2) | `class_weight` |
-| `lasso` | Regresión logística Lasso (L1) | `class_weight` |
-| `enet` | Regresión logística Elastic-Net | `class_weight` |
-| `lda` | Análisis discriminante lineal | a priori = proporciones |
-| `qda` | Análisis discriminante cuadrático | a priori = proporciones |
-| `nb` | Naive Bayes gaussiano | a priori = proporciones |
-| `knn` | K vecinos más próximos | no admite pesos |
-| `svm_linear` | SVM lineal (`LinearSVC`) | `class_weight` |
-| `svm_rbf` | SVM con kernel RBF (`SVC`) | `class_weight` |
-| `dt` | Árbol de decisión | `class_weight` |
+| `lr` | Unpenalized logistic regression | `class_weight` |
+| `ridge` | Ridge (L2) logistic regression | `class_weight` |
+| `lasso` | Lasso (L1) logistic regression | `class_weight` |
+| `enet` | Elastic-Net logistic regression | `class_weight` |
+| `lda` | Linear discriminant analysis | priors = proportions |
+| `qda` | Quadratic discriminant analysis | priors = proportions |
+| `nb` | Gaussian Naive Bayes | priors = proportions |
+| `knn` | K nearest neighbours | does not support weights |
+| `svm_linear` | Linear SVM (`LinearSVC`) | `class_weight` |
+| `svm_rbf` | SVM with RBF kernel (`SVC`) | `class_weight` |
+| `dt` | Decision tree | `class_weight` |
 | `rf` | Random Forest | `class_weight` |
 | `et` | Extra Trees | `class_weight` |
 | `ada` | AdaBoost | `sample_weight` |
 | `gbc` | Gradient Boosting | `sample_weight` |
 | `hgb` | Histogram Gradient Boosting | `class_weight` |
-| `xgboost` | XGBoost (extra `boosting`) | `sample_weight` |
-| `lightgbm` | LightGBM (extra `boosting`) | `class_weight` |
-| `catboost` | CatBoost (extra `boosting`) | `sample_weight` |
+| `xgboost` | XGBoost (`boosting` extra) | `sample_weight` |
+| `lightgbm` | LightGBM (`boosting` extra) | `class_weight` |
+| `catboost` | CatBoost (`boosting` extra) | `sample_weight` |
 
-XGBoost, LightGBM y CatBoost se instalan con `pip install "ml4legos[boosting]"`.
+XGBoost, LightGBM and CatBoost are installed with `pip install "ml4legos[boosting]"`.
 
-## Pesos de clase
+## Class weights
 
-Solo en clasificación binaria. Con `class_weight=True` (por defecto) la clase mayoritaria recibe peso 1 y la minoritaria
-$a = n_{\text{mayoritaria}} / n_{\text{minoritaria}}$ (función `binary_class_weights`). LDA, QDA y
-Naive Bayes, que no admiten pesos, usan como probabilidades a priori la proporción de cada clase en la
-muestra de entrenamiento. K vecinos se entrena sin pesos.
+Binary classification only. With `class_weight=True` (default) the majority class gets weight 1 and the minority class
+$a = n_{\text{majority}} / n_{\text{minority}}$ (function `binary_class_weights`). LDA, QDA and
+Naive Bayes, which do not support weights, use the proportion of each class in the
+training sample as prior probabilities. K neighbours is trained without weights.
 
-## Métricas
+## Metrics
 
-La clase positiva es la minoritaria salvo que se indique `pos_label`. Las métricas se pueden pedir por
-su nombre o por el de scikit-learn (`"roc_auc"`, `"balanced_accuracy"`, `"average_precision"`...).
+The positive class is the minority class unless `pos_label` is given. The metrics can be requested by
+their name or by the scikit-learn one (`"roc_auc"`, `"balanced_accuracy"`, `"average_precision"`...).
 
-| Métrica | Qué mide |
+| Metric | What it measures |
 |---|---|
-| Accuracy | Proporción de aciertos |
-| Balanced Accuracy | Media de sensibilidad y especificidad |
-| Recall | Sensibilidad: positivos detectados (por defecto, ordena la tabla) |
-| Specificity | Negativos acertados |
-| Precision | Valor predictivo positivo |
-| NPV | Valor predictivo negativo |
-| F1 | Media armónica de precisión y sensibilidad |
-| Kappa | Kappa de Cohen |
-| AUC | Área bajo la curva ROC |
-| PR-AUC | Área bajo la curva precisión-sensibilidad |
-| Brier | Error cuadrático de la probabilidad (menor es mejor) |
+| Accuracy | Share of correct predictions |
+| Balanced Accuracy | Mean of sensitivity and specificity |
+| Recall | Sensitivity: positives detected (sorts the table by default) |
+| Specificity | Negatives correctly identified |
+| Precision | Positive predictive value |
+| NPV | Negative predictive value |
+| F1 | Harmonic mean of precision and sensitivity |
+| Kappa | Cohen's kappa |
+| AUC | Area under the ROC curve |
+| PR-AUC | Area under the precision-recall curve |
+| Brier | Squared error of the probability (lower is better) |
 
-Las SVM no calculan probabilidades: AUC y PR-AUC usan su `decision_function` y Brier queda como NaN. Con `register_binary_metric` se añaden métricas propias.
+SVMs do not compute probabilities: AUC and PR-AUC use their `decision_function` and Brier is left as NaN. `register_binary_metric` adds your own metrics.
 
-## Clasificación multiclase
+## Multiclass classification
 
-Con más de dos clases se usan los mismos modelos (con `liblinear` cambiado a `saga` en Lasso, porque
-`liblinear` solo admite dos clases), **sin pesos de clase**, y la métrica por defecto, tanto en
-`compare_models` como en `cv_models`, es **Balanced Accuracy**: la media de la sensibilidad de cada clase,
-que ya da el mismo peso a todas las clases sea cual sea su tamaño. Métricas disponibles
+With more than two classes the same models are used (with `liblinear` changed to `saga` in Lasso, because
+`liblinear` only supports two classes), **without class weights**, and the default metric, in both
+`compare_models` and `cv_models`, is **Balanced Accuracy**: the mean of the sensitivity of each class,
+which already gives the same weight to all classes whatever their size. Available metrics
 (`list_multiclass_metrics()`):
 
-| Métrica | Qué mide |
+| Metric | What it measures |
 |---|---|
-| Accuracy | Proporción de aciertos |
-| Balanced Accuracy | Media de la sensibilidad de cada clase (por defecto, ordena la tabla y se usa en `cv_models`) |
-| Recall | Sensibilidad media de las clases (*macro*); coincide con Balanced Accuracy |
-| Specificity | Especificidad media de las clases (*macro*) |
-| Precision | Precisión media de las clases (*macro*) |
-| NPV | Valor predictivo negativo medio (*macro*) |
-| F1 | F1 media de las clases (*macro*) |
-| Kappa | Kappa de Cohen |
-| AUC | Área bajo la curva ROC de cada clase frente al resto, promediada (*macro*) |
-| PR-AUC | Área bajo la curva precisión-sensibilidad de cada clase frente al resto (*macro*) |
-| Brier | Suma de errores cuadráticos de las probabilidades de todas las clases, de 0 a 2 (menor es mejor) |
+| Accuracy | Share of correct predictions |
+| Balanced Accuracy | Mean of the sensitivity of each class (default: it sorts the table and is used in `cv_models`) |
+| Recall | Mean sensitivity over the classes (*macro*); equal to Balanced Accuracy |
+| Specificity | Mean specificity over the classes (*macro*) |
+| Precision | Mean precision over the classes (*macro*) |
+| NPV | Mean negative predictive value (*macro*) |
+| F1 | Mean F1 over the classes (*macro*) |
+| Kappa | Cohen's kappa |
+| AUC | Area under the ROC curve of each class against the rest, averaged (*macro*) |
+| PR-AUC | Area under the precision-recall curve of each class against the rest (*macro*) |
+| Brier | Sum of squared errors of the probabilities of all classes, from 0 to 2 (lower is better) |
 
-Cada métrica por clase se calcula para esa clase frente al resto y luego se promedia sin ponderar
-(*macro*): todas las clases cuentan igual, sea cual sea su tamaño. Las SVM no calculan probabilidades,
-así que AUC, PR-AUC y Brier quedan como NaN. Pasar `class_weight=True` con más de dos clases da un
-error. La función `class_weights` sigue disponible para calcular los pesos $n_{\text{mayoritaria}} / n_k$
-si se quieren usar fuera de estas funciones. Los modelos predicen códigos `0, ..., K-1`; las etiquetas correspondientes están en `.classes`.
+Each per-class metric is computed for that class against the rest and then averaged without weighting
+(*macro*): all classes count the same, whatever their size. SVMs do not compute probabilities,
+so AUC, PR-AUC and Brier are left as NaN. Passing `class_weight=True` with more than two classes raises an
+error. The `class_weights` function is still available to compute the weights $n_{\text{majority}} / n_k$
+if you want to use them outside these functions. The models predict codes `0, ..., K-1`; the corresponding labels are in `.classes`.
 
-## Intervalos de confianza
+## Confidence intervals
 
-En `cv_models`, para cada modelo, con los $k$ valores de los pliegues:
+In `cv_models`, for each model, with the $k$ fold values:
 
 $$\bar{m} \pm t_{k-1,\,1-\alpha/2}\,\frac{s}{\sqrt{k}}$$
 
-recortado al rango posible de la métrica. El intervalo es orientativo: los pliegues
-comparten casos de entrenamiento y sus valores no son independientes.
+clipped to the possible range of the metric. The interval is only a guide: the folds
+share training cases and their values are not independent.
 
-## Preprocesado dentro de cada pliegue
+## Preprocessing inside each fold
 
-`cv_models` recibe los datos **sin preprocesar** y el pipeline de `preproces_df` en `preprocessor=`: se
-clona sin lo aprendido y se ajusta en cada pliegue solo con los datos de entrenamiento del pliegue. Si se
-le pasan datos ya preprocesados (sin `preprocessor`), el escalado habría visto el pliegue de validación.
+`cv_models` receives the **unpreprocessed** data and the `preproces_df` pipeline in `preprocessor=`: it is
+cloned without what it learned and fitted in each fold with the training data of that fold only. If
+it is given already preprocessed data (without `preprocessor`), the scaling would have seen the validation fold.
 
 ::: ml4legos.binary.compare_models
 

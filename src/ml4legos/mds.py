@@ -1,23 +1,23 @@
-"""Escalado multidimensional (MDS): clásico, métrico y no métrico, con sus medidas de ajuste.
+"""Multidimensional scaling (MDS): classical, metric and non-metric, with their goodness-of-fit measures.
 
-Los tres métodos se ajustan con ``dimred`` (``method="cmds"``, ``"mds"`` o
-``"nmds"``), a partir de los datos o de una matriz de disimilaridades
-(``distance="precomputed"``). Este módulo añade el diagnóstico propio del MDS:
+The three methods are fitted with ``dimred`` (``method="cmds"``, ``"mds"`` or
+``"nmds"``), from the data or from a dissimilarity matrix
+(``distance="precomputed"``). This module adds the MDS-specific diagnostics:
 
-- **Stress-1 de Kruskal**: ``sqrt(sum((d̂ - d)²) / sum(d²))``, donde ``d`` son
-  las distancias en la configuración y ``d̂`` las disparidades: en el MDS
-  métrico y clásico, las disimilaridades multiplicadas por la escala óptima
-  (MDS de razón); en el no métrico, su transformación monótona óptima
-  (regresión isotónica). Guía de Kruskal (1964): 0.20 pobre, 0.10 aceptable,
-  0.05 bueno, 0.025 excelente, 0 perfecto (por encima de 0.20, muy pobre).
-- **Stress bruto**: ``sum((d̂ - d)²)``.
-- **RSQ**: correlación al cuadrado entre disparidades y distancias.
-- **GOF** (solo clásico): proporción de los autovalores positivos que recogen
-  las dimensiones retenidas.
-- **Stress de cada punto**: porcentaje del stress bruto debido a cada individuo.
+- **Kruskal's Stress-1**: ``sqrt(sum((d̂ - d)²) / sum(d²))``, where ``d`` are
+  the distances in the configuration and ``d̂`` the disparities: in metric and
+  classical MDS, the dissimilarities multiplied by the optimal scale (ratio
+  MDS); in non-metric MDS, their optimal monotone transformation (isotonic
+  regression). Kruskal's (1964) guide: 0.20 poor, 0.10 fair, 0.05 good,
+  0.025 excellent, 0 perfect (above 0.20, very poor).
+- **Raw stress**: ``sum((d̂ - d)²)``.
+- **RSQ**: squared correlation between disparities and distances.
+- **GOF** (classical only): proportion of the positive eigenvalues captured by
+  the retained dimensions.
+- **Point stress**: percentage of the raw stress due to each observation.
 
-Gráficos: ``plot_shepard`` (diagrama de Shepard), ``plot_stress`` (stress
-según el número de dimensiones) y ``plot_point_stress`` (stress por individuo).
+Plots: ``plot_shepard`` (Shepard diagram), ``plot_stress`` (stress by number
+of dimensions) and ``plot_point_stress`` (stress per observation).
 """
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ MDS_METHODS = ("cmds", "mds", "nmds")
 
 
 def kruskal_label(stress1: float) -> str:
-    """Valoración del Stress-1 según la guía de Kruskal (en inglés, para los gráficos)."""
+    """Rating of Stress-1 according to Kruskal's guide (in English, for the plots)."""
     if stress1 <= 1e-12:
         return "perfect"
     for limit, label in KRUSKAL_GUIDE:
@@ -50,17 +50,17 @@ def kruskal_label(stress1: float) -> str:
 
 # --------------------------------------------------------------------------- disimilaridades
 def dissimilarities(X: pd.DataFrame | np.ndarray, distance: str = "euclidean") -> np.ndarray:
-    """Matriz cuadrada de disimilaridades entre individuos.
+    """Square matrix of dissimilarities between observations.
 
     Parameters
     ----------
     X
-        Datos (individuos x variables) o, con ``distance="precomputed"``, la propia
-        matriz cuadrada de disimilaridades.
+        Data (observations x variables) or, with ``distance="precomputed"``, the
+        square dissimilarity matrix itself.
     distance
-        Cualquier métrica de ``sklearn.metrics.pairwise_distances`` o de
+        Any metric of ``sklearn.metrics.pairwise_distances`` or of
         ``scipy.spatial.distance.pdist`` (``"euclidean"``, ``"manhattan"``,
-        ``"cosine"``, ``"correlation"``, ``"chebyshev"``...), o ``"precomputed"``.
+        ``"cosine"``, ``"correlation"``, ``"chebyshev"``...), or ``"precomputed"``.
     """
     A = np.asarray(X, dtype=float)
     if distance == "precomputed":
@@ -76,7 +76,7 @@ def dissimilarities(X: pd.DataFrame | np.ndarray, distance: str = "euclidean") -
 
 # --------------------------------------------------------------------------- ajuste
 def classical_mds(D: np.ndarray, n_components: int) -> tuple[np.ndarray, np.ndarray]:
-    """MDS clásico (Torgerson-Gower): coordenadas y todos los autovalores (de mayor a menor)."""
+    """Classical MDS (Torgerson-Gower): coordinates and all eigenvalues (largest to smallest)."""
     n = D.shape[0]
     J = np.eye(n) - np.ones((n, n)) / n
     B = -0.5 * J @ (D ** 2) @ J
@@ -93,7 +93,7 @@ def classical_mds(D: np.ndarray, n_components: int) -> tuple[np.ndarray, np.ndar
 
 
 def _smacof_estimator(n_components: int, metric: bool, seed, **params) -> MDS:
-    """MDS de scikit-learn sobre disimilaridades precalculadas, compatible con 1.7 a 1.9+."""
+    """scikit-learn MDS on precomputed dissimilarities, compatible with 1.7 to 1.9+."""
     sig = inspect.signature(MDS).parameters
     kw = {"n_components": n_components, "random_state": seed, "n_init": 4, "max_iter": 500}
     if "metric_mds" in sig:  # scikit-learn >= 1.8
@@ -105,7 +105,7 @@ def _smacof_estimator(n_components: int, metric: bool, seed, **params) -> MDS:
 
 
 def fit_mds(D: np.ndarray, method: str, n_components: int, seed=None, **params):
-    """Ajusta un MDS sobre ``D`` y devuelve ``(coordenadas, modelo, autovalores o None)``."""
+    """Fit an MDS on ``D`` and return ``(coordinates, model, eigenvalues or None)``."""
     if method == "cmds":
         coords, vals = classical_mds(D, n_components)
         return coords, None, vals
@@ -118,11 +118,11 @@ def fit_mds(D: np.ndarray, method: str, n_components: int, seed=None, **params):
 
 # --------------------------------------------------------------------------- diagnóstico
 def mds_diagnostics(D: np.ndarray, coords: np.ndarray, nonmetric: bool, index=None) -> dict:
-    """Medidas de ajuste de una configuración MDS.
+    """Goodness-of-fit measures of an MDS configuration.
 
-    Devuelve un diccionario con las disimilaridades, distancias y disparidades
-    (formato condensado), ``stress_raw``, ``stress1``, ``rsq`` y
-    ``point_stress`` (porcentaje del stress de cada individuo).
+    Returns a dictionary with the dissimilarities, distances and disparities
+    (condensed format), ``stress_raw``, ``stress1``, ``rsq`` and
+    ``point_stress`` (percentage of the stress due to each observation).
     """
     delta = squareform(D, checks=False)
     dist = squareform(pairwise_distances(coords), checks=False)
@@ -149,27 +149,27 @@ def stress_table(
     seed: int | None = 42,
     **params,
 ) -> pd.DataFrame:
-    """Stress-1, RSQ (y GOF en el clásico) según el número de dimensiones.
+    """Stress-1, RSQ (and GOF for classical MDS) by number of dimensions.
 
-    Sirve para elegir la dimensión: se busca el codo o el primer valor con un
-    Stress-1 aceptable (<= 0.10) o bueno (<= 0.05).
+    Useful to choose the dimension: look for the elbow or the first value with a
+    fair (<= 0.10) or good (<= 0.05) Stress-1.
 
     Parameters
     ----------
     X
-        Datos numéricos o matriz de disimilaridades (``distance="precomputed"``).
+        Numeric data or dissimilarity matrix (``distance="precomputed"``).
     method
-        ``"cmds"``, ``"mds"`` o ``"nmds"``.
+        ``"cmds"``, ``"mds"`` or ``"nmds"``.
     dimensions
-        Números de dimensiones a probar.
+        Numbers of dimensions to try.
     distance
-        Métrica de disimilaridad (ver ``dissimilarities``).
+        Dissimilarity metric (see ``dissimilarities``).
     scale
-        Escalado previo de los datos: ``"standard"``, ``"minmax"`` o None.
+        Prior scaling of the data: ``"standard"``, ``"minmax"`` or None.
     seed
-        Semilla.
+        Seed.
     **params
-        Parámetros del ``MDS`` de scikit-learn (``n_init``, ``max_iter``...).
+        Parameters of scikit-learn's ``MDS`` (``n_init``, ``max_iter``...).
     """
     if method not in MDS_METHODS:
         raise ValueError(f"method must be one of {MDS_METHODS}.")
@@ -197,25 +197,25 @@ def _need_mds(proj):
 
 
 def plot_shepard(proj, max_pairs: int = 20000, seed: int = 0, figsize=(7, 6), show: bool = True):
-    """Diagrama de Shepard: disimilaridades originales frente a distancias en la configuración.
+    """Shepard diagram: original dissimilarities against distances in the configuration.
 
-    Cada punto es un par de individuos. En el MDS métrico y clásico la referencia
-    es la recta ``d = b·δ`` (b = escala óptima); en el no métrico, la función monótona ajustada
-    (disparidades, en escalera). Cuanto más pegados estén los puntos a la
-    referencia, mejor el ajuste. El título muestra Stress-1, su valoración y RSQ.
+    Each point is a pair of observations. In metric and classical MDS the reference
+    is the line ``d = b·δ`` (b = optimal scale); in non-metric MDS, the fitted monotone
+    function (disparities, as a staircase). The closer the points are to the
+    reference, the better the fit. The title shows Stress-1, its rating and RSQ.
 
     Parameters
     ----------
     proj
-        Resultado de ``dimred`` con ``method`` ``"cmds"``, ``"mds"`` o ``"nmds"``.
+        Result of ``dimred`` with ``method`` ``"cmds"``, ``"mds"`` or ``"nmds"``.
     max_pairs
-        Máximo de pares dibujados (muestra aleatoria si hay más).
+        Maximum number of pairs drawn (random sample if there are more).
     seed
-        Semilla de la muestra de pares.
+        Seed of the sample of pairs.
     figsize
-        Tamaño de la figura.
+        Figure size.
     show
-        Si es True, muestra la figura.
+        If True, shows the figure.
     """
     import matplotlib.pyplot as plt
 
@@ -249,16 +249,16 @@ def plot_shepard(proj, max_pairs: int = 20000, seed: int = 0, figsize=(7, 6), sh
 
 
 def plot_stress(table: pd.DataFrame, figsize=(8, 4.8), show: bool = True):
-    """Stress-1 según el número de dimensiones, con las referencias de Kruskal.
+    """Stress-1 by number of dimensions, with Kruskal's reference values.
 
     Parameters
     ----------
     table
-        Resultado de ``stress_table``.
+        Result of ``stress_table``.
     figsize
-        Tamaño de la figura.
+        Figure size.
     show
-        Si es True, muestra la figura.
+        If True, shows the figure.
     """
     import matplotlib.pyplot as plt
 
@@ -285,18 +285,18 @@ def plot_stress(table: pd.DataFrame, figsize=(8, 4.8), show: bool = True):
 
 
 def plot_point_stress(proj, top: int | None = 20, figsize=None, show: bool = True):
-    """Contribución de cada individuo al stress (%): los peor representados arriba.
+    """Contribution of each observation to the stress (%): the worst represented at the top.
 
     Parameters
     ----------
     proj
-        Resultado de ``dimred`` con MDS.
+        Result of ``dimred`` with MDS.
     top
-        Número de individuos que se muestran (None = todos).
+        Number of observations shown (None = all).
     figsize
-        Tamaño de la figura.
+        Figure size.
     show
-        Si es True, muestra la figura.
+        If True, shows the figure.
     """
     import matplotlib.pyplot as plt
 

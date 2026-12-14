@@ -1,8 +1,8 @@
-"""Catálogo de modelos disponibles para cada tarea.
+"""Catalogue of models available for each task.
 
-Cada modelo se guarda con un identificador corto (como en PyCaret: "lr", "rf"...)
-y una fábrica que crea un estimador nuevo a partir de la semilla. Así cada
-pliegue de validación cruzada parte de un estimador limpio.
+Each model is stored with a short identifier (as in PyCaret: "lr", "rf"...)
+and a factory that creates a new estimator from the seed. In this way each
+cross-validation fold starts from a clean estimator.
 """
 
 from __future__ import annotations
@@ -52,16 +52,16 @@ def register_model(
     task: str,
     overwrite: bool = False,
 ) -> None:
-    """Añade un modelo al catálogo.
+    """Add a model to the catalogue.
 
-    ``factory`` devuelve un estimador de scikit-learn sin entrenar. Sus
-    argumentos dependen de la tarea:
+    ``factory`` returns an untrained scikit-learn estimator. Its
+    arguments depend on the task:
 
     * classification, regression, timeseries: ``factory(seed)``
     * clustering: ``factory(seed, n_clusters)``
     * dimensionality_reduction: ``factory(seed, n_components)``
 
-    Ejemplo::
+    Example::
 
         register_model("mine", "My model", lambda seed: MyEstimator(), "regression")
     """
@@ -79,7 +79,7 @@ def get_models(task: str) -> dict[str, ModelSpec]:
 
 
 def list_models(task: str) -> pd.DataFrame:
-    """DataFrame con los modelos registrados para la tarea."""
+    """DataFrame with the models registered for the task."""
     return pd.DataFrame(
         [{"ID": m.id, "Model": m.name} for m in get_models(task).values()]
     ).set_index("ID")
@@ -104,7 +104,7 @@ register_model("gbr", "Gradient Boosting", lambda s: GradientBoostingRegressor(r
 
 
 def _register_optional() -> None:
-    """XGBoost y LightGBM se registran solo si están instalados (extra 'boosting')."""
+    """XGBoost and LightGBM are registered only if installed ('boosting' extra)."""
     try:
         from xgboost import XGBClassifier, XGBRegressor
 

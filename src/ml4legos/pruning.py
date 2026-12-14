@@ -1,15 +1,15 @@
-"""Poda por coste-complejidad (post-poda) de los árboles de decisión.
+"""Cost-complexity pruning (post-pruning) of decision trees.
 
-``prune_tree`` parte de un árbol de decisión entrenado con ``model_train`` (o
-del optimizado de ``optimize_model``), deja crecer el árbol completo
-:math:`T_0` con toda la muestra de entrenamiento y calcula la secuencia de
-subárboles anidados de la poda del eslabón más débil (los *alphas efectivos*
-de ``cost_complexity_pruning_path``). Cada subárbol se valora por validación
-cruzada y se elige :math:`\\alpha` con dos criterios:
+``prune_tree`` starts from a decision tree trained with ``model_train`` (or the
+optimised one from ``optimize_model``), grows the full tree :math:`T_0` with the
+whole training sample and computes the sequence of nested subtrees of
+weakest-link pruning (the *effective alphas* of
+``cost_complexity_pruning_path``). Each subtree is scored by cross-validation
+and :math:`\\alpha` is chosen with two criteria:
 
-* **óptimo**: el :math:`\\alpha` con la mejor media de la métrica;
-* **parsimonioso (regla 1-SE)**: el mayor :math:`\\alpha` (árbol más pequeño)
-  cuya media está a menos de un error estándar de la mejor.
+* **optimum**: the :math:`\\alpha` with the best mean of the metric;
+* **parsimonious (1-SE rule)**: the largest :math:`\\alpha` (smallest tree)
+  whose mean is within one standard error of the best.
 """
 
 from __future__ import annotations
@@ -45,39 +45,38 @@ _EPS = 1e-6
 # =========================================================================== resultado
 @dataclass
 class PruningResult:
-    """Resultado de ``prune_tree``.
+    """Result of ``prune_tree``.
 
     Attributes
     ----------
     table : pandas.DataFrame
-        Un subárbol por fila (de más grande a más pequeño): ``Alpha``, número
-        de hojas (``Leaves``), profundidad (``Depth``) y la métrica en la
-        validación cruzada (``Mean``, ``SD`` y ``SE`` = SD / raíz de K);
-        ``Criterion`` marca el árbol óptimo (``best``) y el parsimonioso
-        (``1-SE``).
+        One subtree per row (largest to smallest): ``Alpha``, number of leaves
+        (``Leaves``), depth (``Depth``) and the cross-validation metric
+        (``Mean``, ``SD`` and ``SE`` = SD / square root of K); ``Criterion``
+        marks the optimal (``best``) and the parsimonious (``1-SE``) tree.
     alpha_best, alpha_1se : float
-        Alpha elegido con cada criterio.
+        Alpha chosen with each criterion.
     model : TrainedModel
-        Árbol podado con el criterio de ``rule``, entrenado con toda la muestra
-        de entrenamiento y listo para ``predict_model`` o ``evaluate_predict``.
+        Tree pruned with the ``rule`` criterion, trained on the whole training
+        sample and ready for ``predict_model`` or ``evaluate_predict``.
     model_best, model_1se : TrainedModel
-        Árbol podado con cada criterio.
+        Tree pruned with each criterion.
     comparison : pandas.DataFrame
-        Métrica en la validación cruzada (mismos pliegues) del árbol de
-        partida, del completo :math:`T_0` y de los dos podados.
+        Cross-validation metric (same folds) of the starting tree, the full
+        tree :math:`T_0` and the two pruned ones.
     metrics : pandas.DataFrame
-        Todas las métricas en la muestra de entrenamiento de esos árboles.
+        All the metrics on the training sample for those trees.
     path : pandas.DataFrame
-        Secuencia completa de la poda: ``Alpha`` efectivo e impureza total de
-        las hojas (``Impurity``) de cada subárbol.
+        Full pruning sequence: effective ``Alpha`` and total leaf impurity
+        (``Impurity``) of each subtree.
     folds : pandas.DataFrame
-        Valor de la métrica en cada pliegue (columnas) para cada alpha (filas).
+        Value of the metric in each fold (columns) for each alpha (rows).
     metric : str
-        Métrica usada.
+        Metric used.
     rule : str
-        Criterio con el que se elige ``model``.
+        Criterion used to choose ``model``.
     greater_is_better : bool
-        Si la métrica es mejor cuanto mayor.
+        Whether higher values of the metric are better.
     """
 
     table: pd.DataFrame
@@ -96,10 +95,10 @@ class PruningResult:
     base: TrainedModel | None = None
 
     def plot(self):
-        """Curva de la métrica (media ± SE) frente a alpha, con los dos criterios marcados.
+        """Curve of the metric (mean ± SE) against alpha, with both criteria marked.
 
-        El eje horizontal es simétrico-logarítmico para que se vean a la vez
-        los alphas pequeños (árboles grandes) y los grandes (árboles pequeños).
+        The horizontal axis is symmetric-logarithmic so that small alphas (large
+        trees) and large alphas (small trees) can be seen at the same time.
 
         Returns
         -------
@@ -147,7 +146,7 @@ class PruningResult:
         return fig
 
     def plot_path(self):
-        """Impureza total de las hojas frente al alpha efectivo de la secuencia de poda.
+        """Total leaf impurity against the effective alpha of the pruning sequence.
 
         Returns
         -------
@@ -171,16 +170,16 @@ class PruningResult:
         return fig
 
     def plot_tree(self, which: str | None = None, max_depth: int | None = 3, fontsize: int = 8):
-        """Dibuja el árbol podado.
+        """Draw the pruned tree.
 
         Parameters
         ----------
         which : {"best", "one_se"}, optional
-            Árbol que se dibuja (por defecto, el de ``rule``).
+            Tree drawn (by default, that of ``rule``).
         max_depth : int, optional
-            Profundidad máxima que se dibuja (``None`` = todo el árbol).
+            Maximum depth drawn (``None`` = the whole tree).
         fontsize : int
-            Tamaño de letra.
+            Font size.
 
         Returns
         -------
@@ -236,16 +235,16 @@ def _tree_estimator(model: TrainedModel):
 
 
 def _collapse_alphas(tree) -> np.ndarray:
-    r"""Alpha a partir del cual cada nodo pasa a ser hoja en el subárbol óptimo de coste-complejidad.
+    r"""Alpha from which each node becomes a leaf in the optimal cost-complexity subtree.
 
-    Para cada nodo t, el coste óptimo de su rama es una función cóncava y
-    lineal a trozos de alpha, :math:`C_t(\alpha) = \min\{R(t) + \alpha,\;
-    C_{izq}(\alpha) + C_{der}(\alpha)\}`; la diferencia entre los dos términos
-    crece con alpha, así que el nodo se colapsa a partir de un único valor
-    :math:`\alpha^*(t)`. El subárbol podado con alpha se obtiene bajando por el
-    árbol completo hasta el primer nodo con :math:`\alpha^*(t) \le \alpha`.
-    Es el mismo subárbol que da ``ccp_alpha`` en scikit-learn, sin volver a
-    entrenar el árbol para cada alpha.
+    For each node t, the optimal cost of its branch is a concave, piecewise
+    linear function of alpha, :math:`C_t(\alpha) = \min\{R(t) + \alpha,\;
+    C_{left}(\alpha) + C_{right}(\alpha)\}`; the difference between the two terms
+    grows with alpha, so the node collapses from a single value
+    :math:`\alpha^*(t)` on. The subtree pruned with alpha is obtained by going
+    down the full tree to the first node with :math:`\alpha^*(t) \le \alpha`.
+    It is the same subtree that ``ccp_alpha`` gives in scikit-learn, without
+    retraining the tree for each alpha.
     """
     t = tree.tree_
     left, right = t.children_left, t.children_right
@@ -282,7 +281,7 @@ def _collapse_alphas(tree) -> np.ndarray:
 
 
 def _subtree_size(tree, astar, alpha) -> tuple[int, int]:
-    """Número de hojas y profundidad del subárbol podado con ``alpha`` (sin volver a entrenar)."""
+    """Number of leaves and depth of the subtree pruned with ``alpha`` (without retraining)."""
     left, right = tree.tree_.children_left, tree.tree_.children_right
     leaves, depth, stack = 0, 0, [(0, 0)]
     while stack:
@@ -297,7 +296,7 @@ def _subtree_size(tree, astar, alpha) -> tuple[int, int]:
 
 
 class _PrunedPredictor:
-    """Predicciones del subárbol podado con un alpha a partir del árbol completo ya entrenado."""
+    """Predictions of the subtree pruned with an alpha, from the already trained full tree."""
 
     def __init__(self, tree, X):
         self.tree = tree
@@ -331,7 +330,7 @@ class _PrunedPredictor:
 
 
 class _Fixed:
-    """Objeto con predict/predict_proba fijados (para puntuar un pliegue)."""
+    """Object with fixed predict/predict_proba (to score a fold)."""
 
     def __init__(self, value, classes):
         self.value, self.classes_ = value, classes
@@ -349,7 +348,7 @@ class _Fixed:
 
 
 def _fold_scores(base, X, y, sw, alphas, tr, te, ctx, metric):
-    """Métrica en el pliegue de prueba para cada alpha: un solo árbol completo por pliegue."""
+    """Metric on the test fold for each alpha: a single full tree per fold."""
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         prep = clone(base[:-1]) if len(base) > 1 else None
@@ -366,7 +365,7 @@ def _fold_scores(base, X, y, sw, alphas, tr, te, ctx, metric):
 
 
 def _candidates(alphas: np.ndarray, max_alphas: int | None) -> np.ndarray:
-    """Subconjunto de la secuencia: denso cerca de los árboles pequeños y siempre con T0 y la raíz."""
+    """Subset of the sequence: dense near the small trees and always with T0 and the root."""
     n = len(alphas)
     if max_alphas is None or n <= max_alphas:
         return alphas
@@ -389,70 +388,70 @@ def prune_tree(
     n_jobs: int | None = None,
     show: bool = True,
 ) -> PruningResult:
-    """Poda por coste-complejidad (post-poda) de un árbol de decisión.
+    """Cost-complexity pruning (post-pruning) of a decision tree.
 
-    Primero se deja crecer el **árbol completo** :math:`T_0` con toda la
-    muestra de entrenamiento y se calcula la secuencia de subárboles anidados
-    :math:`T_0 \\supset T_1 \\supset \\dots \\supset` raíz de la poda del
-    eslabón más débil (``cost_complexity_pruning_path``): cada subárbol es el
-    óptimo del coste-complejidad :math:`R_\\alpha(T) = R(T) + \\alpha |T|` en
-    un intervalo de :math:`\\alpha` que empieza en un *alpha efectivo*.
+    First the **full tree** :math:`T_0` is grown with the whole training sample
+    and the sequence of nested subtrees
+    :math:`T_0 \\supset T_1 \\supset \\dots \\supset` root of weakest-link
+    pruning is computed (``cost_complexity_pruning_path``): each subtree is the
+    optimum of the cost-complexity :math:`R_\\alpha(T) = R(T) + \\alpha |T|` on
+    an interval of :math:`\\alpha` that starts at an *effective alpha*.
 
-    Cada subárbol se valora por **validación cruzada** con la métrica elegida
-    (el preprocesado se ajusta dentro de cada pliegue) y se elige
-    :math:`\\alpha` con dos criterios:
+    Each subtree is scored by **cross-validation** with the chosen metric (the
+    preprocessing is fitted within each fold) and :math:`\\alpha` is chosen
+    with two criteria:
 
-    * **óptimo** (``rule="best"``): la mejor media de la métrica;
-    * **parsimonioso** (``rule="one_se"``): el mayor :math:`\\alpha` (árbol
-      más pequeño) cuya media está a menos de un error estándar (SD / raíz de
-      K) de la mejor.
+    * **optimum** (``rule="best"``): the best mean of the metric;
+    * **parsimonious** (``rule="one_se"``): the largest :math:`\\alpha`
+      (smallest tree) whose mean is within one standard error (SD / square root
+      of K) of the best.
 
-    Se muestran la tabla de la secuencia, la comparación con el árbol de
-    partida y el completo, las métricas en entrenamiento y la curva de la
-    métrica (media ± SE) con los dos criterios marcados.
+    The output shows the table of the sequence, the comparison with the starting
+    and the full tree, the training metrics and the curve of the metric
+    (mean ± SE) with both criteria marked.
 
     Parameters
     ----------
     model : TrainedModel or OptimizationResult
-        Árbol de decisión (``"dt"``) entrenado con ``model_train`` o el
-        optimizado de ``optimize_model``; clasificación (binaria o multiclase)
-        o regresión.
+        Decision tree (``"dt"``) trained with ``model_train`` or the optimised
+        one from ``optimize_model``; classification (binary or multiclass) or
+        regression.
     X : pandas.DataFrame
-        Predictoras de la muestra de entrenamiento (sin preprocesar).
+        Predictors of the training sample (unpreprocessed).
     y : array-like
-        Respuesta de la muestra de entrenamiento.
+        Response of the training sample.
     metric : str, optional
-        Métrica de la validación cruzada. Por defecto, Recall (binaria),
-        Balanced Accuracy (multiclase) o SMAPE (regresión).
+        Cross-validation metric. By default, Recall (binary), Balanced
+        Accuracy (multiclass) or SMAPE (regression).
     rule : {"best", "one_se"}
-        Criterio con el que se elige el modelo devuelto en ``model`` (los
-        dos árboles quedan en ``model_best`` y ``model_1se``).
+        Criterion used to choose the model returned in ``model`` (both trees
+        are kept in ``model_best`` and ``model_1se``).
     folds : int
-        Número de pliegues de la validación cruzada.
+        Number of cross-validation folds.
     seed : int, default 42
-        Semilla de los pliegues.
+        Seed of the folds.
     full_tree : bool
-        Si es ``True`` (por defecto), el árbol completo :math:`T_0` se deja
-        crecer sin pre-poda (se anulan ``max_depth``, ``min_samples_split``,
-        ``min_samples_leaf``, ``max_leaf_nodes``, ``min_impurity_decrease`` y
-        ``min_weight_fraction_leaf``); el resto de hiperparámetros (criterio,
-        pesos de clase...) se mantienen. Con ``False`` se poda el árbol tal y
-        como está configurado.
+        If ``True`` (default), the full tree :math:`T_0` is grown without
+        pre-pruning (``max_depth``, ``min_samples_split``, ``min_samples_leaf``,
+        ``max_leaf_nodes``, ``min_impurity_decrease`` and
+        ``min_weight_fraction_leaf`` are cancelled); the other hyperparameters
+        (criterion, class weights...) are kept. With ``False`` the tree is
+        pruned as configured.
     max_alphas : int or None
-        Número máximo de alphas efectivos que se evalúan. Si la secuencia es
-        más larga, se toma un subconjunto más denso cerca de los árboles
-        pequeños (siempre con el árbol completo y la raíz). ``None`` = todos.
+        Maximum number of effective alphas evaluated. If the sequence is longer,
+        a subset that is denser near the small trees is taken (always including
+        the full tree and the root). ``None`` = all.
     n_jobs : int, optional
-        Procesos en paralelo (``-1`` = todos los núcleos).
+        Parallel processes (``-1`` = all cores).
     show : bool
-        Mostrar las tablas y el gráfico.
+        Show the tables and the plot.
 
     Returns
     -------
     PruningResult
-        Con ``table``, ``alpha_best``, ``alpha_1se``, ``model`` (árbol podado
-        listo para ``predict_model``), ``model_best``, ``model_1se``,
-        ``comparison``, ``metrics``, ``path``, ``plot()``, ``plot_path()`` y
+        With ``table``, ``alpha_best``, ``alpha_1se``, ``model`` (pruned tree
+        ready for ``predict_model``), ``model_best``, ``model_1se``,
+        ``comparison``, ``metrics``, ``path``, ``plot()``, ``plot_path()`` and
         ``plot_tree()``.
     """
     from .tuning import OptimizationResult

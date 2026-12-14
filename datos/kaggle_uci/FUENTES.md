@@ -1,10 +1,10 @@
 # DataPython
 
-Ficheros de datos para análisis (extraidos de kaggle).
+Data files for analysis (taken from Kaggle).
 
 ## Stroke Prediction Dataset 
 
-Según la Organización Mundial de la Salud (OMS), el ictus es la segunda causa de muerte en el mundo, responsable de aproximadamente el 11% del total de fallecimientos. Este conjunto de datos se utiliza para predecir si un paciente tiene más o menos probabilidad de sufrir un ictus, en función de su género, edad, enfermedades y estatus de fumador. Cada fila en los datos proporciona información relevante sobre cada paciente. 
+According to the World Health Organization (WHO), stroke is the second leading cause of death worldwide, responsible for approximately 11% of all deaths. This data set is used to predict whether a patient is more or less likely to suffer a stroke, based on their gender, age, diseases and smoking status. Each row in the data provides relevant information about one patient. 
 
 Attribute Information
 
@@ -24,11 +24,11 @@ Attribute Information
 
 *Note: "Unknown" in smoking_status means that the information is unavailable for this patient
 
-[Descargar datos](https://www.kaggle.com/datasets/fedesoriano/stroke-prediction-dataset)
+[Download data](https://www.kaggle.com/datasets/fedesoriano/stroke-prediction-dataset)
 
 ## Rain in Australia
 
-Este conjunto de datos contiene unos 10 años de observaciones meteorológicas diarias de muchos lugares de Australia. El objetivo es predecir si al día siguiente lloverá, hecho que viene reflejado en la variable RainTomorrow, con respuestas Sí (si la lluvia de ese día fue de 1mm o más) o No.
+This data set contains about 10 years of daily weather observations from many locations across Australia. The goal is to predict whether it will rain the next day, recorded in the variable RainTomorrow, with answers Yes (if that day's rainfall was 1 mm or more) or No.
 
 Attribute Information
 
@@ -55,7 +55,7 @@ Attribute Information
 21) RainToday: Boolean: 1 if precipitation (mm) in the 24 hours to 9am exceeds 1mm, otherwise 0
 22) RainTomorrow: The amount of next day rain in mm. Used to create response variable RainTomorrow. A kind of measure of the "risk".
 
-[Descargar datos](https://www.kaggle.com/datasets/jsphyg/weather-dataset-rattle-package)
+[Download data](https://www.kaggle.com/datasets/jsphyg/weather-dataset-rattle-package)
 
 Source & Acknowledgements
 
@@ -70,7 +70,7 @@ Copyright Commonwealth of Australia 2010, Bureau of Meteorology.
 
 ## Pima Indian Diabetes
 
-Este conjunto de datos procede del Instituto Nacional de Diabetes y Enfermedades Digestivas y Renales. El objetivo del estudio es predecir si un paciente tiene o no diabetes, basándose en determinadas mediciones diagnósticas incluidas en el conjunto de datos. Los datos considerados provienen de imponer una serie de restricciones a una base de datos más extensa; en concreto, todos los pacientes son mujeres de al menos 21 años de edad y de ascendencia india pima. Los datos contienen diversas variables médicas predictoras y una variable objetivo, Outcome, que indica si la paciente tiene o no diabetes. Las variables predictoras incluyen el número de embarazos que ha tenido la paciente, su IMC, su nivel de insulina, su edad, etc.
+This data set comes from the National Institute of Diabetes and Digestive and Kidney Diseases. The aim of the study is to predict whether or not a patient has diabetes, based on certain diagnostic measurements included in the data set. The data were obtained by applying several constraints to a larger database; in particular, all patients are women at least 21 years old of Pima Indian heritage. The data contain several medical predictor variables and one target variable, Outcome, which indicates whether or not the patient has diabetes. The predictor variables include the number of pregnancies the patient has had, her BMI, insulin level, age, etc.
 
 Attribute Information
 
@@ -95,14 +95,14 @@ Laurel, MD 20707
 (301) 953-6231
 (c) Date received: 9 May 1990
 
-[Descarga datos](https://www.kaggle.com/datasets/mathchi/diabetes-data-set)
+[Download data](https://www.kaggle.com/datasets/mathchi/diabetes-data-set)
 
 
 ## Breast Cancer Wisconsin
 
-El conjunto de datos hace referencia a un estudio de cácer de mama a partir de las imágenes digitalizadas de un aspirado con aguja fina (FNA) de una masa mamaria. Se recogen las características del núcleo celular presente en la imagen. Esta base de datos está disponible en el UCI Machine Learning repository. [K. P. Bennett and O. L. Mangasarian: "Robust Linear Programming Discrimination of Two Linearly Inseparable Sets", Optimization Methods and Software 1, 1992, 23-34].
+The data set comes from a breast cancer study based on digitised images of a fine needle aspirate (FNA) of a breast mass. It records the characteristics of the cell nuclei present in the image. This database is available in the UCI Machine Learning Repository. [K. P. Bennett and O. L. Mangasarian: "Robust Linear Programming Discrimination of Two Linearly Inseparable Sets", Optimization Methods and Software 1, 1992, 23-34].
 
-Este banco de datos puede ser encontrado en UCI Machine Learning Repository: https://archive.ics.uci.edu/ml/datasets/Breast+Cancer+Wisconsin+%28Diagnostic%29
+This data set can be found in the UCI Machine Learning Repository: https://archive.ics.uci.edu/ml/datasets/Breast+Cancer+Wisconsin+%28Diagnostic%29
 
 Attribute Information:
 
@@ -132,9 +132,9 @@ All feature values are recoded with four significant digits.
 
 ## Mushroom classification
 
-La "caza de setas" (también conocida como "shrooming" en inglés) está disfrutando de nuevos picos de popularidad. Conocer qué características significan una muerte segura y cuáles son más apetecibles es un aspecto muy importante en este proceso. Este conjunto de datos muestra las características de una muestra muy extensa de diferentes tipos de setas.
+Mushroom hunting (also known as "shrooming") is enjoying new peaks of popularity. Knowing which features spell certain death and which are more palatable is a very important part of it. This data set shows the characteristics of a very large sample of different types of mushrooms.
 
-En concreto se incluyen descripciones de 23 especies de setas con agallas de la familia Agaricus y Lepiota, extraídas de The Audubon Society Field Guide to North American Mushrooms (1981). Cada especie se identifica como: "definitivamente comestible", "definitivamente venenosa", o "de comestibilidad desconocida y no recomendada". Esta última clase se combinó con la venenosa.
+Specifically, it includes descriptions of 23 species of gilled mushrooms in the Agaricus and Lepiota family, drawn from The Audubon Society Field Guide to North American Mushrooms (1981). Each species is identified as "definitely edible", "definitely poisonous" or "of unknown edibility and not recommended". The latter class was combined with the poisonous one.
 
 Attribute Information: (classes: edible=e, poisonous=p)
 
@@ -161,13 +161,13 @@ Attribute Information: (classes: edible=e, poisonous=p)
 21) population: abundant=a,clustered=c,numerous=n,scattered=s,several=v,solitary=y
 22) habitat: grasses=g,leaves=l,meadows=m,paths=p,urban=u,waste=w,woods=d
 
-[Descarga datos](https://www.kaggle.com/datasets/uciml/mushroom-classification)
+[Download data](https://www.kaggle.com/datasets/uciml/mushroom-classification)
 
 ## Hotel bookings
 
-¿Se ha preguntado alguna vez cuál es la mejor época del año para reservar una habitación de hotel? ¿O la duración óptima de la estancia para conseguir la mejor tarifa diaria? ¿Y si quisiera predecir si un hotel tiene probabilidades de recibir un número desproporcionadamente alto de solicitudes especiales?
+Have you ever wondered when the best time of year to book a hotel room is? Or the optimal length of stay to get the best daily rate? What if you wanted to predict whether a hotel is likely to receive a disproportionately high number of special requests?
 
-Este conjunto de datos de reservas de hoteles puede ayudarle a explorar esas cuestiones. Este conjunto de datos contiene información sobre las reservas de un hotel urbano y de un hotel turístico, e incluye información como la fecha en que se hizo la reserva, la duración de la estancia, el número de adultos, niños y/o bebés, y el número de plazas de aparcamiento disponibles, entre otras cosas.
+This hotel booking data set can help you explore those questions. It contains booking information for a city hotel and a resort hotel, and includes information such as when the booking was made, length of stay, the number of adults, children and/or babies, and the number of available parking spaces, among other things.
 
 Attribute Information:
 
@@ -203,11 +203,11 @@ Attribute Information:
 30) reservation_status: Reservation last status, assuming one of three categories: Canceled – booking was canceled by the customer; Check-Out
 31) reservation_status_date: Date at which the last status was set. This variable can be used in conjunction with the ReservationStatus to
 
-[Descargar datos](https://www.kaggle.com/datasets/abhi97/hotel-bookings)
+[Download data](https://www.kaggle.com/datasets/abhi97/hotel-bookings)
 
 ## Student Alcohol Consumption
 
-Los datos de consumo de alcohol entre adolescentes se obtuvieron en una encuesta realizada a los alumnos de los cursos de matemáticas y lengua portuguesa de enseñanza secundaria. Además de las variables refereidas al consumo se dipone de mucha información social, de género y de estudio interesante sobre los estudiantes. Este banco de datos se puede utilizar para un análisis exploratorio de datos o para intentar predecir la nota final de los estudiantes.
+The data on alcohol consumption among teenagers were obtained in a survey of secondary school students in mathematics and Portuguese language courses. Besides the consumption variables, there is a lot of interesting social, gender and study information about the students. This data set can be used for exploratory data analysis or to try to predict the students' final grade.
 
 Attributes for student-mat.csv:
 
@@ -261,9 +261,9 @@ https://archive.ics.uci.edu/ml/datasets/STUDENT+ALCOHOL+CONSUMPTION
 
 ## California Housing Prices
 
-Este es el conjunto de datos utilizado en el segundo capítulo del reciente libro de Aurélien Géron "Hands-On Machine learning with Scikit-Learn and TensorFlow". Sirve como una excelente introducción a la implementación de algoritmos de aprendizaje automático porque requiere una limpieza de datos rudimentaria, tiene una lista de variables fácilmente comprensible y se sitúa en un tamaño óptimo entre ser demasiado simple y demasiado engorroso.
+This is the data set used in the second chapter of Aurélien Géron's book "Hands-On Machine Learning with Scikit-Learn and TensorFlow". It is an excellent introduction to implementing machine learning algorithms because it requires rudimentary data cleaning, has an easily understandable list of variables and sits at an optimal size between being too simple and too cumbersome.
 
-Los datos contienen información del censo viviendas de California de 1990. Por lo tanto, aunque no pueda ayudar a predecir los precios actuales de la vivienda, proporciona un conjunto de datos introductorio accesible para enseñar a la gente los fundamentos del aprendizaje automático.
+The data contain information from the 1990 California housing census. So although it may not help with predicting current housing prices, it provides an accessible introductory data set for teaching people the basics of machine learning.
 
 About this file
 
@@ -287,14 +287,14 @@ Aurélien Géron wrote:
 This dataset is a modified version of the California Housing dataset available from:
 Luís Torgo's page (University of Porto)
 
-[Descargar datos](https://www.kaggle.com/datasets/camnugent/california-housing-prices)
+[Download data](https://www.kaggle.com/datasets/camnugent/california-housing-prices)
 
 
 ## Air pollution in Seoul
 
-Este conjunto de datos contiene información sobre la medición de la contaminación atmosférica en Seúl (Corea del Sur). El Gobierno Metropolitano de Seúl proporciona muchos datos públicos, incluida la información sobre la contaminación atmosférica, a través de la "Plaza de Datos Abiertos".
+This data set contains air pollution measurements in Seoul (South Korea). The Seoul Metropolitan Government provides many public data, including air pollution information, through the "Open Data Plaza".
 
-En este subconjunto de datos se proporcionan los valores medios de seis contaminantes (SO2, NO2, CO, O3, PM10, PM2,5). Los datos se midieron cada seis horas entre 2017 y 2019. Los datos se midieron en 25 distritos de Seúl. Estos datos proceden del conjunto de datos de resumen de mediciones.
+This subset provides the average values of six pollutants (SO2, NO2, CO, O3, PM10, PM2.5). The data were measured every six hours between 2017 and 2019, in 25 districts of Seoul. They come from the measurement summary data set.
 
 About this file
 
@@ -310,11 +310,11 @@ About this file
 10) PM10 (Microgram/m3): (Good) 30.0;	(Normal) 80.0;	(Bad) 150.0;	(Very bad) 600.0
 11) PM2.5 (Microgram/m3): (Good) 15.0;	(Normal) 35.0;	(Bad) 75.0;	(Very bad) 500.0
 
-[Descargar datos](https://www.kaggle.com/datasets/bappekim/air-pollution-in-seoul)
+[Download data](https://www.kaggle.com/datasets/bappekim/air-pollution-in-seoul)
 
 ## Cereals
 
-Esta base de datos contiene información nutricional sobre distintos tipos de cereales.
+This database contains nutritional information on different types of cereals.
 
 Fields in the dataset:
 
@@ -346,11 +346,11 @@ Acknowledgements
 
 These datasets have been gathered and cleaned up by Petra Isenberg, Pierre Dragicevic and Yvonne Jansen. The original source can be found here
 
-[Descargar datos](https://www.kaggle.com/datasets/crawford/80-cereals)
+[Download data](https://www.kaggle.com/datasets/crawford/80-cereals)
 
 ## Winequality-red
 
-Este conjunto de datos está relacionado con las variantes rojas del vino portugués "Vinho Verde". Para más detalles, consulte la referencia [Cortez et al., 2009]. Debido a cuestiones de privacidad y logística, sólo se dispone de variables fisicoquímicas (entradas) y sensoriales (la salida) (por ejemplo, no hay datos sobre tipos de uva, marca de vino, precio de venta del vino, etc.). Este conjunto de datos también está disponible en el repositorio de aprendizaje automático de la UCI, https://archive.ics.uci.edu/ml/datasets/wine+quality. Las variables provienen de tests psicoquímicos.
+This data set relates to red variants of the Portuguese "Vinho Verde" wine. For more details, see the reference [Cortez et al., 2009]. Due to privacy and logistic issues, only physicochemical (inputs) and sensory (output) variables are available (e.g. there are no data on grape types, wine brand, wine selling price, etc.). This data set is also available in the UCI Machine Learning Repository, https://archive.ics.uci.edu/ml/datasets/wine+quality. The variables come from physicochemical tests.
 
 
 Input variables (based on physicochemical tests):
@@ -368,7 +368,7 @@ Input variables (based on physicochemical tests):
 11) alcohol (the percent alcohol content of the wine)
 12) quality (score between 0 and 10;  6.5 => "good")
 
-[Descargar datos](https://www.kaggle.com/datasets/sh6147782/winequalityred)
+[Download data](https://www.kaggle.com/datasets/sh6147782/winequalityred)
 
 ## Melbourne Housing Snapshot (melb data set)
 
@@ -392,7 +392,7 @@ Notes on Specific Variables
 14) BuildingArea: Building Size
 15) CouncilArea: Governing council for the area
 
-[Descargar datos](https://www.kaggle.com/code/rhodamine6g/melbourne-housing-price-predictor)
+[Download data](https://www.kaggle.com/code/rhodamine6g/melbourne-housing-price-predictor)
 
 ## Marketing Analytics
 
@@ -427,7 +427,7 @@ The is a CSV file of 2240 observations (customers) with 28 variables related to 
 27) Complain: 1 if customer complained in the last 2 years, 0 otherwise
 28) Country: Customer's location
 
-[Descargar datos](https://www.kaggle.com/code/chiamakauwaezuoke/marketing-data-analysis/data)
+[Download data](https://www.kaggle.com/code/chiamakauwaezuoke/marketing-data-analysis/data)
 
 ## Iris Flower Dataset
 

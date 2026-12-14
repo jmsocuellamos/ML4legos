@@ -1,16 +1,16 @@
-# Preprocesado
+# Preprocessing
 
-Imputación de valores perdidos, estandarización de las numéricas y codificación de los factores.
-Módulo `ml4legos.preprocessing`.
+Imputation of missing values, scaling of the numeric variables and encoding of the factors.
+Module `ml4legos.preprocessing`.
 
-- `preproces_df` preprocesa entrenamiento y test **en una llamada** y devuelve los datos ya
-  transformados (`X_train, X_test, y_train, y_test`) y el pipeline ajustado.
-- `make_preprocessor` y `build_preprocessor` devuelven el pipeline **sin ajustar**, para ponerlo delante
-  de un modelo (por ejemplo en `compare_models`, donde se ajusta dentro de cada pliegue).
+- `preproces_df` preprocesses training and test **in one call** and returns the transformed data
+  (`X_train, X_test, y_train, y_test`) and the fitted pipeline.
+- `make_preprocessor` and `build_preprocessor` return the **unfitted** pipeline, to put it in front
+  of a model (for example in `compare_models`, where it is fitted inside each fold).
 
-Las dos formas admiten las mismas opciones:
+Both accept the same options:
 
-| Parámetro | Opciones (por defecto en negrita) |
+| Parameter | Options (default in bold) |
 |---|---|
 | `numeric_imputation` | **`median`**, `mean`, `most_frequent`, `constant`, `knn`, `iterative`, `none` |
 | `scaling` | **`standard`**, `minmax`, `maxabs`, `robust`, `quantile-uniform`, `quantile-normal`, `yeo-johnson`, `box-cox`, `none` |

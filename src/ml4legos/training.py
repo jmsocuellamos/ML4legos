@@ -1,15 +1,16 @@
-"""Entrenamiento de un modelo concreto y combinación de modelos.
+"""Training of a specific model and combination of models.
 
-* ``model_train`` entrena el modelo que elige el usuario (un identificador del
-  catálogo o cualquier estimador de scikit-learn) con la muestra de
-  entrenamiento y devuelve un ``TrainedModel`` que sirve para predecir y como
-  punto de partida del ajuste de hiperparámetros.
-* ``model_ensemble`` combina varios modelos con los métodos de scikit-learn
-  (votación o *stacking*), lo entrena con la muestra de entrenamiento y da las
-  métricas de la combinación junto a las de cada modelo.
+* ``model_train`` trains the model chosen by the user (a catalogue identifier
+  or any scikit-learn estimator) on the training sample and returns a
+  ``TrainedModel`` that can be used for prediction and as the starting point
+  for hyperparameter tuning.
+* ``model_ensemble`` combines several models with scikit-learn's methods
+  (voting or *stacking*), trains it on the training sample and gives the
+  metrics of the ensemble alongside those of each model.
 
-Las dos funciones sirven para clasificación binaria, multiclase y regresión,
-con los mismos pesos de clase, métricas y preprocesado que ``compare_models``.
+Both functions work for binary classification, multiclass classification and
+regression, with the same class weights, metrics and preprocessing as
+``compare_models``.
 """
 
 from __future__ import annotations
@@ -48,34 +49,34 @@ ENSEMBLE_METHODS = {
 # =========================================================================== resultado
 @dataclass
 class TrainedModel:
-    """Modelo entrenado por ``model_train`` o ``model_ensemble``.
+    """Model trained by ``model_train`` or ``model_ensemble``.
 
     Attributes
     ----------
     id : str
-        Identificador del modelo (del catálogo, ``"custom"`` o el método de combinación).
+        Model identifier (from the catalogue, ``"custom"`` or the ensemble method).
     name : str
-        Nombre del modelo.
+        Model name.
     task : str
-        ``"binary"``, ``"multiclass"`` o ``"regression"``.
+        ``"binary"``, ``"multiclass"`` or ``"regression"``.
     pipeline : sklearn.pipeline.Pipeline
-        Pipeline entrenado (preprocesado, si lo hay, y modelo).
+        Trained pipeline (preprocessing, if any, and model).
     metrics : pandas.DataFrame
-        Métricas sobre la muestra de entrenamiento (una fila; en las
-        combinaciones, una fila por modelo y otra para la combinación).
+        Metrics on the training sample (one row; for ensembles, one row per
+        model and another for the ensemble).
     classes : list
-        Etiquetas originales; el pipeline predice sus posiciones (con dos
-        clases, 1 = ``pos_label``).
+        Original labels; the pipeline predicts their positions (with two
+        classes, 1 = ``pos_label``).
     pos_label
-        Clase positiva en clasificación binaria.
+        Positive class in binary classification.
     class_weights : dict or None
-        Pesos de clase usados.
+        Class weights used.
     weighting : str
-        Cómo se aplican los pesos en el modelo.
+        How the weights are applied in the model.
     seed : int or None
-        Semilla usada.
+        Seed used.
     members : list
-        En las combinaciones, los ``TrainedModel`` combinados.
+        For ensembles, the combined ``TrainedModel`` objects.
     """
 
     id: str
@@ -93,16 +94,16 @@ class TrainedModel:
 
     @property
     def estimator(self):
-        """Estimador final ya entrenado (el último paso del pipeline)."""
+        """Final estimator, already trained (the last step of the pipeline)."""
         return self.pipeline[-1]
 
     def predict(self, X) -> np.ndarray:
-        """Predicciones para ``X`` con las etiquetas originales (o valores, en regresión).
+        """Predictions for ``X`` with the original labels (or values, in regression).
 
         Parameters
         ----------
         X : pandas.DataFrame
-            Predictoras con las mismas columnas que en el entrenamiento.
+            Predictors with the same columns as in training.
 
         Returns
         -------
@@ -116,17 +117,17 @@ class TrainedModel:
         return np.asarray(self.classes, dtype=object)[np.asarray(pred).astype(int)]
 
     def predict_proba(self, X) -> pd.DataFrame:
-        """Probabilidad de cada clase para ``X`` (solo clasificación).
+        """Probability of each class for ``X`` (classification only).
 
         Parameters
         ----------
         X : pandas.DataFrame
-            Predictoras con las mismas columnas que en el entrenamiento.
+            Predictors with the same columns as in training.
 
         Returns
         -------
         pandas.DataFrame
-            Una columna por clase, con su etiqueta original.
+            One column per class, labelled with its original label.
         """
         if self.task == "regression":
             raise ValueError("predict_proba only exists in classification.")
@@ -140,20 +141,20 @@ class TrainedModel:
 
     @property
     def has_preprocessor(self) -> bool:
-        """True si el modelo (o todos los de la combinación) lleva su propio preprocesado."""
+        """True if the model (or every model in the ensemble) carries its own preprocessing."""
         if "preprocessor" in self.pipeline.named_steps:
             return True
         return bool(self.members) and all(m.has_preprocessor for m in self.members)
 
     def unfitted(self) -> Pipeline:
-        """Copia del pipeline sin entrenar, con la misma configuración (para volver a entrenarlo)."""
+        """Untrained copy of the pipeline, with the same configuration (to retrain it)."""
         return clone(self.pipeline)
 
     def get_params(self) -> dict:
-        """Hiperparámetros del modelo (sin el preprocesado), con sus valores actuales.
+        """Hyperparameters of the model (without the preprocessing), with their current values.
 
-        En el pipeline se llaman ``model__<nombre>``, que es como se indican en
-        una búsqueda de hiperparámetros de scikit-learn.
+        In the pipeline they are called ``model__<name>``, which is how they are
+        given in a scikit-learn hyperparameter search.
         """
         step = self.pipeline.named_steps["model"]
         return step.get_params(deep=False)
@@ -166,10 +167,10 @@ class TrainedModel:
 
 
 class _SampleWeighted(ClassifierMixin, BaseEstimator):
-    """Envuelve un pipeline que recibe los pesos de clase como ``sample_weight``.
+    """Wrap a pipeline that receives the class weights as ``sample_weight``.
 
-    Así, dentro de una combinación, cada modelo aplica sus propios pesos sin que
-    la combinación tenga que repartir ``sample_weight``.
+    In this way, inside an ensemble, each model applies its own weights without
+    the ensemble having to distribute ``sample_weight``.
     """
 
     def __init__(self, estimator=None, weights=None):
@@ -224,53 +225,53 @@ def model_train(
     params: dict | None = None,
     show: bool = True,
 ) -> TrainedModel:
-    """Entrena el modelo indicado con la muestra de entrenamiento.
+    """Train the given model on the training sample.
 
-    El modelo se entrena con los hiperparámetros por defecto (o los que traiga
-    el estimador que se pase) y con los mismos pesos de clase que en
-    ``compare_models``. El resultado sirve para predecir (``predict``,
-    ``predict_proba``) y como punto de partida del ajuste de hiperparámetros
-    (``unfitted()`` y ``get_params()``).
+    The model is trained with the default hyperparameters (or those carried by
+    the estimator passed) and with the same class weights as in
+    ``compare_models``. The result can be used for prediction (``predict``,
+    ``predict_proba``) and as the starting point for hyperparameter tuning
+    (``unfitted()`` and ``get_params()``).
 
     Parameters
     ----------
     X : pandas.DataFrame
-        Predictoras de entrenamiento: ya preprocesadas o, si se indica
-        ``preprocessor``, sin preprocesar.
+        Training predictors: already preprocessed or, if ``preprocessor`` is
+        given, unpreprocessed.
     y : array-like
-        Respuesta de entrenamiento.
+        Training response.
     model : str or estimator
-        Identificador de un modelo del catálogo (``list_binary_models`` o
-        ``list_regression_models``, por ejemplo ``"rf"``) o un estimador de
-        scikit-learn sin entrenar, con los hiperparámetros que se quieran
-        (por ejemplo ``RandomForestClassifier(n_estimators=500)``).
+        Identifier of a catalogue model (``list_binary_models`` or
+        ``list_regression_models``, for example ``"rf"``) or an untrained
+        scikit-learn estimator, with the desired hyperparameters
+        (for example ``RandomForestClassifier(n_estimators=500)``).
     preprocessor : transformer, optional
-        Preprocesado que se coloca delante del modelo (por ejemplo
-        ``preproces_df(...).pipeline``; se clona y se vuelve a ajustar con ``X``).
-        Así el modelo entrenado recibe directamente datos sin preprocesar.
+        Preprocessing placed in front of the model (for example
+        ``preproces_df(...).pipeline``; it is cloned and refitted with ``X``).
+        In this way the trained model receives unpreprocessed data directly.
     seed : int, default 42
-        Semilla de los modelos aleatorios del catálogo.
+        Seed of the random catalogue models.
     class_weight : bool, optional
-        Solo en clasificación binaria: aplicar los pesos de clase (por defecto
-        sí, con los modelos del catálogo). Con un estimador propio no se
-        añaden pesos: se usa tal como se pasa.
+        Binary classification only: apply the class weights (yes by default,
+        with catalogue models). With a custom estimator no weights are added:
+        it is used as passed.
     pos_label : optional
-        Solo en clasificación binaria: clase positiva (por defecto, la minoritaria).
+        Binary classification only: positive class (by default, the minority one).
     task : {"classification", "regression"}, optional
-        Tipo de problema; por defecto se deduce de ``y``.
+        Type of problem; by default it is inferred from ``y``.
     metrics : list of str, optional
-        Métricas que se calculan sobre la muestra de entrenamiento. Por defecto, todas.
+        Metrics computed on the training sample. All by default.
     params : dict, optional
-        Hiperparámetros que cambian los valores por defecto (nombres de
-        scikit-learn, sin prefijo), por ejemplo los de ``optimize_model(...).params``.
+        Hyperparameters that change the default values (scikit-learn names,
+        without prefix), for example those of ``optimize_model(...).params``.
     show : bool
-        Mostrar las métricas.
+        Show the metrics.
 
     Returns
     -------
     TrainedModel
-        Con ``pipeline`` entrenado, ``metrics``, ``predict``, ``predict_proba``,
-        ``unfitted()`` y ``get_params()``.
+        With the trained ``pipeline``, ``metrics``, ``predict``, ``predict_proba``,
+        ``unfitted()`` and ``get_params()``.
     """
     ctx = _context(X, y, task, pos_label, preprocessor, class_weight)
     if isinstance(model, str):
@@ -346,70 +347,71 @@ def model_ensemble(
     n_jobs: int | None = None,
     show: bool = True,
 ) -> TrainedModel:
-    """Combina varios modelos con los métodos de scikit-learn y entrena la combinación.
+    """Combine several models with scikit-learn's methods and train the ensemble.
 
-    Métodos (``ENSEMBLE_METHODS``):
+    Methods (``ENSEMBLE_METHODS``):
 
-    * ``"voting"``: ``VotingClassifier`` / ``VotingRegressor``. En
-      clasificación, ``voting="soft"`` promedia las probabilidades de los
-      modelos y ``"hard"`` toma la clase más votada; en regresión se promedian
-      las predicciones. ``weights`` da más peso a unos modelos que a otros.
-    * ``"stacking"``: ``StackingClassifier`` / ``StackingRegressor``. Un modelo
-      final (por defecto regresión logística en clasificación, con los mismos
-      pesos de clase en binaria, y ``RidgeCV`` en regresión) aprende a combinar las predicciones de los modelos, que se
-      obtienen por validación cruzada con ``folds`` pliegues para no sobreajustar.
+    * ``"voting"``: ``VotingClassifier`` / ``VotingRegressor``. In
+      classification, ``voting="soft"`` averages the probabilities of the
+      models and ``"hard"`` takes the most voted class; in regression the
+      predictions are averaged. ``weights`` gives more weight to some models.
+    * ``"stacking"``: ``StackingClassifier`` / ``StackingRegressor``. A final
+      model (by default logistic regression in classification, with the same
+      class weights in binary, and ``RidgeCV`` in regression) learns to combine
+      the predictions of the models, which are obtained by cross-validation
+      with ``folds`` folds to avoid overfitting.
 
-    Cada modelo conserva su configuración (preprocesado, hiperparámetros y pesos
-    de clase) y se vuelve a entrenar dentro de la combinación con ``X`` e ``y``.
-    La tabla de resultados da las métricas sobre la muestra de entrenamiento de
-    cada modelo y de la combinación; para compararlos con datos no vistos,
-    pasa el resultado a ``cv_models``.
+    Each model keeps its configuration (preprocessing, hyperparameters and class
+    weights) and is retrained inside the ensemble with ``X`` and ``y``. The
+    results table gives the metrics on the training sample for each model and
+    for the ensemble; to compare them on unseen data, pass the result to
+    ``cv_models``.
 
     Parameters
     ----------
     models : list
-        Al menos dos modelos: ``TrainedModel`` de ``model_train`` o
-        identificadores del catálogo (se entrenan con ``model_train``).
+        At least two models: ``TrainedModel`` objects from ``model_train`` or
+        catalogue identifiers (trained with ``model_train``).
     X : pandas.DataFrame
-        Predictoras de entrenamiento (sin preprocesar si los modelos llevan
-        preprocesado; si no, ya preprocesadas).
+        Training predictors (unpreprocessed if the models carry preprocessing;
+        otherwise, already preprocessed).
     y : array-like
-        Respuesta de entrenamiento.
+        Training response.
     method : {"voting", "stacking"}
-        Método de combinación.
+        Combination method.
     voting : {"soft", "hard"}, optional
-        Solo clasificación con ``method="voting"``. Por defecto ``"soft"`` si
-        todos los modelos calculan probabilidades y ``"hard"`` si alguno no.
+        Classification with ``method="voting"`` only. ``"soft"`` by default if
+        every model computes probabilities and ``"hard"`` if any does not.
     weights : list of float, optional
-        Solo ``method="voting"``: peso de cada modelo en la votación.
+        ``method="voting"`` only: weight of each model in the vote.
     final_estimator : estimator, optional
-        Solo ``method="stacking"``: modelo que combina las predicciones.
+        ``method="stacking"`` only: model that combines the predictions.
     folds : int
-        Solo ``method="stacking"``: pliegues para obtener las predicciones de los modelos.
+        ``method="stacking"`` only: folds used to obtain the models' predictions.
     preprocessor : transformer, optional
-        Preprocesado para los modelos que se indican por identificador.
+        Preprocessing for the models given by identifier.
     seed : int, default 42
-        Semilla de los modelos indicados por identificador y de los pliegues.
+        Seed of the models given by identifier and of the folds.
     class_weight : bool, optional
-        Pesos de clase para los modelos indicados por identificador (binaria).
+        Class weights for the models given by identifier (binary).
     pos_label : optional
-        Clase positiva en clasificación binaria.
+        Positive class in binary classification.
     task : {"classification", "regression"}, optional
-        Tipo de problema; por defecto se deduce de ``y``.
+        Type of problem; by default it is inferred from ``y``.
     metrics : list of str, optional
-        Métricas de la tabla. Por defecto, todas.
+        Metrics in the table. All by default.
     name : str, optional
-        Nombre de la combinación en la tabla (por defecto, el método y los modelos).
+        Name of the ensemble in the table (by default, the method and the models).
     n_jobs : int, optional
-        Modelos que se entrenan en paralelo.
+        Models trained in parallel.
     show : bool
-        Mostrar la tabla de métricas.
+        Show the metrics table.
 
     Returns
     -------
     TrainedModel
-        La combinación entrenada. ``metrics`` tiene una fila por modelo y una
-        última fila con la combinación; ``members`` guarda los modelos.
+        The trained ensemble. ``metrics`` has one row per model and a last row
+        with the ensemble; ``members`` stores the models.
     """
     if method not in ENSEMBLE_METHODS:
         raise ValueError(f"method must be one of {list(ENSEMBLE_METHODS)}.")

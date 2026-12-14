@@ -1,6 +1,6 @@
-# División de datos
+# Data splitting
 
-Dividir los datos en entrenamiento, (validación) y test antes de preprocesar. Módulo `ml4legos.data`.
+Split the data into training, (validation) and test before preprocessing. Module `ml4legos.data`.
 
 ::: ml4legos.data.split_sample
 

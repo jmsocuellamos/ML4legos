@@ -1,17 +1,17 @@
-"""Preprocesado de los datos como un Pipeline de scikit-learn.
+"""Data preprocessing as a scikit-learn Pipeline.
 
-El preprocesado se AJUSTA solo con el conjunto de entrenamiento y después se
-APLICA al test, así no hay fuga de información. Hay dos formas de usarlo:
+The preprocessing is FITTED on the training set only and then APPLIED to the
+test set, so there is no information leakage. There are two ways to use it:
 
-- ``preproces_df(train, test, target)``: hace todo en una llamada y devuelve
-  los conjuntos ya preprocesados, separados en ``X`` e ``y``, y el pipeline
-  ajustado.
-- ``make_preprocessor(X)`` / ``build_preprocessor(...)``: devuelven el pipeline
-  SIN ajustar, para ponerlo delante de un modelo (por ejemplo en
-  ``cv_models``), de modo que se ajuste dentro de cada pliegue.
+- ``preproces_df(train, test, target)``: does everything in one call and returns
+  the already preprocessed sets, split into ``X`` and ``y``, and the fitted
+  pipeline.
+- ``make_preprocessor(X)`` / ``build_preprocessor(...)``: return the UNFITTED
+  pipeline, to be placed in front of a model (for example in ``cv_models``), so
+  that it is fitted within each fold.
 
-Opciones disponibles (ver las constantes ``NUMERIC_IMPUTATIONS``, ``SCALINGS``,
-``CATEGORICAL_IMPUTATIONS`` y ``ENCODINGS``).
+Available options (see the constants ``NUMERIC_IMPUTATIONS``, ``SCALINGS``,
+``CATEGORICAL_IMPUTATIONS`` and ``ENCODINGS``).
 """
 
 from __future__ import annotations
@@ -88,7 +88,7 @@ def _option(value, options: dict, what: str) -> str:
 
 
 def _target_encoder(seed):
-    """TargetEncoder reproducible en scikit-learn 1.7 a 1.9+ (en 1.9 cambia cómo se fija el azar)."""
+    """Reproducible TargetEncoder in scikit-learn 1.7 to 1.9+ (1.9 changes how randomness is fixed)."""
     import inspect
 
     from sklearn.model_selection import KFold
@@ -99,7 +99,7 @@ def _target_encoder(seed):
 
 
 class _QuantileTransformer(QuantileTransformer):
-    """QuantileTransformer que usa como mucho tantos cuantiles como casos (evita el aviso)."""
+    """QuantileTransformer that uses at most as many quantiles as cases (avoids the warning)."""
 
     def fit(self, X, y=None):
         self.n_quantiles = min(self.n_quantiles, len(X))
@@ -107,7 +107,7 @@ class _QuantileTransformer(QuantileTransformer):
 
 
 def _to_object(X):
-    """Convierte a texto/objeto (las booleanas se tratan como categorías)."""
+    """Convert to text/object (booleans are treated as categories)."""
     return X.astype(object).where(pd.notna(X), np.nan) if isinstance(X, pd.DataFrame) else X.astype(object)
 
 
@@ -118,11 +118,11 @@ def infer_column_types(
     categorical_features: list[str] | None = None,
     ignore_features: list[str] | None = None,
 ) -> tuple[list[str], list[str]]:
-    """Separa columnas numéricas y categóricas.
+    """Split columns into numeric and categorical.
 
-    Las listas indicadas tienen prioridad; el resto se deduce del tipo: numérico
-    (salvo booleano) es numérica; ``category``, ``object``, ``string`` y ``bool``
-    son categóricas. Las columnas de ``ignore_features`` se descartan.
+    The given lists take priority; the rest is deduced from the dtype: numeric
+    (except boolean) is numeric; ``category``, ``object``, ``string`` and ``bool``
+    are categorical. The ``ignore_features`` columns are dropped.
     """
     given = list(numeric_features or []) + list(categorical_features or []) + list(ignore_features or [])
     unknown = [c for c in given if c not in X.columns]
@@ -148,23 +148,23 @@ def numeric_pipeline(
     missing_indicator: bool = False,
     seed: int | None = 42,
 ) -> Pipeline:
-    """Pipeline para las predictoras numéricas: imputación y estandarización.
+    """Pipeline for numeric predictors: imputation and standardisation.
 
     Parameters
     ----------
     imputation
-        Cómo imputar los perdidos. Opciones en ``NUMERIC_IMPUTATIONS``.
+        How to impute missing values. Options in ``NUMERIC_IMPUTATIONS``.
     scaling
-        Método de estandarización. Opciones en ``SCALINGS``.
+        Standardisation method. Options in ``SCALINGS``.
     fill_value
-        Valor para ``imputation="constant"`` (por defecto 0).
+        Value for ``imputation="constant"`` (0 by default).
     knn_neighbors
-        Vecinos para ``imputation="knn"``.
+        Neighbours for ``imputation="knn"``.
     missing_indicator
-        Si es True, añade una columna 0/1 por cada variable con perdidos en el
-        entrenamiento que indica qué valores se han imputado.
+        If True, adds a 0/1 column for each variable with missing values in
+        training, indicating which values were imputed.
     seed
-        Semilla para los métodos con azar (iterative, quantile).
+        Seed for the random methods (iterative, quantile).
     """
     imputation = _option(imputation, NUMERIC_IMPUTATIONS, "numeric imputation")
     scaling = _option(scaling, SCALINGS, "scaling")
@@ -202,26 +202,26 @@ def categorical_pipeline(
     max_categories: int | None = None,
     seed: int | None = 42,
 ) -> Pipeline:
-    """Pipeline para las predictoras categóricas: imputación y codificación.
+    """Pipeline for categorical predictors: imputation and encoding.
 
     Parameters
     ----------
     imputation
-        Cómo imputar los perdidos. Opciones en ``CATEGORICAL_IMPUTATIONS``.
+        How to impute missing values. Options in ``CATEGORICAL_IMPUTATIONS``.
     encoding
-        Codificación de los factores. Opciones en ``ENCODINGS``.
+        Encoding of the factors. Options in ``ENCODINGS``.
     fill_value
-        Categoría que se asigna con ``imputation="constant"``.
+        Category assigned with ``imputation="constant"``.
     onehot_drop
-        Solo para one-hot. ``"first"`` (por defecto) quita la primera categoría de
-        cada factor (codificación con categoría de referencia, evita la
-        colinealidad en modelos lineales); ``"if_binary"`` la quita solo en
-        factores de dos niveles; ``None`` deja todas.
+        One-hot only. ``"first"`` (default) drops the first category of each
+        factor (reference-category coding, avoids collinearity in linear
+        models); ``"if_binary"`` drops it only in two-level factors; ``None``
+        keeps them all.
     max_categories
-        Solo para one-hot: número máximo de columnas por factor; las categorías
-        menos frecuentes se agrupan en ``infrequent_sklearn``.
+        One-hot only: maximum number of columns per factor; the least frequent
+        categories are grouped into ``infrequent_sklearn``.
     seed
-        Semilla para ``encoding="target"``.
+        Seed for ``encoding="target"``.
     """
     imputation = _option(imputation, CATEGORICAL_IMPUTATIONS, "categorical imputation")
     if encoding not in ENCODINGS:
@@ -261,32 +261,31 @@ def build_preprocessor(
     missing_indicator: bool = False,
     seed: int | None = 42,
 ) -> Pipeline:
-    """Pipeline sin ajustar con el preprocesado de las columnas indicadas.
+    """Unfitted pipeline with the preprocessing of the given columns.
 
-    Aplica ``numeric_pipeline`` a las numéricas y ``categorical_pipeline`` a las
-    categóricas dentro de un ``ColumnTransformer`` (paso ``"columns"``), que
-    devuelve DataFrames con los nombres de columna originales.
-    ``custom_steps`` engancha transformadores propios (ver ``ml4legos.contrib``)
-    que se aplican después.
+    Applies ``numeric_pipeline`` to the numeric columns and ``categorical_pipeline``
+    to the categorical ones inside a ``ColumnTransformer`` (step ``"columns"``),
+    which returns DataFrames with the original column names. ``custom_steps``
+    attaches custom transformers (see ``ml4legos.contrib``) applied afterwards.
 
     Parameters
     ----------
     numeric_features
-        Columnas numéricas.
+        Numeric columns.
     categorical_features
-        Columnas categóricas (factores).
+        Categorical columns (factors).
     numeric_imputation
-        Imputación de las numéricas. Opciones en ``NUMERIC_IMPUTATIONS``.
+        Imputation of numeric columns. Options in ``NUMERIC_IMPUTATIONS``.
     categorical_imputation
-        Imputación de las categóricas. Opciones en ``CATEGORICAL_IMPUTATIONS``.
+        Imputation of categorical columns. Options in ``CATEGORICAL_IMPUTATIONS``.
     normalize
-        Atajo: si es False y no se indica ``scaling``, no se estandariza.
+        Shortcut: if False and ``scaling`` is not given, no standardisation.
     custom_steps
-        Pasos ``(nombre, transformador)`` que se añaden al final.
+        ``(name, transformer)`` steps added at the end.
     scaling
-        Método de estandarización (``SCALINGS``). Por defecto ``"standard"``.
+        Standardisation method (``SCALINGS``). ``"standard"`` by default.
     numeric_fill_value, categorical_fill_value, encoding, onehot_drop, max_categories, knn_neighbors, missing_indicator, seed
-        Ver ``numeric_pipeline`` y ``categorical_pipeline``.
+        See ``numeric_pipeline`` and ``categorical_pipeline``.
     """
     if scaling is None:
         scaling = "standard" if normalize else "none"
@@ -319,18 +318,18 @@ def make_preprocessor(
     custom_steps: list[tuple[str, object]] | None = None,
     **options,
 ) -> Pipeline:
-    """Infiere los tipos de columna de ``X`` y devuelve el preprocesado sin ajustar.
+    """Infer the column types of ``X`` and return the unfitted preprocessing.
 
-    Atajo de ``infer_column_types`` + ``build_preprocessor`` (``options`` admite
-    los mismos parámetros que ``build_preprocessor``, como ``scaling`` o
-    ``encoding``). Las columnas de ``ignore_features`` se descartan. El resultado
-    se pasa a ``cv_models`` o se pone delante de cualquier estimador en un
+    Shortcut for ``infer_column_types`` + ``build_preprocessor`` (``options``
+    accepts the same parameters as ``build_preprocessor``, such as ``scaling`` or
+    ``encoding``). The ``ignore_features`` columns are dropped. The result is
+    passed to ``cv_models`` or placed in front of any estimator in a
     ``Pipeline``::
 
         prep = make_preprocessor(X_train)
         board = compare_task_models(X_train, y_train, "classification", preprocessor=prep)
 
-    Para obtener directamente los datos preprocesados usa ``preproces_df``.
+    To get the preprocessed data directly, use ``preproces_df``.
     """
     numeric, categorical = infer_column_types(X, numeric_features, categorical_features, ignore_features)
     return build_preprocessor(
@@ -346,7 +345,7 @@ def make_preprocessor(
 
 # --------------------------------------------------------------------------- preproces_df
 class PreprocessResult(NamedTuple):
-    """Resultado de ``preproces_df``. Se puede desempaquetar como una tupla::
+    """Result of ``preproces_df``. It can be unpacked as a tuple::
 
         X_train, X_test, y_train, y_test, pipeline = preproces_df(train, test, "y")
     """
@@ -378,106 +377,106 @@ def preproces_df(
     seed: int | None = 42,
     verbose: bool = False,
 ) -> PreprocessResult:
-    """Preprocesa entrenamiento y test en una sola llamada, sin fuga de información.
+    """Preprocess training and test in a single call, without information leakage.
 
-    Ajusta el preprocesado SOLO con ``train`` (medianas, medias, escalas,
-    categorías...) y lo aplica a ``train`` y a ``test``. Adaptada de
-    ``preprocesar_datos`` (preprocesar.py), que había que ejecutar dos veces.
+    Fits the preprocessing ONLY on ``train`` (medians, means, scales,
+    categories...) and applies it to ``train`` and ``test``. Adapted from
+    ``preprocesar_datos`` (preprocesar.py), which had to be run twice.
 
-    Los tipos se toman del DataFrame: numérico es predictora numérica;
-    ``category``, ``object``, ``string`` y ``bool`` son factores (ver
-    ``infer_column_types``). Asígnalos antes, por ejemplo
+    Types are taken from the DataFrame: numeric is a numeric predictor;
+    ``category``, ``object``, ``string`` and ``bool`` are factors (see
+    ``infer_column_types``). Set them beforehand, for example
     ``df["x"] = df["x"].astype("category")``.
 
-    Opciones para predictoras numéricas:
+    Options for numeric predictors:
 
-    | ``numeric_imputation`` | Imputa con |
+    | ``numeric_imputation`` | Imputes with |
     |---|---|
-    | ``"median"`` (defecto) | la mediana |
-    | ``"mean"`` | la media |
-    | ``"most_frequent"`` | el valor más frecuente |
-    | ``"constant"`` | ``numeric_fill_value`` (por defecto 0) |
-    | ``"knn"`` | la media de los ``knn_neighbors`` casos más parecidos |
-    | ``"iterative"`` | una regresión sobre las demás variables |
-    | ``"none"`` | no imputa |
+    | ``"median"`` (default) | the median |
+    | ``"mean"`` | the mean |
+    | ``"most_frequent"`` | the most frequent value |
+    | ``"constant"`` | ``numeric_fill_value`` (0 by default) |
+    | ``"knn"`` | the mean of the ``knn_neighbors`` most similar cases |
+    | ``"iterative"`` | a regression on the other variables |
+    | ``"none"`` | no imputation |
 
-    | ``scaling`` | Resultado |
+    | ``scaling`` | Result |
     |---|---|
-    | ``"standard"`` (defecto) | media 0 y desviación típica 1 |
-    | ``"minmax"`` | intervalo [0, 1] |
-    | ``"maxabs"`` | intervalo [-1, 1] dividiendo por el máximo absoluto |
-    | ``"robust"`` | (x - mediana) / rango intercuartílico |
-    | ``"quantile-uniform"`` | distribución uniforme en [0, 1] |
-    | ``"quantile-normal"`` | distribución normal |
-    | ``"yeo-johnson"`` | transformación hacia la normalidad + media 0 y DT 1 |
-    | ``"box-cox"`` | igual, solo para valores > 0 |
-    | ``"none"`` | sin estandarizar |
+    | ``"standard"`` (default) | mean 0 and standard deviation 1 |
+    | ``"minmax"`` | interval [0, 1] |
+    | ``"maxabs"`` | interval [-1, 1] dividing by the maximum absolute value |
+    | ``"robust"`` | (x - median) / interquartile range |
+    | ``"quantile-uniform"`` | uniform distribution on [0, 1] |
+    | ``"quantile-normal"`` | normal distribution |
+    | ``"yeo-johnson"`` | transformation towards normality + mean 0 and SD 1 |
+    | ``"box-cox"`` | the same, only for values > 0 |
+    | ``"none"`` | no standardisation |
 
-    Opciones para predictoras categóricas:
+    Options for categorical predictors:
 
-    | ``categorical_imputation`` | Imputa con |
+    | ``categorical_imputation`` | Imputes with |
     |---|---|
-    | ``"most_frequent"`` (defecto) | la categoría más frecuente |
-    | ``"constant"`` | una categoría nueva, ``categorical_fill_value`` |
-    | ``"none"`` | no imputa |
+    | ``"most_frequent"`` (default) | the most frequent category |
+    | ``"constant"`` | a new category, ``categorical_fill_value`` |
+    | ``"none"`` | no imputation |
 
-    | ``encoding`` | Codificación |
+    | ``encoding`` | Encoding |
     |---|---|
-    | ``"onehot"`` (defecto) | una columna 0/1 por categoría (sin la primera, ver ``onehot_drop``) |
-    | ``"ordinal"`` | un entero por categoría |
-    | ``"target"`` | media del objetivo en cada categoría |
+    | ``"onehot"`` (default) | one 0/1 column per category (without the first one, see ``onehot_drop``) |
+    | ``"ordinal"`` | one integer per category |
+    | ``"target"`` | mean of the target in each category |
 
     Parameters
     ----------
     train
-        Conjunto de entrenamiento, con la columna objetivo (por ejemplo, de ``split_sample``).
+        Training set, with the target column (for example, from ``split_sample``).
     test
-        Conjunto de test. Puede no tener la columna objetivo (datos nuevos para
-        predecir), y entonces ``y_test`` es None. Con None solo se preprocesa ``train``.
+        Test set. It may lack the target column (new data to predict), in which
+        case ``y_test`` is None. With None only ``train`` is preprocessed.
     target
-        Nombre de la columna objetivo. No se transforma.
+        Name of the target column. It is not transformed.
     numeric_imputation
-        Imputación de las predictoras numéricas (tabla anterior).
+        Imputation of the numeric predictors (table above).
     scaling
-        Estandarización de las predictoras numéricas (tabla anterior).
+        Standardisation of the numeric predictors (table above).
     categorical_imputation
-        Imputación de las predictoras categóricas (tabla anterior).
+        Imputation of the categorical predictors (table above).
     encoding
-        Codificación de las predictoras categóricas (tabla anterior).
+        Encoding of the categorical predictors (table above).
     numeric_fill_value
-        Valor para ``numeric_imputation="constant"``.
+        Value for ``numeric_imputation="constant"``.
     categorical_fill_value
-        Categoría para ``categorical_imputation="constant"``.
+        Category for ``categorical_imputation="constant"``.
     onehot_drop
-        ``"first"`` (defecto) elimina la primera categoría de cada factor, que
-        queda como referencia; ``"if_binary"`` solo en factores de dos niveles;
-        None mantiene todas. Una categoría del test que no estaba en el
-        entrenamiento se codifica con todo ceros.
+        ``"first"`` (default) drops the first category of each factor, which
+        becomes the reference; ``"if_binary"`` only in two-level factors; None
+        keeps them all. A test category that was not in training is encoded as
+        all zeros.
     max_categories
-        Máximo de columnas one-hot por factor; las categorías poco frecuentes se agrupan.
+        Maximum number of one-hot columns per factor; infrequent categories are grouped.
     knn_neighbors
-        Vecinos para ``numeric_imputation="knn"``.
+        Neighbours for ``numeric_imputation="knn"``.
     missing_indicator
-        Si es True, añade columnas ``missingindicator_<variable>`` (0/1) que
-        marcan los valores imputados de las numéricas.
+        If True, adds ``missingindicator_<variable>`` (0/1) columns marking the
+        imputed values of the numeric predictors.
     numeric_features
-        Fuerza estas columnas como numéricas.
+        Force these columns to be numeric.
     categorical_features
-        Fuerza estas columnas como categóricas (por ejemplo, un 0/1 numérico).
+        Force these columns to be categorical (for example, a numeric 0/1).
     ignore_features
-        Columnas que se descartan (identificadores, etc.).
+        Columns that are dropped (identifiers, etc.).
     seed
-        Semilla para los métodos con azar (iterative, quantile, target).
+        Seed for the random methods (iterative, quantile, target).
     verbose
-        Si es True, imprime las columnas de cada tipo, los pasos aplicados y los tamaños.
+        If True, prints the columns of each type, the steps applied and the sizes.
 
     Returns
     -------
     PreprocessResult
-        ``X_train, X_test, y_train, y_test, pipeline``. Los ``X`` son DataFrames
-        con los índices originales; ``pipeline`` es el preprocesado ya ajustado
-        con el entrenamiento, que se puede aplicar a datos nuevos con
-        ``pipeline.transform(X_nuevo)`` o poner delante de un modelo.
+        ``X_train, X_test, y_train, y_test, pipeline``. The ``X`` are DataFrames
+        with the original indices; ``pipeline`` is the preprocessing already
+        fitted on training, which can be applied to new data with
+        ``pipeline.transform(X_new)`` or placed in front of a model.
     """
     if not isinstance(train, pd.DataFrame):
         raise TypeError("train must be a pandas DataFrame.")

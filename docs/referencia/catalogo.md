@@ -1,6 +1,6 @@
-# Modelos y métricas
+# Models and metrics
 
-Catálogo de modelos y métricas, ampliable con modelos y métricas propios. Módulos `ml4legos.models` y `ml4legos.evaluation`.
+Catalogue of models and metrics, extensible with your own models and metrics. Modules `ml4legos.models` and `ml4legos.evaluation`.
 
 ::: ml4legos.models.register_model
 

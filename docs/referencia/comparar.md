@@ -1,8 +1,8 @@
-# Comparar modelos
+# Compare models
 
-Comparación genérica de modelos supervisados por validación cruzada, la que usan los flujos
-`Classification` y `Regression`. Módulo `ml4legos.compare`. Para clasificación binaria usa
-[`compare_models` y `cv_models`](binaria.md).
+Generic comparison of supervised models by cross-validation, the one used by the `Classification` and
+`Regression` workflows. Module `ml4legos.compare`. For binary classification use
+[`compare_models` and `cv_models`](binaria.md).
 
 ::: ml4legos.compare.compare_task_models
 

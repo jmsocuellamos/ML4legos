@@ -1,7 +1,7 @@
-"""Comparación de modelos con validación cruzada.
+"""Model comparison with cross-validation.
 
-``compare_task_models`` recibe los datos de entrenamiento y, opcionalmente, un
-preprocesado (ver ``ml4legos.preprocessing.make_preprocessor``).
+``compare_task_models`` receives the training data and, optionally, a
+preprocessor (see ``ml4legos.preprocessing.make_preprocessor``).
 """
 
 from __future__ import annotations
@@ -24,16 +24,16 @@ _DEFAULT_SORT = {"classification": "Accuracy", "regression": "R2"}
 
 @dataclass
 class Leaderboard:
-    """Resultado de ``compare_task_models``.
+    """Result of ``compare_task_models``.
 
     Attributes
     ---------
     best
-        Pipeline del mejor modelo, ya entrenado con todo el conjunto de entrenamiento.
+        Pipeline of the best model, already trained on the whole training set.
     top
-        Lista con los ``n_select`` mejores Pipelines entrenados, en orden.
+        List with the ``n_select`` best trained Pipelines, in order.
     metric
-        Métrica por la que se ha ordenado.
+        Metric used for sorting.
     """
 
     data: pd.DataFrame
@@ -47,11 +47,11 @@ class Leaderboard:
         return self.top[0]
 
     def table(self) -> pd.DataFrame:
-        """Tabla de métricas medias de la validación cruzada, ordenada."""
+        """Table of mean cross-validation metrics, sorted."""
         return self.data.copy()
 
     def plot(self, ax=None):
-        """Gráfico de barras de la métrica de orden. Devuelve la figura."""
+        """Bar chart of the sorting metric. Returns the figure."""
         try:
             import matplotlib.pyplot as plt
         except ImportError as exc:
@@ -89,28 +89,28 @@ def compare_task_models(
     errors: str = "ignore",
     verbose: bool = False,
 ) -> Leaderboard:
-    """Evalúa con validación cruzada cada modelo del catálogo de ``task``.
+    """Evaluate each model in the ``task`` catalogue with cross-validation.
 
     Parameters
     ----------
     X, y
-        Datos de entrenamiento.
+        Training data.
     task
-        "classification" o "regression".
+        "classification" or "regression".
     preprocessor
-        Transformador que se pone delante de cada modelo (opcional).
+        Transformer placed in front of each model (optional).
     include, exclude
-        Identificadores de modelos (ver ``list_models``).
+        Model identifiers (see ``list_models``).
     sort
-        Métrica para ordenar. Por defecto Accuracy (clasificación) o R2 (regresión).
+        Metric used for sorting. Defaults to Accuracy (classification) or R2 (regression).
     n_select
-        Cuántos de los mejores modelos se reentrenan y devuelven.
+        How many of the best models are refitted and returned.
     folds, seed
-        Validación cruzada estratificada (clasificación) o KFold (regresión).
+        Stratified cross-validation (classification) or KFold (regression).
     cv
-        Objeto de validación de sklearn que sustituye a ``folds``.
+        scikit-learn cross-validation object that replaces ``folds``.
     errors
-        "ignore" salta los modelos que fallan; "raise" detiene la ejecución.
+        "ignore" skips the models that fail; "raise" stops execution.
     """
     if errors not in ("ignore", "raise"):
         raise ValueError("errors must be 'ignore' or 'raise'.")

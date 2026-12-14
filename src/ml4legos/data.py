@@ -1,9 +1,9 @@
-"""Utilidades de datos: división en entrenamiento, validación y test.
+"""Data utilities: split into training, validation and test.
 
-Adaptado de ``split_sample`` (github.com/ia4legos/MachineLearning, preprocesar.py).
-La división se hace siempre ANTES de preprocesar: el preprocesado se ajusta
-después solo con el conjunto de entrenamiento (por ejemplo con
-``make_preprocessor(X_train)``), así no hay fuga de información del test.
+Adapted from ``split_sample`` (github.com/ia4legos/MachineLearning, preprocesar.py).
+The split is always done BEFORE preprocessing: the preprocessing is then fitted
+on the training set only (for example with ``make_preprocessor(X_train)``), so
+there is no information leakage from the test set.
 """
 
 from __future__ import annotations
@@ -16,13 +16,13 @@ from sklearn.model_selection import train_test_split
 
 
 class SplitResult(NamedTuple):
-    """Resultado de ``split_sample`` con ``return_xy=True``.
+    """Result of ``split_sample`` with ``return_xy=True``.
 
-    Se puede desempaquetar como una tupla::
+    It can be unpacked as a tuple::
 
         X_train, X_test, y_train, y_test = split_sample(df, "y", return_xy=True)
 
-    Con ``validation_size`` hay además ``X_val`` e ``y_val`` (ver ``split_sample``).
+    With ``validation_size`` there are also ``X_val`` and ``y_val`` (see ``split_sample``).
     """
 
     X_train: pd.DataFrame
@@ -41,14 +41,14 @@ class SplitResultWithValidation(NamedTuple):
 
 
 def _is_continuous(y: pd.Series) -> bool:
-    """Objetivo numérico con más de 20 valores distintos: se trata como continuo."""
+    """Numeric target with more than 20 distinct values: treated as continuous."""
     return (
         pd.api.types.is_numeric_dtype(y) and not pd.api.types.is_bool_dtype(y) and y.nunique() > 20
     )
 
 
 def _can_stratify(y: pd.Series, n_parts: int) -> tuple[bool, str]:
-    """Indica si se puede estratificar por ``y`` y, si no, por qué."""
+    """Say whether stratifying by ``y`` is possible and, if not, why."""
     if _is_continuous(y):
         return False, "the target is continuous, typical of regression"
     counts = y.value_counts()
@@ -68,37 +68,36 @@ def split_sample(
     return_xy: bool = False,
     verbose: bool = False,
 ):
-    """Divide un DataFrame en entrenamiento y test (y, opcionalmente, validación).
+    """Split a DataFrame into training and test (and, optionally, validation).
 
-    Los índices originales de las filas se conservan, para poder localizar cada
-    caso en ``df``.
+    The original row indices are kept, so each case can be located in ``df``.
 
     Parameters
     ----------
     df
-        Datos completos, con la columna objetivo.
+        Full data, with the target column.
     target
-        Nombre de la columna objetivo.
+        Name of the target column.
     train_size
-        Proporción para entrenamiento (entre 0 y 1). El resto es test, o
-        validación + test si se indica ``validation_size``.
+        Proportion for training (between 0 and 1). The rest is test, or
+        validation + test if ``validation_size`` is given.
     stratify
-        Si es True, mantiene la proporción de cada clase del objetivo en todos los
-        conjuntos. Si no se puede (objetivo continuo o clases con muy pocos casos),
-        avisa y divide sin estratificar.
+        If True, keeps the proportion of each target class in every set. If that
+        is not possible (continuous target or classes with very few cases), it
+        warns and splits without stratifying.
     seed
-        Semilla para que la división sea reproducible.
+        Seed so that the split is reproducible.
     validation_size
-        Proporción del total para validación, que se toma de la parte que no es
-        entrenamiento. Por ejemplo ``train_size=0.7, validation_size=0.15`` da
-        70 % / 15 % / 15 %. Con 0 (por defecto) no hay validación.
+        Proportion of the total for validation, taken from the non-training part.
+        For example ``train_size=0.7, validation_size=0.15`` gives
+        70 % / 15 % / 15 %. With 0 (default) there is no validation set.
     return_xy
-        False (por defecto): devuelve DataFrames con la columna objetivo,
-        ``(train, test)`` o ``(train, val, test)``.
-        True: devuelve los predictores y el objetivo por separado,
-        ``X_train, X_test, y_train, y_test`` (o con ``X_val`` e ``y_val``).
+        False (default): returns DataFrames with the target column,
+        ``(train, test)`` or ``(train, val, test)``.
+        True: returns the predictors and the target separately,
+        ``X_train, X_test, y_train, y_test`` (or with ``X_val`` and ``y_val``).
     verbose
-        Si es True, imprime el tamaño de cada conjunto y la distribución del objetivo.
+        If True, prints the size of each set and the distribution of the target.
     """
     if not isinstance(df, pd.DataFrame):
         raise TypeError("df must be a pandas DataFrame.")
