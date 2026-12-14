@@ -1,8 +1,8 @@
-"""Catálogo de métricas usadas en la validación cruzada.
+"""Catalogue of metrics used in cross-validation.
 
-Cada métrica se asocia a un *scorer* de scikit-learn. Para las métricas de error
-(MAE, RMSE...) scikit-learn devuelve valores negativos; aquí se guardan con
-``greater_is_better=False`` y se les da la vuelta al mostrar la tabla.
+Each metric is associated with a scikit-learn *scorer*. For error metrics
+(MAE, RMSE...) scikit-learn returns negative values; here they are stored with
+``greater_is_better=False`` and their sign is flipped when the table is shown.
 """
 
 from __future__ import annotations
@@ -32,11 +32,11 @@ def register_metric(
     greater_is_better: bool = True,
     overwrite: bool = False,
 ) -> None:
-    """Añade una métrica.
+    """Add a metric.
 
-    ``scorer`` puede ser el nombre de un scorer de scikit-learn
-    (``"f1_macro"``), un scorer ya construido o una función
-    ``f(y_true, y_pred) -> float``, que se convierte con ``make_scorer``.
+    ``scorer`` can be the name of a scikit-learn scorer
+    (``"f1_macro"``), an already built scorer or a function
+    ``f(y_true, y_pred) -> float``, which is converted with ``make_scorer``.
     """
     _check_task(task)
     if task not in ("classification", "regression"):
@@ -56,7 +56,7 @@ def get_metrics(task: str, binary: bool = True) -> dict[str, MetricSpec]:
     _check_task(task)
     metrics = dict(_CATALOG[task])
     if task == "classification" and not binary and "AUC" in metrics:
-        # El AUC binario no vale para multiclase; se usa la versión one-vs-rest.
+        # Binary AUC is not valid for multiclass; the one-vs-rest version is used.
         metrics["AUC"] = MetricSpec("AUC", get_scorer("roc_auc_ovr_weighted"), True, task)
     return metrics
 

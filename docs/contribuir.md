@@ -1,41 +1,41 @@
-# Cómo añadir funciones
+# How to add functions
 
-Cada función nueva entra en la librería con estos pasos, para que la ayuda esté siempre al día:
+Each new function enters the library with these steps, so that the help is always up to date:
 
-1. **Código** en el módulo que le corresponde de `src/ml4legos/` (o en uno nuevo).
-2. **Descripción** (*docstring*) en castellano con este formato, que es el que lee la web:
+1. **Code** in the corresponding module of `src/ml4legos/` (or in a new one).
+2. **Description** (*docstring*) in English with this format, which is the one the website reads:
 
     ```python
-    def mi_funcion(df, target, seed=None):
-        """Frase corta que dice qué hace.
+    def my_function(df, target, seed=None):
+        """Short sentence that says what it does.
 
-        Explicación más larga si hace falta.
+        Longer explanation if needed.
 
         Parameters
         ----------
         df
-            Qué es y qué debe contener.
+            What it is and what it must contain.
         target
-            Nombre de la columna objetivo.
+            Name of the target column.
         seed
-            Semilla para la reproducibilidad.
+            Seed for reproducibility.
 
         Returns
         -------
         pd.DataFrame
-            Qué devuelve.
+            What it returns.
         """
     ```
 
-    Los títulos de sección (`Parameters`, `Returns`, `Attributes`) van en inglés porque los
-    reconoce el generador; en la web aparecen traducidos.
+    The section titles (`Parameters`, `Returns`, `Attributes`) must be written exactly like this
+    because the generator recognises them.
 
-3. **Exportarla** en `src/ml4legos/__init__.py` (import y `__all__`).
-4. **Tests** en `tests/`.
-5. **Documentación**: añadir `::: ml4legos.modulo.mi_funcion` a la página de
-   `docs/referencia/` que corresponda (o crear una y añadirla a `nav` en `mkdocs.yml`), una fila en
-   la tabla de `docs/referencia/index.md` y una entrada en `docs/novedades.md`.
-6. Si tiene ejemplo, un cuaderno en `notebooks/` y una fila en `docs/cuadernos.md`.
+3. **Export it** in `src/ml4legos/__init__.py` (import and `__all__`).
+4. **Tests** in `tests/`.
+5. **Documentation**: add `::: ml4legos.module.my_function` to the matching page of
+   `docs/referencia/` (or create one and add it to `nav` in `mkdocs.yml`), a row in
+   the table of `docs/referencia/index.md` and an entry in `docs/novedades.md`.
+6. If it has an example, a notebook in `notebooks/` and a row in `docs/cuadernos.md`.
 
-Para ver la web en local: `pip install -e ".[docs]"` y `mkdocs serve`. Al subir los cambios a
-`main`, GitHub la vuelve a publicar automáticamente.
+To view the website locally: `pip install -e ".[docs]"` and `mkdocs serve`. When the changes are pushed to
+`main`, GitHub publishes it again automatically.

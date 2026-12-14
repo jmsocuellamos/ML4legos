@@ -1,14 +1,14 @@
-"""Herramientas para K-medias (``KMeans`` de scikit-learn) y para validar soluciones de clustering.
+"""Tools for K-means (scikit-learn's ``KMeans``) and for validating clustering solutions.
 
-* ``Kmeans_selected_k``: elección del número de grupos con varios criterios
-  (codo de la inercia, silueta, Calinski-Harabasz y Davies-Bouldin), con un
-  gráfico por criterio y un informe con el óptimo de cada uno.
-* ``silhouette_plot``: diagrama de silueta de una solución (por grupo,
-  ordenado, con la silueta media y las observaciones mal asignadas).
-* ``validate_clusters``: validación de una solución de clustering frente a una
-  clasificación conocida (tabla de confusión con los grupos emparejados con las
-  clases, Accuracy, ARI y NMI) y descripción de los grupos con las predictoras
-  (medias, desviaciones típicas e intervalos de confianza, y un radar por grupo).
+* ``Kmeans_selected_k``: choice of the number of clusters with several criteria
+  (inertia elbow, silhouette, Calinski-Harabasz and Davies-Bouldin), with one
+  plot per criterion and a report with the optimum of each.
+* ``silhouette_plot``: silhouette diagram of a solution (per cluster, sorted,
+  with the mean silhouette and the misassigned observations).
+* ``validate_clusters``: validation of a clustering solution against a known
+  classification (confusion table with the clusters matched to the classes,
+  Accuracy, ARI and NMI) and description of the clusters with the predictors
+  (means, standard deviations and confidence intervals, and one radar per cluster).
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ _MARK = "#e6550d"
 
 # =========================================================================== utilidades
 def _matrix(X, scale: bool):
-    """Matriz numérica para K-medias (tipificada si ``scale``)."""
+    """Numeric matrix for K-means (standardised if ``scale``)."""
     if isinstance(X, pd.DataFrame):
         bad = [c for c in X.columns if not pd.api.types.is_numeric_dtype(X[c])]
         if bad:
@@ -55,44 +55,44 @@ def _matrix(X, scale: bool):
 
 
 def _elbow(ks: np.ndarray, inertia: np.ndarray) -> int:
-    """Codo de la curva de inercia: punto más alejado de la recta que une el primero y el último.
+    """Elbow of the inertia curve: point furthest from the line joining the first and the last.
 
-    Se normalizan los dos ejes a [0, 1] para que la distancia no dependa de las
-    unidades (método *kneedle*).
+    Both axes are normalised to [0, 1] so that the distance does not depend on
+    the units (*kneedle* method).
     """
     if len(ks) < 3:
         return int(ks[0])
     x = (ks - ks.min()) / (ks.max() - ks.min())
     y = (inertia - inertia.min()) / ((inertia.max() - inertia.min()) or 1.0)
-    # recta del primero al último punto: distancia perpendicular
+    # line from the first to the last point: perpendicular distance
     x0, y0, x1, y1 = x[0], y[0], x[-1], y[-1]
     d = np.abs((y1 - y0) * x - (x1 - x0) * y + x1 * y0 - y1 * x0) / np.hypot(y1 - y0, x1 - x0)
     return int(ks[int(np.argmax(d))])
 
 
-# =========================================================================== 1. elección de k
+# =========================================================================== 1. choice of k
 @dataclass
 class KSelectionResult:
-    """Resultado de ``Kmeans_selected_k``.
+    """Result of ``Kmeans_selected_k``.
 
     Attributes
     ----------
     table : pandas.DataFrame
-        Una fila por valor de k: ``Inertia``, ``Silhouette``,
-        ``Calinski-Harabasz`` y ``Davies-Bouldin``.
+        One row per value of k: ``Inertia``, ``Silhouette``,
+        ``Calinski-Harabasz`` and ``Davies-Bouldin``.
     best : pandas.DataFrame
-        Óptimo de cada criterio: k elegido, valor del criterio y regla.
+        Optimum of each criterion: chosen k, value of the criterion and rule.
     k : int
-        Número de grupos propuesto: el más votado por los cuatro criterios (en
-        caso de empate, el de mayor silueta).
+        Proposed number of clusters: the most voted by the four criteria (in
+        case of a tie, the one with the highest silhouette).
     labels : dict
-        Etiquetas de grupo de cada solución ``{k: array}``.
+        Cluster labels of each solution ``{k: array}``.
     models : dict
-        Modelos ``KMeans`` entrenados ``{k: KMeans}``.
+        Trained ``KMeans`` models ``{k: KMeans}``.
     scaled : bool
-        Si las predictoras se tipificaron antes de agrupar.
+        Whether the predictors were standardised before clustering.
     method : str
-        Método de agrupación (``"K-means"`` o ``"Hierarchical (<enlace>)"``).
+        Clustering method (``"K-means"`` or ``"Hierarchical (<linkage>)"``).
     """
 
     table: pd.DataFrame
@@ -104,7 +104,7 @@ class KSelectionResult:
     method: str = "K-means"
 
     def plot(self):
-        """Rejilla 2×2 con un criterio por panel y su óptimo marcado.
+        """2×2 grid with one criterion per panel and its optimum marked.
 
         Returns
         -------
@@ -126,7 +126,7 @@ class KSelectionResult:
             ax.plot(ks, v, "-o", color=_MID, lw=1.8, markersize=5)
             ax.plot([kb], [self.table.loc[kb, col]], "o", color=_DARK, markersize=11, zorder=3)
             ax.axvline(kb, color=_DARK, ls="--", lw=1.2, alpha=0.8, label=f"Optimum: k = {kb}")
-            if col == "Inertia":  # recta del método kneedle
+            if col == "Inertia":  # line of the kneedle method
                 ax.plot([ks[0], ks[-1]], [v[0], v[-1]], ":", color="#969696", lw=1)
             ax.set_title(title, fontsize=11)
             ax.set_xlabel("Number of clusters k")
@@ -144,7 +144,7 @@ class KSelectionResult:
         return self.table._repr_html_()
 
 
-def Kmeans_selected_k(  # noqa: N802  (nombre pedido así)
+def Kmeans_selected_k(  # noqa: N802  (name requested this way)
     X,
     k_values=range(2, 9),
     scale: bool = True,
@@ -153,51 +153,51 @@ def Kmeans_selected_k(  # noqa: N802  (nombre pedido así)
     show: bool = True,
     **kmeans_params,
 ) -> KSelectionResult:
-    """Elección del número de grupos de K-medias con varios criterios.
+    """Choice of the number of K-means clusters with several criteria.
 
-    Ajusta ``KMeans`` para cada valor de ``k_values`` y calcula:
+    Fits ``KMeans`` for each value in ``k_values`` and computes:
 
-    * **inercia** (suma de cuadrados dentro de los grupos): siempre decrece con
-      k; se busca el **codo**, el k a partir del cual añadir grupos ya no la
-      reduce mucho. Se localiza como el punto de la curva más alejado de la
-      recta que une el primer y el último k (método *kneedle*, con los ejes
-      normalizados);
-    * **silueta media** (Rousseeuw): mayor = mejor;
-    * **Calinski-Harabasz**: dispersión entre grupos frente a dentro de los
-      grupos; mayor = mejor;
-    * **Davies-Bouldin**: similitud media de cada grupo con el más parecido;
-      menor = mejor.
+    * **inertia** (within-cluster sum of squares): always decreases with k; the
+      **elbow** is sought, the k beyond which adding clusters no longer reduces
+      it much. It is located as the point of the curve furthest from the line
+      joining the first and the last k (*kneedle* method, with normalised axes);
+    * **mean silhouette** (Rousseeuw): higher = better;
+    * **Calinski-Harabasz**: between-cluster versus within-cluster dispersion;
+      higher = better;
+    * **Davies-Bouldin**: mean similarity of each cluster with its most similar
+      one; lower = better.
 
-    Muestra la tabla de los criterios, un informe con el k óptimo de cada uno
-    y un gráfico 2×2 con el óptimo marcado en cada panel. El k propuesto es el
-    más votado por los cuatro criterios (en caso de empate, el de mayor
-    silueta).
+    It shows the table of the criteria, a report with the optimal k of each one
+    and a 2×2 plot with the optimum marked in each panel. The proposed k is the
+    most voted by the four criteria (in case of a tie, the one with the highest
+    silhouette).
 
     Parameters
     ----------
     X : pandas.DataFrame or array-like
-        Predictoras numéricas, sin valores perdidos.
+        Numeric predictors, without missing values.
     k_values : iterable of int
-        Secuencia de números de grupos que se evalúan (por defecto, de 2 a 8).
-        Todos deben ser al menos 2.
+        Sequence of numbers of clusters evaluated (2 to 8 by default).
+        All must be at least 2.
     scale : bool
-        Tipificar las predictoras antes de agrupar (recomendado: K-medias usa
-        distancias euclídeas y las predictoras con más varianza dominarían).
-        Con ``False`` se usan tal cual (por ejemplo, si ya están preprocesadas).
+        Standardise the predictors before clustering (recommended: K-means uses
+        Euclidean distances and the predictors with more variance would
+        dominate). With ``False`` they are used as they are (for example, if
+        already preprocessed).
     seed : int, default 42
-        Semilla de ``KMeans``.
+        Seed of ``KMeans``.
     n_init : int or "auto"
-        Número de inicializaciones de ``KMeans``.
+        Number of ``KMeans`` initialisations.
     show : bool
-        Mostrar la tabla, el informe y el gráfico.
+        Show the table, the report and the plot.
     **kmeans_params
-        Otros parámetros de ``sklearn.cluster.KMeans`` (``max_iter``,
+        Other parameters of ``sklearn.cluster.KMeans`` (``max_iter``,
         ``algorithm``...).
 
     Returns
     -------
     KSelectionResult
-        Con ``table``, ``best``, ``k`` (propuesto), ``labels``, ``models`` y
+        With ``table``, ``best``, ``k`` (proposed), ``labels``, ``models`` and
         ``plot()``.
     """
     from sklearn.cluster import KMeans
@@ -228,13 +228,13 @@ def _check_ks(k_values, n: int) -> list:
 
 
 def _within_ss(A: np.ndarray, lab: np.ndarray) -> float:
-    """Suma de cuadrados dentro de los grupos (la inercia de K-medias)."""
+    """Within-cluster sum of squares (the K-means inertia)."""
     return float(sum(((A[lab == g] - A[lab == g].mean(axis=0)) ** 2).sum() for g in np.unique(lab)))
 
 
 def _select_k(A, ks, fitter, method: str, scaled: bool, show: bool, header: str,
               metric: str = "euclidean") -> KSelectionResult:
-    """Criterios de elección de k comunes a K-medias y al cluster jerárquico."""
+    """Criteria for choosing k shared by K-means and hierarchical clustering."""
     from sklearn.metrics import calinski_harabasz_score, davies_bouldin_score, silhouette_score
 
     rows, labels, models = [], {}, {}
@@ -286,20 +286,20 @@ kmeans_selected_k = Kmeans_selected_k
 # =========================================================================== 2. silueta
 @dataclass
 class SilhouetteResult:
-    """Resultado de ``silhouette_plot``.
+    """Result of ``silhouette_plot``.
 
     Attributes
     ----------
     values : numpy.ndarray
-        Coeficiente de silueta de cada observación.
+        Silhouette coefficient of each observation.
     labels : numpy.ndarray
-        Grupo de cada observación.
+        Cluster of each observation.
     table : pandas.DataFrame
-        Por grupo: tamaño, silueta media, mínima y máxima, y número y
-        porcentaje de observaciones con silueta negativa (probablemente mal
-        asignadas).
+        Per cluster: size, mean, minimum and maximum silhouette, and number and
+        percentage of observations with negative silhouette (probably
+        misassigned).
     mean : float
-        Silueta media de todas las observaciones.
+        Mean silhouette of all the observations.
     """
 
     values: np.ndarray = field(repr=False)
@@ -308,7 +308,7 @@ class SilhouetteResult:
     mean: float
 
     def plot(self):
-        """Diagrama de silueta: un bloque por grupo, con las observaciones ordenadas.
+        """Silhouette diagram: one block per cluster, with the observations sorted.
 
         Returns
         -------
@@ -322,7 +322,7 @@ class SilhouetteResult:
         fig, ax = plt.subplots(figsize=(9, max(5.5, 0.9 * len(groups) + 4)), layout="constrained")
         cmap = plt.cm.Blues
         y0, ticks, ticklabels = 0, [], []
-        for j, g in enumerate(groups[::-1]):  # el primer grupo arriba
+        for j, g in enumerate(groups[::-1]):  # first cluster on top
             s = np.sort(self.values[self.labels == g])
             col = cmap(0.9 - 0.5 * j / max(1, len(groups) - 1))
             ys = np.arange(y0, y0 + len(s))
@@ -371,52 +371,52 @@ def silhouette_plot(
     linkage: str = "ward",
     metric: str = "euclidean",
 ) -> SilhouetteResult:
-    """Diagrama de silueta de una solución de K-medias (o de cualquier clustering).
+    """Silhouette diagram of a K-means solution (or of any clustering).
 
-    Para cada observación, el coeficiente de silueta compara su **cohesión**
-    :math:`a(i)` (distancia media a su grupo) con su **separación** :math:`b(i)`
-    (distancia media al grupo vecino más cercano):
-    :math:`s(i) = (b(i) - a(i)) / \\max(a(i), b(i)) \\in [-1, 1]`. Cerca de 1 =
-    bien agrupada; cerca de 0 = en la frontera; negativa = probablemente mal
-    asignada.
+    For each observation, the silhouette coefficient compares its **cohesion**
+    :math:`a(i)` (mean distance to its own cluster) with its **separation**
+    :math:`b(i)` (mean distance to the nearest neighbouring cluster):
+    :math:`s(i) = (b(i) - a(i)) / \\max(a(i), b(i)) \\in [-1, 1]`. Close to 1 =
+    well clustered; close to 0 = on the boundary; negative = probably
+    misassigned.
 
-    El gráfico muestra un bloque por grupo con las siluetas ordenadas, el
-    tamaño y la silueta media de cada grupo, la silueta media global y, en
-    naranja, las observaciones con silueta negativa. Un buen agrupamiento tiene
-    bloques anchos (por encima de la media) y de tamaños parecidos.
+    The plot shows one block per cluster with the sorted silhouettes, the size
+    and mean silhouette of each cluster, the overall mean silhouette and, in
+    orange, the observations with negative silhouette. A good clustering has
+    wide blocks (above the mean) of similar sizes.
 
     Parameters
     ----------
     X : pandas.DataFrame or array-like
-        Predictoras numéricas usadas para agrupar.
+        Numeric predictors used for clustering.
     k : int, optional
-        Número de grupos: se ajusta ``KMeans`` con ese k. Se usa si no se da
-        ``labels``.
+        Number of clusters: ``KMeans`` is fitted with that k. Used if ``labels``
+        is not given.
     labels : array-like, optional
-        Etiquetas de grupo de una solución ya obtenida (de K-medias o de otro
-        método). Si se dan, no se ajusta ningún modelo.
+        Cluster labels of an already obtained solution (from K-means or another
+        method). If given, no model is fitted.
     scale : bool
-        Tipificar las predictoras (para ajustar K-medias y para las distancias
-        de la silueta). Debe coincidir con lo usado al agrupar.
+        Standardise the predictors (to fit K-means and for the silhouette
+        distances). It must match what was used for clustering.
     seed : int, default 42
-        Semilla de ``KMeans``.
+        Seed of ``KMeans``.
     n_init : int or "auto"
-        Número de inicializaciones de ``KMeans``.
+        Number of ``KMeans`` initialisations.
     show : bool
-        Mostrar la tabla y el gráfico.
+        Show the table and the plot.
     method : {"kmeans", "hierarchical"}
-        Método con el que se agrupa cuando se da ``k``: K-medias o cluster
-        jerárquico aglomerativo (``AgglomerativeClustering``).
+        Method used for clustering when ``k`` is given: K-means or agglomerative
+        hierarchical clustering (``AgglomerativeClustering``).
     linkage : {"ward", "complete", "average", "single"}
-        Enlace del cluster jerárquico.
+        Linkage of the hierarchical clustering.
     metric : str, default "euclidean"
-        Distancia del cluster jerárquico y de la silueta (``ward`` solo admite
-        la euclídea).
+        Distance of the hierarchical clustering and of the silhouette (``ward``
+        only accepts Euclidean).
 
     Returns
     -------
     SilhouetteResult
-        Con ``values``, ``labels``, ``table``, ``mean`` y ``plot()``.
+        With ``values``, ``labels``, ``table``, ``mean`` and ``plot()``.
     """
     from sklearn.metrics import silhouette_samples
 
@@ -467,41 +467,41 @@ def silhouette_plot(
     return result
 
 
-# =========================================================================== 3. validación
+# =========================================================================== 3. validation
 @dataclass
 class ClusterValidation:
-    """Resultado de ``validate_clusters``.
+    """Result of ``validate_clusters``.
 
     Attributes
     ----------
     metrics : pandas.Series
-        ``Accuracy`` (con los grupos emparejados con las clases), ``ARI``
-        (índice de Rand ajustado) y ``NMI`` (información mutua normalizada).
+        ``Accuracy`` (with the clusters matched to the classes), ``ARI``
+        (adjusted Rand index) and ``NMI`` (normalised mutual information).
     mapping : pandas.DataFrame
-        Clase asignada a cada grupo, con el número de observaciones del grupo y
-        las que son de esa clase.
+        Class assigned to each cluster, with the number of observations in the
+        cluster and those belonging to that class.
     contingency : pandas.DataFrame
-        Tabla de contingencia clase real (filas) × grupo (columnas), con las
-        etiquetas originales de los grupos.
+        Contingency table true class (rows) × cluster (columns), with the
+        original cluster labels.
     confusion : pandas.DataFrame
-        Matriz de confusión clase real (filas) × clase asignada a través del
-        grupo (columnas).
+        Confusion matrix true class (rows) × class assigned through the cluster
+        (columns).
     labels : pandas.Series
-        Clase asignada a cada observación a través de su grupo.
+        Class assigned to each observation through its cluster.
     summary : pandas.DataFrame or None
-        Media y desviación típica de cada predictora (filas) en cada grupo
-        (columnas) y en el total.
+        Mean and standard deviation of each predictor (rows) in each cluster
+        (columns) and overall.
     profile : pandas.DataFrame or None
-        Percentil (respecto a toda la muestra) de la media de cada predictora
-        en cada grupo: la línea de cada radar.
+        Percentile (relative to the whole sample) of the mean of each predictor
+        in each cluster: the line of each radar.
     profile_lower, profile_upper : pandas.DataFrame or None
-        Percentil de los extremos del intervalo de confianza de la media: la
-        banda de cada radar.
+        Percentile of the ends of the confidence interval of the mean: the band
+        of each radar.
     ci : pandas.DataFrame or None
-        Intervalo de confianza de la media de cada predictora (filas) en cada
-        grupo, en las unidades originales (``Lower`` y ``Upper``).
+        Confidence interval of the mean of each predictor (rows) in each
+        cluster, in the original units (``Lower`` and ``Upper``).
     confidence : float
-        Nivel de los intervalos de confianza.
+        Level of the confidence intervals.
     """
 
     metrics: pd.Series
@@ -519,7 +519,7 @@ class ClusterValidation:
     _clusters: pd.Series | None = field(default=None, repr=False)
 
     def plot_confusion(self):
-        """Matriz de confusión (recuentos y % de cada clase real), en tonos azules.
+        """Confusion matrix (counts and % of each true class), in shades of blue.
 
         Returns
         -------
@@ -547,16 +547,16 @@ class ClusterValidation:
         return fig
 
     def plot_radar(self, ncol: int = 2):
-        """Rejilla de radares, uno por grupo: media de cada predictora y su intervalo de confianza.
+        """Grid of radars, one per cluster: mean of each predictor and its confidence interval.
 
-        Cada eje es el percentil, dentro de toda la muestra, de la media del
-        grupo (línea) y de los extremos de su intervalo de confianza (banda
-        sombreada), para que todas las predictoras compartan la escala 0-100.
+        Each axis is the percentile, within the whole sample, of the cluster mean
+        (line) and of the ends of its confidence interval (shaded band), so that
+        all predictors share the 0-100 scale.
 
         Parameters
         ----------
         ncol : int
-            Columnas de la rejilla.
+            Grid columns.
 
         Returns
         -------
@@ -601,7 +601,7 @@ class ClusterValidation:
 
 
 def _match(cont: pd.DataFrame, method: str) -> dict:
-    """Clase asignada a cada grupo a partir de la tabla de contingencia (filas clase, columnas grupo)."""
+    """Class assigned to each cluster from the contingency table (rows class, columns cluster)."""
     C = cont.to_numpy()
     classes, groups = list(cont.index), list(cont.columns)
     majority = {g: classes[int(np.argmax(C[:, j]))] for j, g in enumerate(groups)}
@@ -609,9 +609,9 @@ def _match(cont: pd.DataFrame, method: str) -> dict:
         return majority
     from scipy.optimize import linear_sum_assignment
 
-    r, c = linear_sum_assignment(-C)  # emparejamiento uno a uno que maximiza los aciertos
+    r, c = linear_sum_assignment(-C)  # one-to-one matching that maximises the hits
     out = {groups[j]: classes[i] for i, j in zip(r, c)}
-    for g in groups:  # grupos sobrantes (más grupos que clases): clase mayoritaria
+    for g in groups:  # leftover clusters (more clusters than classes): majority class
         out.setdefault(g, majority[g])
     return out
 
@@ -625,54 +625,53 @@ def validate_clusters(
     ncol: int = 2,
     show: bool = True,
 ) -> ClusterValidation:
-    """Informe de validación de una solución de clustering frente a una clasificación conocida.
+    """Validation report of a clustering solution against a known classification.
 
-    Los números de los grupos son arbitrarios (el grupo 0 de K-medias no tiene
-    por qué ser la clase 0): antes de comparar se **empareja** cada grupo con
-    una clase. Con ``matching="hungarian"`` (por defecto) el emparejamiento es
-    uno a uno y maximiza los aciertos (algoritmo húngaro); los grupos que
-    sobran, si hay más grupos que clases, toman su clase mayoritaria. Con
-    ``matching="majority"`` cada grupo toma su clase mayoritaria (varios grupos
-    pueden acabar en la misma clase).
+    Cluster numbers are arbitrary (K-means cluster 0 need not be class 0):
+    before comparing, each cluster is **matched** with a class. With
+    ``matching="hungarian"`` (default) the matching is one-to-one and maximises
+    the hits (Hungarian algorithm); the leftover clusters, if there are more
+    clusters than classes, take their majority class. With
+    ``matching="majority"`` each cluster takes its majority class (several
+    clusters may end up in the same class).
 
-    El informe incluye:
+    The report includes:
 
-    * la tabla de contingencia clase × grupo y el emparejamiento;
-    * la matriz de confusión clase real × clase asignada (gráfico en azules);
-    * **Accuracy** (con el emparejamiento), **ARI** (índice de Rand ajustado:
-      0 = azar, 1 = coincidencia perfecta) y **NMI** (información mutua
-      normalizada, de 0 a 1); ARI y NMI no dependen de los números de los
-      grupos;
-    * si se da ``X``, la media, la desviación típica y el intervalo de
-      confianza de la media de cada predictora en cada grupo, y una rejilla de
-      radares (uno por grupo) con la media (línea) y su intervalo de confianza
-      (banda).
+    * the class × cluster contingency table and the matching;
+    * the true class × assigned class confusion matrix (plot in blues);
+    * **Accuracy** (with the matching), **ARI** (adjusted Rand index:
+      0 = chance, 1 = perfect agreement) and **NMI** (normalised mutual
+      information, from 0 to 1); ARI and NMI do not depend on the cluster
+      numbers;
+    * if ``X`` is given, the mean, standard deviation and confidence interval of
+      the mean of each predictor in each cluster, and a grid of radars (one per
+      cluster) with the mean (line) and its confidence interval (band).
 
     Parameters
     ----------
     y_true : array-like
-        Clasificación original (variable objetivo categórica).
+        Original classification (categorical target variable).
     clusters : array-like
-        Etiquetas de grupo de la solución de clustering (por ejemplo,
+        Cluster labels of the clustering solution (for example,
         ``KMeans(...).fit_predict(X)``).
     X : pandas.DataFrame, optional
-        Predictoras usadas para crear los grupos, en su escala original (sin
-        tipificar), para describir los grupos. Solo se usan las numéricas.
+        Predictors used to create the clusters, on their original scale (not
+        standardised), to describe the clusters. Only numeric ones are used.
     matching : {"hungarian", "majority"}
-        Forma de emparejar grupos y clases.
+        How to match clusters and classes.
     confidence : float
-        Nivel de los intervalos de confianza de la media (t de Student).
+        Level of the confidence intervals of the mean (Student's t).
     ncol : int
-        Columnas de la rejilla de radares.
+        Columns of the radar grid.
     show : bool
-        Mostrar el informe y los gráficos.
+        Show the report and the plots.
 
     Returns
     -------
     ClusterValidation
-        Con ``metrics``, ``mapping``, ``contingency``, ``confusion``,
+        With ``metrics``, ``mapping``, ``contingency``, ``confusion``,
         ``labels``, ``summary``, ``ci``, ``profile``, ``profile_lower``,
-        ``profile_upper``, ``plot_confusion()`` y ``plot_radar()``.
+        ``profile_upper``, ``plot_confusion()`` and ``plot_radar()``.
     """
     from sklearn.metrics import accuracy_score, adjusted_rand_score, normalized_mutual_info_score
 

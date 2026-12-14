@@ -1,16 +1,14 @@
-"""Análisis exploratorio (EDA) de un DataFrame respecto de su variable objetivo.
+"""Exploratory data analysis (EDA) of a DataFrame with respect to its target variable.
 
-La función principal es ``dea_df``. Los tipos de las columnas deben estar
-asignados ANTES de llamarla:
+The main function is ``dea_df``. The column types must be set BEFORE calling it:
 
-- variable numérica: dtype numérico (int o float);
-- factor: dtype ``category``, ``object``, ``string`` o ``bool``.
+- numeric variable: numeric dtype (int or float);
+- factor: dtype ``category``, ``object``, ``string`` or ``bool``.
 
-Por ejemplo, una variable 0/1 que es un factor se convierte con
+For example, a 0/1 variable that is a factor is converted with
 ``df["x"] = df["x"].astype("category")``.
 
-Los títulos de tablas y gráficos están en inglés y usan los nombres de las
-columnas del DataFrame.
+Table and plot titles are in English and use the DataFrame's column names.
 """
 
 from __future__ import annotations
@@ -30,7 +28,7 @@ _MAX_POINTS = 5000
 
 # --------------------------------------------------------------------------- formato
 def _fmt(v: float) -> str:
-    """Número legible: miles con separador, el resto con 3-4 cifras significativas."""
+    """Readable number: thousands with separator, the rest with 3-4 significant digits."""
     if pd.isna(v):
         return "NA"
     return f"{v:,.0f}" if abs(v) >= 1000 else f"{v:.4g}"
@@ -41,14 +39,14 @@ def _fmt_p(p: float) -> str:
 
 
 def _round(table: pd.DataFrame, digits: int = 4) -> pd.DataFrame:
-    """Redondea salvo los p-valores, que se dejan completos para no mostrar 0.0."""
+    """Round everything except p-values, which are left in full so as not to show 0.0."""
     cols = [c for c in table.columns if c != "p-value"]
     return table.round({c: digits for c in cols})
 
 
 # --------------------------------------------------------------------------- tipos
 def is_factor(s: pd.Series) -> bool:
-    """True si la columna se trata como factor (categórica)."""
+    """True if the column is treated as a factor (categorical)."""
     return (
         isinstance(s.dtype, pd.CategoricalDtype)
         or pd.api.types.is_object_dtype(s)
@@ -58,7 +56,7 @@ def is_factor(s: pd.Series) -> bool:
 
 
 def is_numeric(s: pd.Series) -> bool:
-    """True si la columna se trata como variable numérica."""
+    """True if the column is treated as a numeric variable."""
     return pd.api.types.is_numeric_dtype(s) and not pd.api.types.is_bool_dtype(s)
 
 
@@ -71,7 +69,7 @@ def _kind(s: pd.Series) -> str:
 
 
 def _levels(s: pd.Series) -> list:
-    """Niveles del factor en su orden (el de la categoría si lo tiene)."""
+    """Levels of the factor in their order (that of the category, if any)."""
     if isinstance(s.dtype, pd.CategoricalDtype):
         return [c for c in s.cat.categories if (s == c).any()]
     return sorted(s.dropna().unique(), key=str)
@@ -80,10 +78,10 @@ def _levels(s: pd.Series) -> list:
 # --------------------------------------------------------------------------- informe
 @dataclass
 class Relation:
-    """Resultado del análisis de una predictora frente al objetivo."""
+    """Result of analysing one predictor against the target."""
 
     predictor: str
-    kind: str  # "numeric-numeric", "numeric-factor" o "factor-factor"
+    kind: str  # "numeric-numeric", "numeric-factor" or "factor-factor"
     table: pd.DataFrame
     tests: pd.DataFrame
     figure: object = None
@@ -91,7 +89,7 @@ class Relation:
 
 @dataclass
 class EDAReport:
-    """Resultado de ``dea_df``: tablas, contrastes y figuras de cada apartado."""
+    """Result of ``dea_df``: tables, tests and figures for each section."""
 
     target: str
     target_type: str
@@ -121,7 +119,7 @@ def _subsection(title: str) -> None:
 
 def _show_table(table: pd.DataFrame, title: str) -> None:
     print(f"\n{title}")
-    try:  # en Jupyter/Colab se ve como tabla HTML
+    try:  # shown as an HTML table in Jupyter/Colab
         from IPython import get_ipython
         from IPython.display import display
 
@@ -303,7 +301,7 @@ def _num_num(df, pred, target, plot):
 
         fig, ax = plt.subplots(figsize=(7, 5))
         alpha = 0.6 if n < 1000 else 0.25
-        # Con muchos casos se dibuja una muestra (los estadísticos usan todos).
+        # With many cases a sample is plotted (the statistics use all of them).
         shown = d.sample(_MAX_POINTS, random_state=0) if n > _MAX_POINTS else d
         label = "Observations" if n <= _MAX_POINTS else f"Observations (random sample of {_MAX_POINTS})"
         ax.scatter(shown[pred], shown[target], s=12, alpha=alpha, color=_BAR, edgecolor="none", label=label)
@@ -355,7 +353,7 @@ def _num_factor(df, num, fac, plot, fac_is_target=False):
     if plot and len(levels) > 0:
         import matplotlib.pyplot as plt
 
-        # El objetivo siempre en el eje y: si el objetivo es el factor, cajas horizontales.
+        # The target is always on the y axis: if the target is the factor, horizontal boxes.
         horizontal = fac_is_target
         labels = [f"{lev} (n={len(g)})" if horizontal else f"{lev}\n(n={len(g)})" for lev, g in zip(levels, groups)]
         pos = np.arange(len(levels))
@@ -399,7 +397,7 @@ def _factor_factor(df, pred, target, plot):
     counts = pd.crosstab(d[pred], d[target]).reindex(index=rows, columns=cols, fill_value=0)
     row_pct = 100 * counts.div(counts.sum(axis=1).replace(0, np.nan), axis=0)
     total_pct = 100 * counts / counts.values.sum()
-    # Tabla: "n (% fila)" con totales
+    # Table: "n (% row)" with totals
     table = counts.astype(str) + " (" + row_pct.round(1).astype(str) + "%)"
     table["Total"] = counts.sum(axis=1).astype(str) + " (" + (100 * counts.sum(axis=1) / len(d)).round(1).astype(str) + "%)"
     col_tot = counts.sum(axis=0)
@@ -424,7 +422,7 @@ def _factor_factor(df, pred, target, plot):
 
         fig, (ax_s, ax_h) = plt.subplots(1, 2, figsize=(min(18, 6 + 0.9 * len(rows) + 0.9 * len(cols) + 4), 4.8),
                                          gridspec_kw={"width_ratios": [1.2, 1]})
-        # tonos azules, del claro al oscuro, uno por nivel del objetivo
+        # shades of blue, light to dark, one per target level
         blues = plt.get_cmap("Blues")
         shades = [blues(0.3 + 0.6 * j / max(1, len(cols) - 1)) for j in range(len(cols))]
         bottom = np.zeros(len(rows))
@@ -449,8 +447,8 @@ def _factor_factor(df, pred, target, plot):
         ax_s.set_title(f"{target} by {pred} (row percentages){sub}")
         ax_s.spines[["top", "right"]].set_visible(False)
 
-        # Mapa de calor en tonos azules: número de casos y % de cada nivel del objetivo dentro de cada
-        # nivel de la predictora (porcentajes por fila de la tabla de contingencia)
+        # Heat map in shades of blue: number of cases and % of each target level within each
+        # level of the predictor (row percentages of the contingency table)
         pct = row_pct.fillna(0)
         im = ax_h.imshow(pct.values.T, cmap="Blues", vmin=0, vmax=100, aspect="auto")
         fig.colorbar(im, ax=ax_h, label=f"% within {pred}")
@@ -459,7 +457,7 @@ def _factor_factor(df, pred, target, plot):
             for j in range(len(cols)):
                 ax_h.text(i, j, f"{counts.iat[i, j]}\n{pct.iat[i, j]:.1f}%", ha="center", va="center",
                           fontsize=8, color="white" if pct.iat[i, j] > 60 else "black")
-        # Objetivo en el eje y y predictora en el eje x, como en el resto de gráficos.
+        # Target on the y axis and predictor on the x axis, as in the other plots.
         ax_h.set_xticks(range(len(rows)), [str(r) for r in rows])
         ax_h.set_yticks(range(len(cols)), [str(c) for c in cols])
         ax_h.set_xlabel(pred)
@@ -472,7 +470,7 @@ def _factor_factor(df, pred, target, plot):
     return table, tests, fig
 
 
-# --------------------------------------------------------------------------- función principal
+# --------------------------------------------------------------------------- main function
 def dea_df(
     df: pd.DataFrame,
     target: str,
@@ -482,57 +480,56 @@ def dea_df(
     plots: bool = True,
     show: bool = True,
 ) -> EDAReport:
-    """Análisis descriptivo del DataFrame respecto de la variable objetivo.
+    """Descriptive analysis of the DataFrame with respect to the target variable.
 
-    La salida tiene tres apartados:
+    The output has three sections:
 
-    1. **Target analysis**: si el objetivo es un factor, tabla de frecuencias y
-       porcentajes (con los valores perdidos) y gráfico de barras; si es numérico,
-       resumen (media, mediana, desviación típica, cuartiles, asimetría...) y
-       gráfico combinado de histograma y diagrama de cajas.
-    2. **Missing values analysis**: número y porcentaje de valores perdidos en cada
-       predictora, respecto del total de filas.
-    3. **Relational analysis**: el objetivo frente a cada predictora:
+    1. **Target analysis**: if the target is a factor, frequency and percentage
+       table (including missing values) and bar chart; if it is numeric, summary
+       (mean, median, standard deviation, quartiles, skewness...) and combined
+       histogram and box plot.
+    2. **Missing values analysis**: number and percentage of missing values in
+       each predictor, relative to the total number of rows.
+    3. **Relational analysis**: the target against each predictor:
 
-       - numérica vs numérica: correlaciones de Pearson y Spearman y diagrama de
-         dispersión (predictora en el eje x, objetivo en el eje y) con la recta
-         de regresión;
-       - numérica vs factor: medias y desviaciones típicas por nivel, ANOVA y
-         Kruskal-Wallis, gráfico de medias ± desviación típica y de cajas;
-       - factor vs factor: tabla de contingencia con porcentajes por fila, test
-         ji-cuadrado con la V de Cramer, gráfico de barras apiladas al 100 % y
-         mapa de calor de la tabla en tonos azules (% dentro de cada nivel de la predictora).
+       - numeric vs numeric: Pearson and Spearman correlations and scatter plot
+         (predictor on the x axis, target on the y axis) with the regression line;
+       - numeric vs factor: means and standard deviations per level, ANOVA and
+         Kruskal-Wallis, plot of means ± standard deviation and box plots;
+       - factor vs factor: contingency table with row percentages, chi-square
+         test with Cramér's V, 100 % stacked bar chart and heat map of the table
+         in shades of blue (% within each level of the predictor).
 
-    Los tipos de las columnas deben estar asignados antes: numéricas con dtype
-    numérico y factores con dtype ``category``, ``object``, ``string`` o ``bool``.
-    En cada relación se usan los casos sin valores perdidos en las dos variables.
+    The column types must be set beforehand: numeric variables with a numeric
+    dtype and factors with dtype ``category``, ``object``, ``string`` or ``bool``.
+    Each relation uses the cases without missing values in both variables.
 
     Parameters
     ----------
     df
-        DataFrame completo, con el objetivo.
+        Full DataFrame, with the target.
     target
-        Nombre de la columna objetivo.
+        Name of the target column.
     predictors
-        Predictoras a analizar. Por defecto, todas las columnas salvo el objetivo.
+        Predictors to analyse. By default, every column except the target.
     ignore
-        Columnas a excluir (por ejemplo, identificadores).
+        Columns to exclude (for example, identifiers).
     max_levels
-        Los factores con más niveles que este valor no se analizan en el
-        apartado relacional (salen en ``skipped``), porque sus tablas y gráficos
-        no se pueden leer. El objetivo siempre se analiza.
+        Factors with more levels than this value are not analysed in the
+        relational section (they appear in ``skipped``), because their tables and
+        plots cannot be read. The target is always analysed.
     plots
-        Si es False, no genera gráficos (solo tablas).
+        If False, no plots are produced (tables only).
     show
-        Si es True, imprime las tablas y muestra los gráficos. Si es False, no
-        muestra nada y solo devuelve el informe.
+        If True, prints the tables and shows the plots. If False, shows nothing
+        and only returns the report.
 
     Returns
     --------
     EDAReport
-        Con todas las tablas, contrastes y figuras: ``target_table``,
-        ``target_figure``, ``missing``, ``missing_figure`` y ``relations``
-        (un ``Relation`` por predictora con ``table``, ``tests`` y ``figure``).
+        With all the tables, tests and figures: ``target_table``,
+        ``target_figure``, ``missing``, ``missing_figure`` and ``relations``
+        (one ``Relation`` per predictor with ``table``, ``tests`` and ``figure``).
     """
     if not isinstance(df, pd.DataFrame):
         raise TypeError("df must be a pandas DataFrame.")
@@ -557,7 +554,7 @@ def dea_df(
     if y.notna().sum() == 0:
         raise ValueError(f"The target '{target}' has no observed values.")
     if plots:
-        import matplotlib.pyplot as plt  # noqa: F401  (error claro si falta matplotlib)
+        import matplotlib.pyplot as plt  # noqa: F401  (clear error if matplotlib is missing)
 
     # 1. Target ------------------------------------------------------------
     if show:
@@ -630,7 +627,7 @@ def dea_df(
             if fig is not None:
                 _show_figure(fig, show)
 
-    if plots and not show:  # las figuras quedan en el informe, pero no se acumulan abiertas
+    if plots and not show:  # figures stay in the report, but do not pile up open
         import matplotlib.pyplot as plt
 
         for f in [target_fig, missing_fig] + [r.figure for r in report.relations.values()]:

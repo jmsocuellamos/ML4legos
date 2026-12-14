@@ -1,5 +1,5 @@
-# Piezas propias
+# Your own pieces
 
-Plantillas para añadir transformadores, métricas y modelos propios. Módulo `ml4legos.contrib.templates`.
+Templates for adding your own transformers, metrics and models. Module `ml4legos.contrib.templates`.
 
 ::: ml4legos.contrib.templates

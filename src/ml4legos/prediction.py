@@ -1,13 +1,13 @@
-"""Predicción con un modelo entrenado y evaluación sobre la muestra de test.
+"""Prediction with a trained model and evaluation on the test sample.
 
-* ``predict_model`` predice un conjunto de datos nuevo (la muestra de test o el
-  perfil de una o varias observaciones nuevas) con un modelo de ``model_train``,
-  ``model_ensemble`` u ``optimize_model``. Si se da la respuesta observada,
-  compara las métricas de entrenamiento y de test.
-* ``evaluate_predict`` evalúa el modelo en entrenamiento y test: comparación de
-  métricas y, en clasificación, informe de clasificación, curva ROC (binaria),
-  curva de aprendizaje y curva de sensibilidad y especificidad según el umbral
-  (binaria). En regresión, solo la comparación de métricas.
+* ``predict_model`` predicts a new data set (the test sample or the profile of
+  one or more new observations) with a model from ``model_train``,
+  ``model_ensemble`` or ``optimize_model``. If the observed response is given,
+  it compares the training and test metrics.
+* ``evaluate_predict`` evaluates the model on training and test: comparison of
+  metrics and, in classification, classification report, ROC curve (binary),
+  learning curve and sensitivity and specificity curve by threshold (binary).
+  In regression, only the comparison of metrics.
 """
 
 from __future__ import annotations
@@ -23,12 +23,12 @@ from .training import TrainedModel
 
 __all__ = ["EvaluationReport", "PredictionResult", "evaluate_predict", "predict_model"]
 
-_TRAIN, _TEST = "#9ecae1", "#08519c"  # tonos azules: entrenamiento claro, test oscuro
+_TRAIN, _TEST = "#9ecae1", "#08519c"  # shades of blue: training light, test dark
 
 
 # =========================================================================== utilidades
 def _as_model(model) -> TrainedModel:
-    """Acepta un TrainedModel o el resultado de optimize_model."""
+    """Accept a TrainedModel or the result of optimize_model."""
     if isinstance(model, TrainedModel):
         return model
     if hasattr(model, "model") and isinstance(model.model, TrainedModel):
@@ -71,7 +71,7 @@ def _encode(model: TrainedModel, y) -> np.ndarray:
 
 
 class _Thresholded:
-    """Clasificador binario que predice la clase positiva si su probabilidad >= umbral."""
+    """Binary classifier that predicts the positive class if its probability >= threshold."""
 
     def __init__(self, pipe, threshold):
         self.pipe, self.threshold = pipe, threshold
@@ -113,7 +113,7 @@ def _metric_names(model: TrainedModel):
 
 
 def _train_row(model: TrainedModel) -> pd.Series:
-    """Métricas de entrenamiento guardadas en el modelo (en las combinaciones, la última fila)."""
+    """Training metrics stored in the model (for ensembles, the last row)."""
     m = model.metrics
     row = m.loc[model.id] if model.id in m.index else m.iloc[-1]
     if isinstance(row, pd.DataFrame):
@@ -140,21 +140,21 @@ def _header(model, extra, n):
 # =========================================================================== predict_model
 @dataclass
 class PredictionResult:
-    """Resultado de ``predict_model``.
+    """Result of ``predict_model``.
 
     Attributes
     ----------
     predictions : pandas.DataFrame
-        Una fila por observación: la predicción (``Prediction``), en
-        clasificación la probabilidad de cada clase (``Prob <clase>``) si el
-        modelo la calcula y, si se dio ``y``, el valor observado (``Observed``).
+        One row per observation: the prediction (``Prediction``), in
+        classification the probability of each class (``Prob <class>``) if the
+        model computes it and, if ``y`` was given, the observed value (``Observed``).
     metrics : pandas.DataFrame or None
-        Si se dio ``y``: métricas en entrenamiento y en los datos nuevos y su
-        diferencia (Test - Train).
+        If ``y`` was given: metrics on training and on the new data and their
+        difference (Test - Train).
     model : TrainedModel
-        Modelo usado.
+        Model used.
     threshold : float or None
-        Umbral de la clase positiva (clasificación binaria), si se indicó.
+        Threshold for the positive class (binary classification), if given.
     """
 
     predictions: pd.DataFrame
@@ -176,41 +176,41 @@ def predict_model(
     show: bool = True,
     show_rows: int = 10,
 ) -> PredictionResult:
-    """Predice un conjunto de datos nuevo con un modelo entrenado.
+    """Predict a new data set with a trained model.
 
-    Sirve para la muestra de test (con ``y``, compara sus métricas con las de
-    entrenamiento) y para el perfil de una o varias observaciones nuevas (sin
-    ``y``, solo las predicciones).
+    It serves for the test sample (with ``y``, it compares its metrics with the
+    training ones) and for the profile of one or more new observations (without
+    ``y``, only the predictions).
 
     Parameters
     ----------
     model : TrainedModel or OptimizationResult
-        Modelo de ``model_train`` (básico), ``optimize_model`` (optimizado) o
-        ``model_ensemble`` (combinación).
+        Model from ``model_train`` (basic), ``optimize_model`` (optimised) or
+        ``model_ensemble`` (ensemble).
     X : pandas.DataFrame, pandas.Series or dict
-        Predictoras de los datos nuevos, con las mismas columnas que en el
-        entrenamiento (sin preprocesar si el modelo lleva su preprocesado). Un
-        ``dict`` o una ``Series`` es el perfil de una observación.
+        Predictors of the new data, with the same columns as in training
+        (unpreprocessed if the model carries its own preprocessing). A ``dict``
+        or a ``Series`` is the profile of one observation.
     y : array-like, optional
-        Respuesta observada (por ejemplo, la de test). Si se da, se calculan las
-        métricas y se comparan con las de entrenamiento.
+        Observed response (for example, the test one). If given, the metrics are
+        computed and compared with the training ones.
     threshold : float, optional
-        Solo clasificación binaria: umbral de probabilidad para predecir la clase
-        positiva (por defecto, la predicción del modelo, que equivale a 0.5 en los
-        modelos con probabilidades). Se puede elegir con ``evaluate_predict``.
+        Binary classification only: probability threshold to predict the positive
+        class (by default, the model's prediction, equivalent to 0.5 for models
+        with probabilities). It can be chosen with ``evaluate_predict``.
     X_train, y_train : optional
-        Muestra de entrenamiento. Solo hace falta con ``threshold``, para
-        calcular las métricas de entrenamiento con el mismo umbral (sin ellas,
-        la fila Train es la del modelo con su umbral por defecto).
+        Training sample. Only needed with ``threshold``, to compute the training
+        metrics with the same threshold (without them, the Train row is that of
+        the model with its default threshold).
     show : bool
-        Mostrar las tablas.
+        Show the tables.
     show_rows : int
-        Filas de predicciones que se muestran.
+        Number of prediction rows shown.
 
     Returns
     -------
     PredictionResult
-        Con ``predictions`` y, si se dio ``y``, ``metrics`` (Train, Test y diferencia).
+        With ``predictions`` and, if ``y`` was given, ``metrics`` (Train, Test and difference).
     """
     model = _as_model(model)
     X = _as_frame(model, X)
@@ -269,31 +269,31 @@ def predict_model(
 # =========================================================================== evaluate_predict
 @dataclass
 class EvaluationReport:
-    """Resultado de ``evaluate_predict``.
+    """Result of ``evaluate_predict``.
 
     Attributes
     ----------
     metrics : pandas.DataFrame
-        Métricas en entrenamiento y test y su diferencia (Test - Train).
+        Metrics on training and test and their difference (Test - Train).
     confusion : pandas.DataFrame or None
-        Clasificación: matriz de confusión en porcentaje de cada clase real
-        (filas = clase real, columnas = clase predicha; cada fila suma 100) en
-        entrenamiento y test.
+        Classification: confusion matrix as a percentage of each true class
+        (rows = true class, columns = predicted class; each row sums to 100) on
+        training and test.
     report : pandas.DataFrame or None
-        Clasificación: informe de clasificación (precision, recall, f1-score y
-        support por clase, accuracy, macro avg y weighted avg) en entrenamiento y test.
+        Classification: classification report (precision, recall, f1-score and
+        support per class, accuracy, macro avg and weighted avg) on training and test.
     roc : pandas.DataFrame or None
-        Binaria: puntos de la curva ROC (FPR, TPR) en entrenamiento y test.
+        Binary: points of the ROC curve (FPR, TPR) on training and test.
     learning_curve : pandas.DataFrame or None
-        Clasificación: métrica en entrenamiento y test según el tamaño de la
-        muestra de entrenamiento (media y SD de las repeticiones).
+        Classification: metric on training and test by training sample size
+        (mean and SD of the repetitions).
     thresholds : pandas.DataFrame or None
-        Binaria: sensibilidad, especificidad y J de Youden en test para cada umbral.
+        Binary: sensitivity, specificity and Youden's J on test for each threshold.
     threshold_summary : pandas.DataFrame or None
-        Binaria: umbrales destacados (0.5, sensibilidad = especificidad y máximo
-        de Youden) con sus métricas en test.
+        Binary: highlighted thresholds (0.5, sensitivity = specificity and
+        maximum Youden) with their test metrics.
     figures : dict
-        Gráficos (``"confusion"``, ``"roc"``, ``"learning_curve"``, ``"thresholds"``).
+        Plots (``"confusion"``, ``"roc"``, ``"learning_curve"``, ``"thresholds"``).
     """
 
     metrics: pd.DataFrame
@@ -308,7 +308,7 @@ class EvaluationReport:
     figures: dict = field(default_factory=dict)
 
     def plot_confusion(self):
-        """Matrices de confusión en porcentaje (entrenamiento y test), en tonos azules."""
+        """Confusion matrices in percentage (training and test), in shades of blue."""
         if self.confusion is None:
             raise ValueError("The confusion matrix only exists in classification.")
         import matplotlib.pyplot as plt
@@ -334,7 +334,7 @@ class EvaluationReport:
         return fig
 
     def plot_roc(self, ax=None):
-        """Curva ROC en entrenamiento y test (clasificación binaria)."""
+        """ROC curve on training and test (binary classification)."""
         if self.roc is None:
             raise ValueError("The ROC curve only exists in binary classification with probabilities or scores.")
         import matplotlib.pyplot as plt
@@ -354,7 +354,7 @@ class EvaluationReport:
         return fig
 
     def plot_learning_curve(self, ax=None):
-        """Métrica en entrenamiento y test según el tamaño de la muestra de entrenamiento."""
+        """Metric on training and test by training sample size."""
         if self.learning_curve is None:
             raise ValueError("The learning curve has not been computed.")
         import matplotlib.pyplot as plt
@@ -374,7 +374,7 @@ class EvaluationReport:
         return fig
 
     def plot_thresholds(self, ax=None):
-        """Sensibilidad y especificidad en test según el umbral de clasificación (binaria)."""
+        """Sensitivity and specificity on test by classification threshold (binary)."""
         if self.thresholds is None:
             raise ValueError("The threshold curve only exists in binary classification with probabilities.")
         import matplotlib.pyplot as plt
@@ -510,51 +510,51 @@ def evaluate_predict(
     learning_curve: bool = True,
     show: bool = True,
 ) -> EvaluationReport:
-    """Evalúa un modelo entrenado en las muestras de entrenamiento y de test.
+    """Evaluate a trained model on the training and test samples.
 
-    * Todos los problemas: comparación de las métricas en entrenamiento y test.
-    * Clasificación: matriz de confusión en porcentaje (tonos azules), informe
-      de clasificación (como ``classification_report`` de scikit-learn) en
-      entrenamiento y test, y curva de aprendizaje.
-    * Clasificación binaria: además, curva ROC y curva de sensibilidad y
-      especificidad según el umbral de clasificación, con los umbrales
-      destacados (0.5, sensibilidad = especificidad y máximo de Youden).
+    * All problems: comparison of the metrics on training and test.
+    * Classification: confusion matrix in percentage (shades of blue),
+      classification report (like scikit-learn's ``classification_report``) on
+      training and test, and learning curve.
+    * Binary classification: also the ROC curve and the sensitivity and
+      specificity curve by classification threshold, with the highlighted
+      thresholds (0.5, sensitivity = specificity and maximum Youden).
 
-    En regresión solo se comparan las métricas.
+    In regression only the metrics are compared.
 
     Parameters
     ----------
     model : TrainedModel or OptimizationResult
-        Modelo de ``model_train``, ``optimize_model`` o ``model_ensemble``.
+        Model from ``model_train``, ``optimize_model`` or ``model_ensemble``.
     X_train, y_train : pandas.DataFrame, array-like
-        Muestra de entrenamiento con la que se entrenó el modelo.
+        Training sample the model was trained with.
     X_test, y_test : pandas.DataFrame, array-like
-        Muestra de test.
+        Test sample.
     threshold : float, optional
-        Solo binaria: umbral de la clase positiva para las métricas y el informe
-        (por defecto, la predicción del modelo).
+        Binary only: threshold for the positive class for the metrics and the
+        report (by default, the model's prediction).
     learning_metric : str, optional
-        Métrica de la curva de aprendizaje. Por defecto, la de ``cv_models``
-        (Recall en binaria, Balanced Accuracy en multiclase).
+        Metric of the learning curve. By default, that of ``cv_models``
+        (Recall for binary, Balanced Accuracy for multiclass).
     train_sizes : sequence of float
-        Fracciones de la muestra de entrenamiento de la curva de aprendizaje.
+        Fractions of the training sample for the learning curve.
     repeats : int
-        Submuestras al azar de cada tamaño (menos del 100 %) en la curva de aprendizaje.
+        Random subsamples of each size (below 100 %) in the learning curve.
     seed : int
-        Semilla de las submuestras.
+        Seed of the subsamples.
     n_jobs : int, optional
-        Procesos en paralelo para la curva de aprendizaje.
+        Parallel processes for the learning curve.
     learning_curve : bool
-        Calcular la curva de aprendizaje (reentrena el modelo varias veces).
+        Compute the learning curve (refits the model several times).
     show : bool
-        Mostrar tablas y gráficos.
+        Show tables and plots.
 
     Returns
     -------
     EvaluationReport
-        Con ``metrics``, ``confusion``, ``report``, ``roc``, ``learning_curve``, ``thresholds``,
-        ``threshold_summary``, ``figures`` y los métodos ``plot_confusion()``, ``plot_roc()``,
-        ``plot_learning_curve()`` y ``plot_thresholds()``.
+        With ``metrics``, ``confusion``, ``report``, ``roc``, ``learning_curve``, ``thresholds``,
+        ``threshold_summary``, ``figures`` and the methods ``plot_confusion()``, ``plot_roc()``,
+        ``plot_learning_curve()`` and ``plot_thresholds()``.
     """
     model = _as_model(model)
     X_tr, X_te = _as_frame(model, X_train).reset_index(drop=True), _as_frame(model, X_test).reset_index(drop=True)

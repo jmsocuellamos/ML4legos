@@ -1,8 +1,8 @@
-"""Flujos de trabajo por tarea: guardan la configuración, los datos y el preprocesado.
+"""Task workflows: they store the configuration, the data and the preprocessing.
 
-No hay estado global: cada objeto es independiente. Son atajos sobre las
-funciones libres (``make_preprocessor``, ``compare_models``), que se pueden
-usar también por separado.
+There is no global state: each object is independent. They are shortcuts over the
+standalone functions (``make_preprocessor``, ``compare_models``), which can also
+be used separately.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ from .preprocessing import build_preprocessor, infer_column_types
 
 
 class _Workflow:
-    """Base común. Usa ``Classification`` o ``Regression``."""
+    """Common base. Use ``Classification`` or ``Regression``."""
 
     task: str = ""
 
@@ -33,25 +33,25 @@ class _Workflow:
         normalize: bool = True,
         custom_steps: list[tuple[str, object]] | None = None,
     ) -> None:
-        """Configura el flujo (los datos se pasan después a ``setup``).
+        """Configure the workflow (the data are passed later to ``setup``).
 
         Parameters
         ----------
         target
-            Nombre de la columna que se quiere predecir.
+            Name of the column to predict.
         train_size
-            Proporción para entrenamiento; el resto queda para la prueba final.
+            Proportion for training; the rest is kept for the final test.
         folds
-            Número de pliegues de la validación cruzada.
+            Number of cross-validation folds.
         seed
-            Semilla para que todo sea reproducible.
+            Seed so that everything is reproducible.
         numeric_features, categorical_features, ignore_features
-            Listas de columnas para forzar su tipo o excluirlas.
+            Lists of columns to force their type or exclude them.
         numeric_imputation, categorical_imputation
-            "mean", "median" o "mode".
+            "mean", "median" or "mode".
         custom_steps
-            Transformadores propios ``[(nombre, transformador)]`` que se añaden
-            al final del preprocesado.
+            Custom transformers ``[(name, transformer)]`` added at the end of
+            the preprocessing.
         """
         self.target = target
         self.train_size = train_size
@@ -68,13 +68,13 @@ class _Workflow:
 
     # ------------------------------------------------------------------ setup
     def setup(self, data: pd.DataFrame):
-        """Divide en entrenamiento y prueba y monta el preprocesado. Devuelve el propio objeto."""
+        """Split into training and test and build the preprocessing. Returns the object itself."""
         if self.target not in data.columns:
             raise KeyError(
                 f"The target column '{self.target}' is not in the data. "
                 f"Available columns: {list(data.columns)}."
             )
-        # SUPOSICIÓN: las filas sin valor en el objetivo se descartan.
+        # ASSUMPTION: rows with no value in the target are discarded.
         data = data.dropna(subset=[self.target])
         X = data.drop(columns=[self.target])
         y = data[self.target]
@@ -100,7 +100,7 @@ class _Workflow:
         return self
 
     def summary(self) -> pd.DataFrame:
-        """Resumen de la preparación, parecido a la tabla que muestra PyCaret."""
+        """Summary of the preparation, similar to the table PyCaret shows."""
         self._check_setup()
         rows = {
             "Target": self.target,
@@ -125,10 +125,10 @@ class _Workflow:
         errors: str = "ignore",
         verbose: bool = False,
     ) -> compare.Leaderboard:
-        """Compara los modelos del catálogo con validación cruzada.
+        """Compare the catalogue models with cross-validation.
 
-        Devuelve un ``Leaderboard``: ``.table()`` con las métricas,
-        ``.best`` con el mejor Pipeline ya entrenado y ``.plot()``.
+        Returns a ``Leaderboard``: ``.table()`` with the metrics,
+        ``.best`` with the best Pipeline already trained, and ``.plot()``.
         """
         self._check_setup()
         return compare.compare_task_models(
@@ -145,22 +145,22 @@ class _Workflow:
 
 
 class Classification(_Workflow):
-    """Flujo de clasificación (objetivo con clases)."""
+    """Classification workflow (target with classes)."""
 
     task = "classification"
 
 
 class Regression(_Workflow):
-    """Flujo de regresión (objetivo numérico continuo)."""
+    """Regression workflow (continuous numeric target)."""
 
     task = "regression"
 
 
-# --- Tareas sin variable objetivo ------------------------------------------------
+# --- Tasks without a target variable -------------------------------------------
 
 
 class _Unsupervised:
-    """Base para clustering y reducción de la dimensión: usa todos los datos."""
+    """Base for clustering and dimensionality reduction: uses all the data."""
 
     def __init__(
         self,
@@ -184,7 +184,7 @@ class _Unsupervised:
         self._is_setup = False
 
     def setup(self, data: pd.DataFrame):
-        """Infiere los tipos de columna y monta el preprocesado. Devuelve el propio objeto."""
+        """Infer the column types and build the preprocessing. Returns the object itself."""
         self.numeric_columns, self.categorical_columns = infer_column_types(
             data, self.numeric_features, self.categorical_features, self.ignore_features
         )
@@ -217,20 +217,20 @@ class _Unsupervised:
 
 
 class Clustering(_Unsupervised):
-    """Flujo de clustering: compara modelos y ayuda a elegir el número de grupos."""
+    """Clustering workflow: compares models and helps choose the number of clusters."""
 
     task = "clustering"
 
     def __init__(self, n_clusters: int = 3, **kwargs) -> None:
-        """``n_clusters``: número de grupos por defecto. El resto, como en ``Classification``
-        (salvo ``target``, ``train_size`` y ``folds``, que aquí no existen)."""
+        """``n_clusters``: default number of clusters. The rest, as in ``Classification``
+        (except ``target``, ``train_size`` and ``folds``, which do not exist here)."""
         super().__init__(**kwargs)
         self.n_clusters = n_clusters
 
     def compare_models(self, y=None, **kwargs):
-        """Llama a ``ml4legos.clustering.compare_clusterings`` con los datos preparados.
+        """Call ``ml4legos.clustering.compare_clusterings`` with the prepared data.
 
-        ``y`` (opcional) son etiquetas reales solo para evaluar (ARI, NMI).
+        ``y`` (optional) are true labels used only for evaluation (ARI, NMI).
         """
         from .clustering import compare_clusterings
 
@@ -240,14 +240,14 @@ class Clustering(_Unsupervised):
         return compare_clusterings(self.X, preprocessor=self.preprocessor, y=y, **kwargs)
 
     def choose_k(self, k_range=range(2, 11), model: str = "kmeans") -> pd.DataFrame:
-        """Métricas por número de grupos (ver ``ml4legos.clustering.choose_k``)."""
+        """Metrics per number of clusters (see ``ml4legos.clustering.choose_k``)."""
         from .clustering import choose_k
 
         self._check_setup()
         return choose_k(self.X, self.preprocessor, k_range=k_range, model=model, seed=self.seed)
 
     def profile(self, pipeline) -> pd.DataFrame:
-        """Medias de las variables numéricas por grupo para un pipeline ajustado."""
+        """Means of the numeric variables per cluster for a fitted pipeline."""
         from .clustering import _fit_labels, cluster_profile
 
         self._check_setup()
@@ -259,17 +259,17 @@ class Clustering(_Unsupervised):
 
 
 class DimensionalityReduction(_Unsupervised):
-    """Flujo de reducción de la dimensión: métodos lineales y manifold learning."""
+    """Dimensionality reduction workflow: linear methods and manifold learning."""
 
     task = "dimensionality_reduction"
 
     def __init__(self, n_components: int = 2, **kwargs) -> None:
-        """``n_components``: dimensión de la proyección. El resto, como en ``Clustering``."""
+        """``n_components``: dimension of the projection. The rest, as in ``Clustering``."""
         super().__init__(**kwargs)
         self.n_components = n_components
 
     def compare_models(self, **kwargs):
-        """Llama a ``ml4legos.decomposition.compare_embeddings`` con los datos preparados."""
+        """Call ``ml4legos.decomposition.compare_embeddings`` with the prepared data."""
         from .decomposition import compare_embeddings
 
         self._check_setup()
@@ -278,7 +278,7 @@ class DimensionalityReduction(_Unsupervised):
         return compare_embeddings(self.X, preprocessor=self.preprocessor, **kwargs)
 
     def project(self, pipeline) -> pd.DataFrame:
-        """Proyección de los datos preparados con un pipeline del ``Leaderboard``."""
+        """Projection of the prepared data with a pipeline from the ``Leaderboard``."""
         self._check_setup()
         emb = pipeline.fit_transform(self.X)
         cols = [f"Component {i + 1}" for i in range(emb.shape[1])]
@@ -289,10 +289,10 @@ class DimensionalityReduction(_Unsupervised):
 
 
 class TimeSeries:
-    """Flujo de series temporales univariantes.
+    """Univariate time series workflow.
 
-    ``setup`` ordena por la columna de tiempo (si se indica) y reserva las
-    últimas ``horizon`` observaciones como prueba final.
+    ``setup`` sorts by the time column (if given) and holds out the last
+    ``horizon`` observations as the final test.
     """
 
     task = "timeseries"
@@ -317,7 +317,7 @@ class TimeSeries:
         self._is_setup = False
 
     def setup(self, data: pd.DataFrame):
-        """Prepara la serie y separa la prueba final. Devuelve el propio objeto."""
+        """Prepare the series and hold out the final test. Returns the object itself."""
         if self.target not in data.columns:
             raise KeyError(
                 f"The target column '{self.target}' is not in the data. "
@@ -352,7 +352,7 @@ class TimeSeries:
         return pd.DataFrame.from_dict(rows, orient="index", columns=["Value"])
 
     def compare_models(self, **kwargs):
-        """Llama a ``ml4legos.timeseries.compare_forecasters`` sobre la parte de entrenamiento."""
+        """Call ``ml4legos.timeseries.compare_forecasters`` on the training part."""
         from .timeseries import compare_forecasters
 
         self._check_setup()
@@ -361,7 +361,7 @@ class TimeSeries:
         return compare_forecasters(self.y_train, **kwargs)
 
     def evaluate(self, forecaster) -> pd.DataFrame:
-        """Métricas del previsor (ya entrenado con ``y_train``) sobre la prueba final."""
+        """Metrics of the forecaster (already trained with ``y_train``) on the final test."""
         from .timeseries import forecast_metrics
 
         self._check_setup()

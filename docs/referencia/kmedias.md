@@ -1,16 +1,16 @@
-# K-medias: número de grupos, silueta y validación
+# K-means: number of clusters, silhouette and validation
 
-Módulo `ml4legos.kmeans`. Tres funciones para trabajar con `KMeans` de scikit-learn:
+Module `ml4legos.kmeans`. Three functions to work with scikit-learn's `KMeans`:
 
-- `Kmeans_selected_k`: elegir el número de grupos $k$ con cuatro criterios (codo de la inercia, silueta,
-  Calinski-Harabasz y Davies-Bouldin), con un gráfico por criterio y un informe con el óptimo de cada uno.
-- `silhouette_plot`: diagrama de silueta de una solución.
-- `validate_clusters`: informe de validación de una solución frente a una clasificación conocida (tabla de
-  confusión, Accuracy, ARI y NMI) y descripción de los grupos con las predictoras (medias, desviaciones
-  típicas, intervalos de confianza y un radar por grupo). Sirve para cualquier método de clustering, no solo K-medias.
+- `Kmeans_selected_k`: choose the number of clusters $k$ with four criteria (elbow of the inertia, silhouette,
+  Calinski-Harabasz and Davies-Bouldin), with one plot per criterion and a report with the optimum of each one.
+- `silhouette_plot`: silhouette plot of a solution.
+- `validate_clusters`: validation report of a solution against a known classification (confusion
+  table, Accuracy, ARI and NMI) and description of the clusters with the predictors (means, standard
+  deviations, confidence intervals and a radar per cluster). It works for any clustering method, not just K-means.
 
-Para el cluster jerárquico, ver [Cluster jerárquico](jerarquico.md): `Hclust_selected_k` usa los mismos
-criterios y `silhouette_plot(..., method="hierarchical")` la misma silueta.
+For hierarchical clustering, see [Hierarchical clustering](jerarquico.md): `Hclust_selected_k` uses the same
+criteria and `silhouette_plot(..., method="hierarchical")` the same silhouette.
 
 ```python
 from sklearn.cluster import KMeans
@@ -19,92 +19,92 @@ from ml4legos import Kmeans_selected_k, silhouette_plot, validate_clusters
 
 X, y = df.drop(columns="class"), df["class"]
 
-sel = Kmeans_selected_k(X, k_values=range(2, 11))   # tipifica X por defecto (scale=True)
-sel.table                                           # inercia, silueta, CH y DB para cada k
-sel.best                                            # k óptimo de cada criterio
-sel.k                                               # k propuesto (el más votado)
+sel = Kmeans_selected_k(X, k_values=range(2, 11))   # standardizes X by default (scale=True)
+sel.table                                           # inertia, silhouette, CH and DB for each k
+sel.best                                            # optimal k for each criterion
+sel.k                                               # proposed k (the most voted)
 
-sil = silhouette_plot(X, k=4)                       # o labels= con una solución ya obtenida
-sil.table                                           # silueta media, mínima y negativas por grupo
+sil = silhouette_plot(X, k=4)                       # or labels= with a solution already obtained
+sil.table                                           # mean, minimum and negative silhouettes by cluster
 
-grupos = KMeans(n_clusters=4, n_init="auto", random_state=42).fit_predict(StandardScaler().fit_transform(X))
-val = validate_clusters(y, grupos, X)               # X en su escala original, para describir los grupos
-val.metrics                                         # Accuracy, ARI y NMI
-val.confusion                                       # clase real × clase asignada a través del grupo
-val.summary                                         # media y SD de cada predictora por grupo
-val.ci                                              # intervalo de confianza de la media (95 %)
-val.plot_radar()                                    # un radar por grupo: media e intervalo de confianza
+clusters = KMeans(n_clusters=4, n_init="auto", random_state=42).fit_predict(StandardScaler().fit_transform(X))
+val = validate_clusters(y, clusters, X)             # X on its original scale, to describe the clusters
+val.metrics                                         # Accuracy, ARI and NMI
+val.confusion                                       # actual class × class assigned through the cluster
+val.summary                                         # mean and SD of each predictor by cluster
+val.ci                                              # confidence interval of the mean (95 %)
+val.plot_radar()                                    # one radar per cluster: mean and confidence interval
 ```
 
-`kmeans_selected_k` es el mismo `Kmeans_selected_k` con el nombre en minúsculas.
+`kmeans_selected_k` is the same `Kmeans_selected_k` with a lowercase name.
 
-## Fundamento teórico
+## Theoretical background
 
-### Elección del número de grupos
+### Choosing the number of clusters
 
-$k$ es un parámetro que hay que fijar. No hay una regla infalible, pero sí varios criterios
-complementarios:
+$k$ is a parameter that must be set. There is no foolproof rule, but there are several complementary
+criteria:
 
-* **Método del codo (inercia).** La inercia (suma de cuadrados dentro de los grupos) **siempre decrece**
-  al aumentar $k$ (con $k = n$ vale 0). Se busca el **codo**: el $k$ a partir del cual añadir grupos ya
-  no reduce mucho la inercia. Geométricamente, es donde se deja de "partir grupos reales" y se empieza a
-  "trocear grupos buenos". La función lo localiza como el punto de la curva más alejado de la recta que
-  une el primer y el último $k$ evaluados, con los dos ejes normalizados a $[0, 1]$ (método *kneedle*):
-  el resultado depende de la secuencia de $k$ que se evalúa.
-* **Coeficiente de silueta** (Rousseeuw). Para cada punto compara su **cohesión** $a(i)$ (distancia media
-  a su propio grupo) con su **separación** $b(i)$ (distancia media al grupo vecino más cercano):
+* **Elbow method (inertia).** The inertia (within-cluster sum of squares) **always decreases**
+  as $k$ grows (with $k = n$ it is 0). One looks for the **elbow**: the $k$ beyond which adding clusters no
+  longer reduces the inertia much. Geometrically, it is where one stops "splitting real clusters" and starts
+  "chopping good clusters". The function locates it as the point of the curve farthest from the line that
+  joins the first and the last $k$ evaluated, with both axes normalized to $[0, 1]$ (*kneedle* method):
+  the result depends on the sequence of $k$ evaluated.
+* **Silhouette coefficient** (Rousseeuw). For each point it compares its **cohesion** $a(i)$ (mean distance
+  to its own cluster) with its **separation** $b(i)$ (mean distance to the nearest neighbouring cluster):
   $$s(i) = \frac{b(i) - a(i)}{\max(a(i), b(i))} \in [-1, 1].$$
-  Cercano a **1** = bien agrupado; cercano a 0 = en la frontera; negativo = probablemente mal asignado.
-  Se elige el $k$ que **maximiza** la silueta media.
-* **Calinski-Harabasz** (mayor = mejor): razón entre la dispersión **entre** grupos y **dentro** de los
-  grupos, corregida por el número de grupos.
-* **Davies-Bouldin** (menor = mejor): similitud media de cada grupo con su grupo más parecido (cociente
-  entre la suma de sus dispersiones y la distancia entre sus centros).
+  Close to **1** = well clustered; close to 0 = on the border; negative = probably misassigned.
+  The $k$ that **maximizes** the mean silhouette is chosen.
+* **Calinski-Harabasz** (higher = better): ratio between the dispersion **between** clusters and **within**
+  clusters, corrected for the number of clusters.
+* **Davies-Bouldin** (lower = better): mean similarity of each cluster with its most similar cluster (ratio
+  between the sum of their dispersions and the distance between their centres).
 
-El informe da el óptimo de cada criterio y propone el $k$ más votado (en caso de empate, el de mayor
-silueta). Si los criterios no coinciden, la estructura de grupos de los datos es débil: conviene mirar
-la silueta de las soluciones candidatas y lo que significan los grupos.
+The report gives the optimum of each criterion and proposes the most voted $k$ (in case of a tie, the one with
+the highest silhouette). If the criteria do not agree, the cluster structure of the data is weak: it is worth looking at
+the silhouette of the candidate solutions and at what the clusters mean.
 
-K-medias usa distancias euclídeas, así que una predictora con mucha varianza dominaría el resultado: por
-defecto (`scale=True`) las predictoras se **tipifican** antes de agrupar.
+K-means uses Euclidean distances, so a predictor with a large variance would dominate the result: by
+default (`scale=True`) the predictors are **standardized** before clustering.
 
-### Diagrama de silueta
+### Silhouette plot
 
-Muestra la silueta de cada observación, ordenada dentro de su grupo. Una buena solución tiene bloques
-**anchos** (la mayoría por encima de la silueta media) y de tamaños parecidos; los grupos con muchas
-siluetas bajas o negativas (en naranja) están mal separados de su vecino.
+It shows the silhouette of each observation, sorted within its cluster. A good solution has **wide**
+blocks (most of them above the mean silhouette) of similar sizes; clusters with many
+low or negative silhouettes (in orange) are poorly separated from their neighbour.
 
-### Validación frente a una clasificación conocida
+### Validation against a known classification
 
-Cuando los datos tienen una variable objetivo categórica, se puede comprobar si los grupos la
-recuperan. Los **números de los grupos son arbitrarios**: el grupo 0 de K-medias no tiene por qué
-corresponder a la clase 0. Antes de comparar, cada grupo se **empareja** con una clase:
+When the data have a categorical target variable, one can check whether the clusters
+recover it. **Cluster numbers are arbitrary**: K-means cluster 0 need not
+correspond to class 0. Before comparing, each cluster is **matched** with a class:
 
-* `matching="hungarian"` (por defecto): emparejamiento **uno a uno** que maximiza el número de aciertos
-  (algoritmo húngaro sobre la tabla de contingencia). Si hay más grupos que clases, los grupos sobrantes
-  toman su clase mayoritaria.
-* `matching="majority"`: cada grupo toma su clase mayoritaria; varios grupos pueden acabar en la misma
-  clase (y alguna clase en ninguno), lo que da una Accuracy algo optimista.
+* `matching="hungarian"` (default): **one-to-one** matching that maximizes the number of hits
+  (Hungarian algorithm on the contingency table). If there are more clusters than classes, the extra clusters
+  take their majority class.
+* `matching="majority"`: each cluster takes its majority class; several clusters may end up in the same
+  class (and some class in none), which gives a somewhat optimistic Accuracy.
 
-Métricas:
+Metrics:
 
-* **Accuracy**: proporción de observaciones cuyo grupo corresponde a su clase, con el emparejamiento.
-* **ARI** (índice de Rand ajustado): proporción de pares de observaciones en los que las dos
-  clasificaciones coinciden (juntos o separados), corregida por azar: 0 = como el azar, 1 = coincidencia
-  perfecta.
-* **NMI** (información mutua normalizada): información que comparten las dos clasificaciones, de 0
-  (independientes) a 1 (idénticas).
+* **Accuracy**: share of observations whose cluster corresponds to their class, with the matching.
+* **ARI** (adjusted Rand index): share of pairs of observations on which both
+  classifications agree (together or apart), corrected for chance: 0 = like chance, 1 = perfect
+  agreement.
+* **NMI** (normalized mutual information): information shared by both classifications, from 0
+  (independent) to 1 (identical).
 
-ARI y NMI **no dependen** de los números de los grupos, así que no necesitan el emparejamiento.
+ARI and NMI **do not depend** on the cluster numbers, so they do not need the matching.
 
-Con las predictoras (`X`, en su escala original) el informe describe los grupos: media, desviación
-típica e intervalo de confianza de la media (t de Student, nivel `confidence`) de cada predictora por
-grupo, y una **rejilla de radares**, uno por grupo, con la media (línea) y su intervalo de confianza
-(banda sombreada). En los radares cada eje es el **percentil**, dentro de toda la muestra, de la media
-del grupo y de los extremos del intervalo, para que todas las predictoras compartan la escala 0-100. Un
-intervalo ancho indica un grupo pequeño o heterogéneo en esa predictora.
+With the predictors (`X`, on their original scale) the report describes the clusters: mean, standard
+deviation and confidence interval of the mean (Student's t, level `confidence`) of each predictor by
+cluster, and a **grid of radars**, one per cluster, with the mean (line) and its confidence interval
+(shaded band). In the radars each axis is the **percentile**, within the whole sample, of the cluster mean
+and of the ends of the interval, so that all predictors share the 0-100 scale. A
+wide interval indicates a small cluster or one that is heterogeneous in that predictor.
 
-## Referencia
+## Reference
 
 ::: ml4legos.kmeans.Kmeans_selected_k
 

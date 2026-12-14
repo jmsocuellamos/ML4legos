@@ -1,5 +1,5 @@
-# Reducción de dimensión
+# Dimensionality reduction
 
-Métodos lineales y de *manifold learning*. Módulo `ml4legos.decomposition`.
+Linear and *manifold learning* methods. Module `ml4legos.decomposition`.
 
 ::: ml4legos.decomposition

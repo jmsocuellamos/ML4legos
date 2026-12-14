@@ -1,24 +1,24 @@
-# Análisis descriptivo
+# Descriptive analysis
 
-Análisis exploratorio del DataFrame respecto de su variable objetivo. Módulo `ml4legos.eda`.
+Exploratory analysis of the DataFrame with respect to its target variable. Module `ml4legos.eda`.
 
-!!! warning "Tipos de las variables"
-    Asigna los tipos antes de llamar a `dea_df`: numéricas con tipo numérico y factores con
-    `.astype("category")` (también valen `object`, `string` y `bool`). Una variable codificada 0/1 que es
-    un factor debe convertirse a `category`.
+!!! warning "Variable types"
+    Set the types before calling `dea_df`: numeric variables with a numeric type and factors with
+    `.astype("category")` (`object`, `string` and `bool` are also accepted). A variable coded 0/1 that is
+    a factor must be converted to `category`.
 
-| Target | Predictora | Tablas y contrastes | Gráfico (target en el eje y) |
+| Target | Predictor | Tables and tests | Plot (target on the y axis) |
 |---|---|---|---|
-| factor | — | Frecuencias y porcentajes, con perdidos | Barras con número y % |
-| numérico | — | Media, mediana, DT, cuartiles, asimetría... | Histograma + densidad + cajas |
-| numérico | numérica | Pearson y Spearman | Dispersión con recta ajustada |
-| numérico | factor | Resumen por nivel, ANOVA, Kruskal-Wallis | Cajas verticales |
-| factor | numérica | Resumen por nivel, ANOVA, Kruskal-Wallis | Cajas horizontales |
-| factor | factor | Contingencia con % de fila, ji-cuadrado, V de Cramer | Barras apiladas al 100 % y mapa de calor en tonos azules |
+| factor | — | Frequencies and percentages, with missing values | Bars with count and % |
+| numeric | — | Mean, median, SD, quartiles, skewness... | Histogram + density + box |
+| numeric | numeric | Pearson and Spearman | Scatter plot with fitted line |
+| numeric | factor | Summary by level, ANOVA, Kruskal-Wallis | Vertical boxes |
+| factor | numeric | Summary by level, ANOVA, Kruskal-Wallis | Horizontal boxes |
+| factor | factor | Contingency table with row %, chi-square, Cramér's V | 100 % stacked bars and heatmap in shades of blue |
 
-Los diagramas de cajas muestran solo la caja (cuartiles), los bigotes, la **mediana** (línea) y la
-**media** (rombo), sin los puntos de las observaciones ni los atípicos. El número de atípicos del target
-numérico aparece en su tabla resumen.
+The box plots show only the box (quartiles), the whiskers, the **median** (line) and the
+**mean** (diamond), without the points of the observations or the outliers. The number of outliers of a numeric
+target appears in its summary table.
 
 ::: ml4legos.eda.dea_df
 

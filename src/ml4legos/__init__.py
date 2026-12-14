@@ -1,26 +1,26 @@
-"""ML4legos: modelos de machine learning construidos por piezas sobre scikit-learn.
+"""ML4legos: machine learning models built piece by piece on top of scikit-learn.
 
-Uso con el flujo por tarea::
+Usage with the task workflow::
 
     from ml4legos import Classification
 
     clf = Classification(target="y", folds=5, seed=42).setup(df)
     board = clf.compare_models(n_select=3)
-    board.table()   # métricas
-    board.best      # mejor Pipeline ya entrenado
+    board.table()   # metrics
+    board.best      # best Pipeline, already trained
 
-O con las funciones sueltas::
+Or with the standalone functions::
 
     from ml4legos import compare_task_models, make_preprocessor, split_sample
 
     X_train, X_test, y_train, y_test = split_sample(df, "y", train_size=0.8, seed=42, return_xy=True)
     prep = make_preprocessor(X_train)
     board = compare_task_models(X_train, y_train, "classification", preprocessor=prep, folds=5)
-    board.table()   # métricas
-    board.best      # mejor Pipeline ya entrenado
+    board.table()   # metrics
+    board.best      # best Pipeline, already trained
 """
 
-from . import clustering, decomposition, timeseries  # registran sus catálogos de modelos
+from . import clustering, decomposition, timeseries  # register their model catalogues
 from .compare import Leaderboard, compare_task_models
 from .data import split_sample
 from .eda import dea_df
@@ -86,7 +86,7 @@ from .projection import (
 from .preprocessing import build_preprocessor, infer_column_types, make_preprocessor, preproces_df
 from .workflow import Classification, Clustering, DimensionalityReduction, Regression, TimeSeries
 
-__version__ = "0.1.3"
+__version__ = "0.1.4"
 
 __all__ = [
     "PatternResult",

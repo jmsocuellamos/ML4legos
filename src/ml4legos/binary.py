@@ -1,36 +1,35 @@
-"""Entrenamiento y comparación de modelos de clasificación (binaria y multiclase).
+"""Training and comparison of classification models (binary and multiclass).
 
-Las funciones detectan el número de clases de la respuesta: con dos usan las
-métricas binarias (``list_binary_metrics``, clase positiva = minoritaria) y con
-más de dos las multiclase (``list_multiclass_metrics``, promedios *macro*), sin
-pesos de clase y con Balanced Accuracy como métrica por defecto.
+The functions detect the number of classes of the response: with two they use
+the binary metrics (``list_binary_metrics``, positive class = minority) and with
+more than two the multiclass ones (``list_multiclass_metrics``, *macro*
+averages), without class weights and with Balanced Accuracy as the default metric.
 
-Dos pasos:
+Two steps:
 
-* ``compare_models`` entrena todos los modelos del catálogo (o los que se
-  indiquen), con sus hiperparámetros por defecto, con la muestra de
-  entrenamiento completa, sin pliegues, y devuelve una tabla con los modelos en
-  las filas y las métricas en las columnas, ordenada por la métrica elegida
-  (Recall por defecto).
-* ``cv_models`` evalúa con validación cruzada estratificada (10 pliegues por
-  defecto) una sola métrica, con el preprocesado ajustado dentro de cada
-  pliegue, y devuelve la media, la desviación típica y el intervalo de confianza
-  de cada modelo, con su gráfico.
+* ``compare_models`` trains every model in the catalogue (or those given), with
+  their default hyperparameters, on the whole training sample, without folds,
+  and returns a table with the models in rows and the metrics in columns,
+  sorted by the chosen metric (Recall by default).
+* ``cv_models`` evaluates a single metric with stratified cross-validation (10
+  folds by default), with the preprocessing fitted within each fold, and returns
+  the mean, standard deviation and confidence interval of each model, with its
+  plot.
 
-Pesos de clase
---------------
-En clasificación binaria, por defecto la categoría mayoritaria recibe peso 1 y la
-minoritaria ``a = n_mayoritaria / n_minoritaria``. En multiclase no se usan
-pesos (la métrica por defecto, Balanced Accuracy, ya trata igual a todas las
-clases). Según el modelo, el peso se aplica así:
+Class weights
+-------------
+In binary classification, by default the majority class gets weight 1 and the
+minority class ``a = n_majority / n_minority``. In multiclass no weights are used
+(the default metric, Balanced Accuracy, already treats all classes equally).
+Depending on the model, the weight is applied as follows:
 
-* ``class_weight`` (o ``class_weights`` en CatBoost) cuando el modelo lo admite.
-* ``sample_weight`` en ``fit`` cuando el modelo no tiene ``class_weight``
-  (Gradient Boosting, AdaBoost, XGBoost y CatBoost, cuyo ``class_weights``
-  no se puede clonar con scikit-learn).
-* LDA, QDA y Naive Bayes no admiten pesos: usan como probabilidades a priori
-  la proporción de cada clase en la muestra de entrenamiento.
-* K vecinos no admite pesos de clase: se entrena sin ellos.
+* ``class_weight`` (or ``class_weights`` in CatBoost) when the model supports it.
+* ``sample_weight`` in ``fit`` when the model has no ``class_weight``
+  (Gradient Boosting, AdaBoost, XGBoost and CatBoost, whose ``class_weights``
+  cannot be cloned with scikit-learn).
+* LDA, QDA and Naive Bayes do not support weights: they use the proportion of
+  each class in the training sample as prior probabilities.
+* K neighbours does not support class weights: it is trained without them.
 """
 
 from __future__ import annotations
@@ -91,7 +90,7 @@ BINARY_WEIGHTING = {
 """Formas de aplicar los pesos de clase según el modelo."""
 
 
-# =========================================================================== modelos
+# =========================================================================== models
 @dataclass
 class BinaryModelSpec:
     id: str
@@ -115,25 +114,25 @@ def register_binary_model(
     weight_param: str = "class_weight",
     overwrite: bool = False,
 ) -> None:
-    """Añade un modelo al catálogo de clasificación binaria.
+    """Add a model to the binary classification catalogue.
 
     Parameters
     ----------
     id : str
-        Identificador corto que se usa en ``models=`` (por ejemplo ``"mine"``).
+        Short identifier used in ``models=`` (for example ``"mine"``).
     name : str
-        Nombre que aparece en la tabla y en el gráfico.
+        Name shown in the table and in the plot.
     factory : callable
-        Función ``factory(seed)`` que devuelve el estimador sin entrenar.
+        Function ``factory(seed)`` that returns the untrained estimator.
     family : str
-        Familia del modelo (solo informativa: aparece en ``list_binary_models``).
+        Model family (informative only: shown in ``list_binary_models``).
     weighting : {"class_weight", "sample_weight", "priors", "none"}
-        Cómo se aplican los pesos de clase (ver ``BINARY_WEIGHTING``).
+        How the class weights are applied (see ``BINARY_WEIGHTING``).
     weight_param : str
-        Nombre del parámetro del estimador que recibe los pesos cuando
-        ``weighting="class_weight"`` (``"class_weight"`` casi siempre).
+        Name of the estimator parameter that receives the weights when
+        ``weighting="class_weight"`` (``"class_weight"`` almost always).
     overwrite : bool
-        Reemplazar un modelo que ya exista con el mismo ``id``.
+        Replace an existing model with the same ``id``.
     """
     if weighting not in BINARY_WEIGHTING:
         raise ValueError(
@@ -145,10 +144,10 @@ def register_binary_model(
 
 
 def _logistic(kind: str, seed):
-    """Regresión logística compatible con scikit-learn 1.7 a 1.9.
+    """Logistic regression compatible with scikit-learn 1.7 to 1.9.
 
-    Desde la versión 1.8 ``penalty`` está obsoleto: la penalización se indica
-    con ``l1_ratio`` y ``C=np.inf`` equivale a no penalizar.
+    Since version 1.8 ``penalty`` is deprecated: the penalty is given with
+    ``l1_ratio`` and ``C=np.inf`` is equivalent to no penalty.
     """
     _pen = inspect.signature(LogisticRegression).parameters.get("penalty")
     new_api = _pen is None or _pen.default == "deprecated"  # 1.10 ya no tiene penalty
@@ -189,7 +188,7 @@ def _register_defaults() -> None:
     reg("hgb", "Histogram Gradient Boosting",
         lambda s: HistGradientBoostingClassifier(random_state=s), "Boosting")
 
-    # Opcionales: se registran si están instalados (pip install "ml4legos[boosting]").
+    # Optional: registered if installed (pip install "ml4legos[boosting]").
     try:
         from xgboost import XGBClassifier
 
@@ -219,15 +218,15 @@ _OPTIONAL = {"xgboost": "xgboost", "lightgbm": "lightgbm", "catboost": "catboost
 
 
 def list_binary_models() -> pd.DataFrame:
-    """Tabla con los modelos disponibles para clasificación binaria.
+    """Table of the models available for binary classification.
 
     Returns
     -------
     pandas.DataFrame
-        Una fila por modelo (índice ``ID``) con su nombre, familia, el estimador
-        de scikit-learn que se usa y cómo se aplican los pesos de clase. Los
-        modelos de las librerías opcionales que no estén instaladas aparecen con
-        la indicación de cómo instalarlas.
+        One row per model (index ``ID``) with its name, family, the scikit-learn
+        estimator used and how the class weights are applied. Models from
+        optional libraries that are not installed are listed with instructions
+        on how to install them.
     """
     rows = []
     for spec in _MODELS.values():
@@ -244,12 +243,12 @@ def list_binary_models() -> pd.DataFrame:
     return pd.DataFrame(rows).set_index("ID")
 
 
-# =========================================================================== métricas
+# =========================================================================== metrics
 @dataclass
 class BinaryMetricSpec:
     name: str
     func: Callable
-    needs: str  # "pred", "score" o "proba"
+    needs: str  # "pred", "score" or "proba"
     greater_is_better: bool = True
     description: str = ""
     bounds: tuple | None = (0.0, 1.0)
@@ -279,31 +278,31 @@ def register_binary_metric(
     bounds: tuple | None = (0.0, 1.0),
     overwrite: bool = False,
 ) -> None:
-    """Añade una métrica para clasificación binaria.
+    """Add a metric for binary classification.
 
     Parameters
     ----------
     name : str
-        Nombre de la columna en la tabla de resultados.
+        Column name in the results table.
     func : callable
-        Función ``func(y_true, y)`` donde ``y_true`` vale 0/1 (1 = clase positiva)
-        e ``y`` es lo que indique ``needs``.
+        Function ``func(y_true, y)`` where ``y_true`` is 0/1 (1 = positive class)
+        and ``y`` is whatever ``needs`` indicates.
     needs : {"pred", "score", "proba"}
-        ``"pred"``: clases predichas (0/1). ``"score"``: puntuación de la clase
-        positiva (probabilidad o, si el modelo no la da, ``decision_function``).
-        ``"proba"``: probabilidad de la clase positiva; si el modelo no la
-        calcula, la métrica queda como NaN.
+        ``"pred"``: predicted classes (0/1). ``"score"``: score of the positive
+        class (probability or, if the model does not give it,
+        ``decision_function``). ``"proba"``: probability of the positive class;
+        if the model does not compute it, the metric is NaN.
     greater_is_better : bool
-        Si valores más altos indican un modelo mejor.
+        Whether higher values mean a better model.
     description : str
-        Texto que aparece en ``list_binary_metrics``.
+        Text shown in ``list_binary_metrics``.
     aliases : tuple of str
-        Otros nombres con los que se puede pedir la métrica.
+        Other names the metric can be requested by.
     bounds : tuple or None
-        Rango posible de la métrica; los intervalos de confianza se recortan a
-        ese rango. ``None`` si no está acotada.
+        Possible range of the metric; confidence intervals are clipped to that
+        range. ``None`` if unbounded.
     overwrite : bool
-        Reemplazar una métrica que ya exista con el mismo nombre.
+        Replace an existing metric with the same name.
     """
     _add_metric(False, name, func, needs, greater_is_better, description, aliases, bounds, overwrite)
 
@@ -329,30 +328,29 @@ def register_multiclass_metric(
     bounds: tuple | None = (0.0, 1.0),
     overwrite: bool = False,
 ) -> None:
-    """Añade una métrica para clasificación multiclase (más de dos niveles).
+    """Add a metric for multiclass classification (more than two levels).
 
     Parameters
     ----------
     name : str
-        Nombre de la columna en la tabla de resultados.
+        Column name in the results table.
     func : callable
-        Función ``func(y_true, y)`` donde ``y_true`` son los códigos de clase
-        ``0, ..., K-1`` (en el orden de ``classes``) e ``y`` es lo que indique
-        ``needs``.
+        Function ``func(y_true, y)`` where ``y_true`` are the class codes
+        ``0, ..., K-1`` (in the order of ``classes``) and ``y`` is whatever
+        ``needs`` indicates.
     needs : {"pred", "proba"}
-        ``"pred"``: códigos de las clases predichas. ``"proba"``: matriz de
-        probabilidades ``(n, K)``; si el modelo no la calcula, la métrica queda
-        como NaN.
+        ``"pred"``: codes of the predicted classes. ``"proba"``: probability
+        matrix ``(n, K)``; if the model does not compute it, the metric is NaN.
     greater_is_better : bool
-        Si valores más altos indican un modelo mejor.
+        Whether higher values mean a better model.
     description : str
-        Texto que aparece en ``list_multiclass_metrics``.
+        Text shown in ``list_multiclass_metrics``.
     aliases : tuple of str
-        Otros nombres con los que se puede pedir la métrica.
+        Other names the metric can be requested by.
     bounds : tuple or None
-        Rango posible de la métrica (para recortar los intervalos).
+        Possible range of the metric (to clip the intervals).
     overwrite : bool
-        Reemplazar una métrica que ya exista con el mismo nombre.
+        Replace an existing metric with the same name.
     """
     if needs == "score":
         needs = "proba"
@@ -495,29 +493,29 @@ def _metrics_table(store) -> pd.DataFrame:
 
 
 def list_multiclass_metrics() -> pd.DataFrame:
-    """Tabla con las métricas disponibles para clasificación multiclase.
+    """Table of the metrics available for multiclass classification.
 
-    Las métricas por clase (Recall, Precision, F1, Specificity, NPV, AUC,
-    PR-AUC) se calculan para cada clase frente al resto y se promedian sin
-    ponderar (*macro*), de modo que todas las clases cuentan igual.
+    Per-class metrics (Recall, Precision, F1, Specificity, NPV, AUC, PR-AUC)
+    are computed for each class against the rest and averaged without weighting
+    (*macro*), so that all classes count equally.
 
     Returns
     -------
     pandas.DataFrame
-        Una fila por métrica con su descripción, qué necesita del modelo y si
-        mayor es mejor.
+        One row per metric with its description, what it needs from the model
+        and whether higher is better.
     """
     return _metrics_table(_MULTI_METRICS)
 
 
 def list_binary_metrics() -> pd.DataFrame:
-    """Tabla con las métricas disponibles para clasificación binaria.
+    """Table of the metrics available for binary classification.
 
     Returns
     -------
     pandas.DataFrame
-        Una fila por métrica con su descripción, qué necesita del modelo
-        (clases, puntuación o probabilidad) y si mayor es mejor.
+        One row per metric with its description, what it needs from the model
+        (classes, score or probability) and whether higher is better.
     """
     return _metrics_table(_METRICS)
 
@@ -542,22 +540,22 @@ _register_default_multiclass_metrics()
 
 # =========================================================================== pesos
 def class_weights(y) -> dict:
-    """Pesos de clase: 1 para la clase mayoritaria y ``n_mayoritaria / n_k`` para cada clase ``k``.
+    """Class weights: 1 for the majority class and ``n_majority / n_k`` for each class ``k``.
 
-    Con dos clases es el peso ``a = n_mayoritaria / n_minoritaria`` de la
-    clase minoritaria; con más clases cada una pesa tanto más cuanto menos
-    casos tiene, de modo que todas suman lo mismo que la mayoritaria.
+    With two classes it is the weight ``a = n_majority / n_minority`` of the
+    minority class; with more classes each one weighs more the fewer cases it
+    has, so that they all add up to the same as the majority class.
 
     Parameters
     ----------
     y : array-like
-        Variable respuesta con dos o más niveles.
+        Response variable with two or more levels.
 
     Returns
     -------
     dict
-        ``{etiqueta: peso}`` con las etiquetas originales de ``y``, de la
-        clase más frecuente a la menos frecuente.
+        ``{label: weight}`` with the original labels of ``y``, from the most to
+        the least frequent class.
     """
     counts = pd.Series(y).value_counts()
     if len(counts) < 2:
@@ -566,19 +564,19 @@ def class_weights(y) -> dict:
 
 
 def binary_class_weights(y, pos_label=None) -> dict:
-    """Pesos de clase: 1 para la mayoritaria y ``n_mayoritaria / n_minoritaria`` para la otra.
+    """Class weights: 1 for the majority class and ``n_majority / n_minority`` for the other.
 
     Parameters
     ----------
     y : array-like
-        Variable respuesta con exactamente dos niveles.
+        Response variable with exactly two levels.
     pos_label : optional
-        No cambia los pesos; se acepta para validar que existe en ``y``.
+        Does not change the weights; accepted to validate that it exists in ``y``.
 
     Returns
     -------
     dict
-        ``{etiqueta: peso}`` con las etiquetas originales de ``y``.
+        ``{label: weight}`` with the original labels of ``y``.
     """
     counts = pd.Series(y).value_counts()
     if len(counts) != 2:
@@ -596,7 +594,7 @@ def _positive_scores(model, X, proba_only: bool):
     if hasattr(model, "predict_proba"):
         try:
             return model.predict_proba(X)[:, 1]
-        except Exception:  # noqa: BLE001  (p. ej. SVC sin probability=True)
+        except Exception:  # noqa: BLE001  (e.g. SVC without probability=True)
             pass
     if proba_only:
         return None
@@ -612,7 +610,7 @@ def _proba_matrix(model, X, k):
         P = np.asarray(model.predict_proba(X))
     except Exception:  # noqa: BLE001
         return None
-    if P.shape[1] != k:  # alguna clase no estaba en el entrenamiento del pliegue
+    if P.shape[1] != k:  # some class was not in the fold's training data
         classes = list(model.classes_)
         full = np.zeros((P.shape[0], k))
         full[:, classes] = P
@@ -621,7 +619,7 @@ def _proba_matrix(model, X, k):
 
 
 def _score_model(model, X, y01, metrics, multi=False, k=2) -> dict:
-    """Calcula las métricas de un modelo ya entrenado sobre (X, y01)."""
+    """Compute the metrics of an already trained model on (X, y01)."""
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         pred = np.asarray(model.predict(X)).astype(int)
@@ -736,8 +734,8 @@ def _pipeline(mid, seed, class_weight, w01, preprocessor):
     if how == "class_weight":
         est.set_params(**{spec.weight_param: dict(w01)})
     if len(w01) > 2 and getattr(est, "solver", None) == "liblinear":
-        est.set_params(solver="saga")  # liblinear no admite más de dos clases
-    # "priors": LDA, QDA y Naive Bayes usan por defecto la proporción de cada clase.
+        est.set_params(solver="saga")  # liblinear does not support more than two classes
+    # "priors": LDA, QDA and Naive Bayes use the proportion of each class by default.
     steps = [("model", est)]
     if preprocessor is not None:
         steps.insert(0, ("preprocessor", clone(preprocessor)))
@@ -745,7 +743,7 @@ def _pipeline(mid, seed, class_weight, w01, preprocessor):
 
 
 def _defaults(multi, class_weight, chosen_metric):
-    """Pesos y métrica por defecto según el número de clases."""
+    """Default weights and metric according to the number of classes."""
     if multi:
         if class_weight:
             raise ValueError(
@@ -768,7 +766,7 @@ def _is_regression(y: pd.Series, task: str | None) -> bool:
 
 @dataclass
 class _Ctx:
-    """Todo lo que depende del tipo de problema (binaria, multiclase o regresión)."""
+    """Everything that depends on the type of problem (binary, multiclass or regression)."""
 
     kind: str
     X: pd.DataFrame
@@ -855,7 +853,7 @@ def _context(X, y, task, pos_label, preprocessor, class_weight, min_per_class=1)
         _check_numeric_X(Xd, preprocessor)
         return _Ctx("regression", Xd, ys.to_numpy(dtype=float), [])
     if task == "classification" and pd.api.types.is_float_dtype(ys) and ys.nunique() > 20:
-        pass  # el usuario fuerza clasificación
+        pass  # the user forces classification
     Xp, y01, pos_label, weights, w01, sw_all, classes = _prepare(
         X, ys, pos_label, preprocessor, min_per_class, check_continuous=False)
     kind = "multiclass" if len(classes) > 2 else "binary"
@@ -881,31 +879,31 @@ def _report_failures(failures):
 # =========================================================================== compare_models
 @dataclass
 class ModelComparison:
-    """Resultado de ``compare_models``.
+    """Result of ``compare_models``.
 
     Attributes
     ----------
     table : pandas.DataFrame
-        Métricas de cada modelo (filas) calculadas sobre la muestra de
-        entrenamiento, ordenadas por ``sort``, con el tiempo de entrenamiento.
+        Metrics of each model (rows) computed on the training sample, sorted by
+        ``sort``, with the training time.
     sort : str
-        Métrica de ordenación.
+        Sorting metric.
     metrics : list of str
-        Métricas calculadas.
+        Metrics computed.
     pos_label
-        Etiqueta tratada como clase positiva.
+        Label treated as the positive class.
     class_weights : dict or None
-        Pesos usados ``{etiqueta: peso}``; ``None`` si no se han usado.
+        Weights used ``{label: weight}``; ``None`` if not used.
     weighting : pandas.Series
-        Cómo se ha aplicado el peso en cada modelo.
+        How the weight was applied in each model.
     models : dict
-        Pipelines entrenados con toda la muestra, por identificador. Predicen
-        códigos de clase: con dos clases 1 = ``pos_label`` y 0 = la otra; con
-        más, la posición de la clase en ``classes``.
+        Pipelines trained on the whole sample, by identifier. They predict class
+        codes: with two classes 1 = ``pos_label`` and 0 = the other; with more,
+        the position of the class in ``classes``.
     errors : dict
-        Modelos que han fallado y el mensaje de error.
+        Models that failed and the error message.
     classes : list
-        Etiquetas originales en el orden de los códigos que predicen los modelos.
+        Original labels in the order of the codes the models predict.
     """
 
     table: pd.DataFrame
@@ -920,7 +918,7 @@ class ModelComparison:
     task: str = "binary"
 
     def top(self, n: int = 5) -> list[str]:
-        """Identificadores de los ``n`` primeros modelos de la tabla (para ``cv_models``)."""
+        """Identifiers of the first ``n`` models in the table (for ``cv_models``)."""
         return list(self.table.index[:n])
 
     def __repr__(self) -> str:
@@ -946,76 +944,76 @@ def compare_models(
     errors: str = "ignore",
     verbose: bool = False,
 ) -> ModelComparison:
-    """Entrena los modelos de clasificación o regresión con toda la muestra de entrenamiento.
+    """Train the classification or regression models on the whole training sample.
 
-    Comparación inicial, sin pliegues: cada modelo se entrena con sus
-    hiperparámetros por defecto con ``X`` e ``y`` completos (por ejemplo, el
-    80 % de entrenamiento de ``split_sample``) y las métricas se calculan sobre
-    esa misma muestra. Son medidas de ajuste, optimistas en los modelos que se
-    adaptan mucho a los datos (árboles, vecinos...); para estimar el
-    comportamiento con datos nuevos usa después ``cv_models``.
+    Initial comparison, without folds: each model is trained with its default
+    hyperparameters on the full ``X`` and ``y`` (for example, the 80 % training
+    part from ``split_sample``) and the metrics are computed on that same sample.
+    They are goodness-of-fit measures, optimistic for models that adapt closely
+    to the data (trees, neighbours...); to estimate the behaviour on new data use
+    ``cv_models`` afterwards.
 
-    Con dos clases, salvo ``class_weight=False``, la mayoritaria recibe peso 1 y
-    la minoritaria ``a = n_mayoritaria / n_minoritaria`` (ver
-    ``list_binary_models`` para cómo se aplica en cada modelo), se usan las
-    métricas de ``list_binary_metrics`` y se ordena por Recall.
+    With two classes, unless ``class_weight=False``, the majority class gets
+    weight 1 and the minority class ``a = n_majority / n_minority`` (see
+    ``list_binary_models`` for how it is applied in each model), the metrics of
+    ``list_binary_metrics`` are used and the table is sorted by Recall.
 
-    Con más de dos clases no se usan pesos, se usan las métricas de
-    ``list_multiclass_metrics`` (promedios *macro*) y se ordena por Balanced
-    Accuracy, que da el mismo peso a todas las clases.
+    With more than two classes no weights are used, the metrics of
+    ``list_multiclass_metrics`` (*macro* averages) are used and the table is
+    sorted by Balanced Accuracy, which gives the same weight to every class.
 
-    En regresión (respuesta numérica continua) se usan los modelos de
-    ``list_regression_models`` y las métricas de ``list_regression_metrics``,
-    y se ordena por SMAPE.
+    In regression (continuous numeric response) the models of
+    ``list_regression_models`` and the metrics of ``list_regression_metrics``
+    are used, and the table is sorted by SMAPE.
 
     Parameters
     ----------
     X : pandas.DataFrame
-        Predictoras de entrenamiento, ya preprocesadas (``preproces_df``) o sin
-        preprocesar si se indica ``preprocessor``.
+        Training predictors, already preprocessed (``preproces_df``) or
+        unpreprocessed if ``preprocessor`` is given.
     y : array-like
-        Respuesta con dos o más niveles.
+        Response with two or more levels.
     models : list of str, optional
-        Identificadores de los modelos a entrenar (ver ``list_binary_models``).
-        Por defecto, todos los disponibles.
+        Identifiers of the models to train (see ``list_binary_models``).
+        All available ones by default.
     exclude : list of str, optional
-        Modelos que se quitan de la lista.
+        Models removed from the list.
     sort : str
-        Métrica para ordenar la tabla (ver ``list_binary_metrics`` o
-        ``list_multiclass_metrics`` o ``list_regression_metrics``). Por defecto
-        ``"Recall"`` con dos clases, ``"Balanced Accuracy"`` con más de dos y
-        ``"SMAPE"`` en regresión. Se admiten
-        nombres de scikit-learn como ``"roc_auc"``.
+        Metric used to sort the table (see ``list_binary_metrics``,
+        ``list_multiclass_metrics`` or ``list_regression_metrics``). By default
+        ``"Recall"`` with two classes, ``"Balanced Accuracy"`` with more than two
+        and ``"SMAPE"`` in regression. scikit-learn names such as ``"roc_auc"``
+        are accepted.
     metrics : list of str, optional
-        Métricas que aparecen en la tabla. Por defecto, todas.
+        Metrics shown in the table. All by default.
     seed : int, default 42
-        Semilla de los modelos aleatorios.
+        Seed of the random models.
     class_weight : bool, optional
-        Solo con dos clases: aplicar los pesos de clase (por defecto sí). En
-        clasificación multiclase no se usan pesos: la métrica por defecto,
-        Balanced Accuracy, ya da el mismo peso a todas las clases.
+        Two classes only: apply the class weights (yes by default). In multiclass
+        classification no weights are used: the default metric, Balanced
+        Accuracy, already gives the same weight to every class.
     pos_label : optional
-        Solo con dos clases: etiqueta de la clase positiva (la que miden
-        Recall, Precision...). Por defecto, la clase minoritaria.
+        Two classes only: label of the positive class (the one measured by
+        Recall, Precision...). By default, the minority class.
     preprocessor : transformer, optional
-        Preprocesado que se coloca delante de cada modelo (por ejemplo
-        ``preproces_df(...).pipeline``; se clona sin lo aprendido).
+        Preprocessing placed in front of each model (for example
+        ``preproces_df(...).pipeline``; it is cloned without what it learned).
     task : {"classification", "regression"}, optional
-        Tipo de problema. Por defecto se deduce de ``y``: regresión si es
-        numérica con más de 20 valores distintos; clasificación si es factor,
-        texto, booleana o numérica con pocos valores.
+        Type of problem. By default it is inferred from ``y``: regression if it
+        is numeric with more than 20 distinct values; classification if it is a
+        factor, text, boolean or numeric with few values.
     show : bool
-        Mostrar la tabla (en Jupyter, como tabla HTML).
+        Show the table (in Jupyter, as an HTML table).
     errors : {"ignore", "raise"}
-        ``"ignore"`` salta los modelos que fallan (quedan en ``errors``);
-        ``"raise"`` detiene la ejecución.
+        ``"ignore"`` skips the models that fail (they remain in ``errors``);
+        ``"raise"`` stops execution.
     verbose : bool
-        Imprimir el progreso modelo a modelo.
+        Print the progress model by model.
 
     Returns
     -------
     ModelComparison
-        Con ``table`` (métricas por modelo), ``models`` (pipelines entrenados) y
+        With ``table`` (metrics per model), ``models`` (trained pipelines) and
         ``top(n)``.
     """
     if errors not in ("ignore", "raise"):
@@ -1078,31 +1076,31 @@ def compare_models(
 # =========================================================================== cv_models
 @dataclass
 class CVResult:
-    """Resultado de ``cv_models``.
+    """Result of ``cv_models``.
 
     Attributes
     ----------
     table : pandas.DataFrame
-        Para cada modelo: ``Model``, ``Mean``, ``SD``, ``Lower``, ``Upper``,
-        ``Folds`` y ``Time (s)``, ordenada de mejor a peor.
+        For each model: ``Model``, ``Mean``, ``SD``, ``Lower``, ``Upper``,
+        ``Folds`` and ``Time (s)``, sorted from best to worst.
     folds : pandas.DataFrame
-        Valor de la métrica en cada pliegue (modelos en filas, pliegues en columnas).
+        Value of the metric in each fold (models in rows, folds in columns).
     metric : str
-        Métrica evaluada.
+        Metric evaluated.
     confidence : float
-        Nivel de confianza de los intervalos.
+        Confidence level of the intervals.
     pos_label
-        Etiqueta tratada como clase positiva.
+        Label treated as the positive class.
     class_weights : dict or None
-        Pesos usados ``{etiqueta: peso}``; ``None`` si no se han usado.
+        Weights used ``{label: weight}``; ``None`` if not used.
     weighting : pandas.Series
-        Cómo se ha aplicado el peso en cada modelo.
+        How the weight was applied in each model.
     errors : dict
-        Modelos que han fallado y el mensaje de error.
+        Models that failed and the error message.
     figure : matplotlib.figure.Figure or None
-        Gráfico de intervalos de confianza.
+        Confidence interval plot.
     classes : list
-        Etiquetas originales en el orden de los códigos de clase.
+        Original labels in the order of the class codes.
     """
 
     table: pd.DataFrame
@@ -1118,14 +1116,14 @@ class CVResult:
     task: str = "binary"
 
     def plot(self, ax=None, show_folds: bool = True):
-        """Gráfico ordenado de la métrica con el intervalo de confianza de cada modelo.
+        """Sorted plot of the metric with the confidence interval of each model.
 
         Parameters
         ----------
         ax : matplotlib.axes.Axes, optional
-            Ejes donde dibujar.
+            Axes to draw on.
         show_folds : bool
-            Dibujar también el valor de cada pliegue como puntos claros.
+            Also draw the value of each fold as light points.
 
         Returns
         -------
@@ -1133,7 +1131,7 @@ class CVResult:
         """
         import matplotlib.pyplot as plt
 
-        s = self.table.dropna(subset=["Mean"]).iloc[::-1]  # el mejor arriba
+        s = self.table.dropna(subset=["Mean"]).iloc[::-1]  # best on top
         if ax is None:
             _, ax = plt.subplots(figsize=(8, 0.42 * len(s) + 1.6))
         ypos = np.arange(len(s))
@@ -1188,77 +1186,77 @@ def cv_models(
     errors: str = "ignore",
     verbose: bool = False,
 ) -> CVResult:
-    """Validación cruzada de los modelos para una métrica.
+    """Cross-validation of the models for one metric.
 
-    En clasificación los pliegues son estratificados; en regresión, aleatorios
-    (``KFold`` con barajado). La métrica por defecto es Recall en binaria,
-    Balanced Accuracy en multiclase y SMAPE en regresión.
+    In classification the folds are stratified; in regression, random
+    (``KFold`` with shuffling). The default metric is Recall for binary,
+    Balanced Accuracy for multiclass and SMAPE for regression.
 
-    Cada modelo se entrena ``folds`` veces con sus hiperparámetros por defecto
-    y los mismos pesos de clase que en ``compare_models``, y se evalúa solo la
-    métrica indicada en el pliegue que queda fuera. Si se indica
-    ``preprocessor``, el preprocesado se ajusta dentro de cada pliegue solo con
-    los datos de entrenamiento del pliegue, sin fuga de información.
+    Each model is trained ``folds`` times with its default hyperparameters and
+    the same class weights as in ``compare_models``, and only the given metric
+    is evaluated on the held-out fold. If ``preprocessor`` is given, the
+    preprocessing is fitted within each fold using only the fold's training
+    data, without information leakage.
 
-    Para cada modelo se calcula la media, la desviación típica y el intervalo
-    de confianza ``media ± t(k-1) · SD / sqrt(k)`` con los ``k`` valores de los
-    pliegues, recortado al rango de la métrica.
+    For each model the mean, the standard deviation and the confidence interval
+    ``mean ± t(k-1) · SD / sqrt(k)`` are computed from the ``k`` fold values,
+    clipped to the range of the metric.
 
     Parameters
     ----------
     X : pandas.DataFrame
-        Predictoras de entrenamiento sin preprocesar (con ``preprocessor``) o ya
-        preprocesadas.
+        Training predictors, unpreprocessed (with ``preprocessor``) or already
+        preprocessed.
     y : array-like
-        Respuesta con dos o más niveles.
+        Response with two or more levels.
     models : list or ModelComparison, optional
-        Modelos a evaluar: una lista de identificadores del catálogo y/o de
-        modelos ya configurados (``TrainedModel`` de ``model_train`` o
-        ``model_ensemble``, que conservan su propio preprocesado y
-        hiperparámetros), o el resultado de ``compare_models`` (se usan sus
-        modelos). Por defecto, todos los del catálogo.
+        Models to evaluate: a list of catalogue identifiers and/or already
+        configured models (``TrainedModel`` from ``model_train`` or
+        ``model_ensemble``, which keep their own preprocessing and
+        hyperparameters), or the result of ``compare_models`` (its models are
+        used). All catalogue models by default.
     metric : str
-        Métrica a evaluar (ver ``list_binary_metrics`` o
-        ``list_multiclass_metrics`` o ``list_regression_metrics``). Por defecto
-        ``"Recall"`` con dos clases, ``"Balanced Accuracy"`` con más de dos y
-        ``"SMAPE"`` en regresión.
+        Metric to evaluate (see ``list_binary_metrics``,
+        ``list_multiclass_metrics`` or ``list_regression_metrics``). By default
+        ``"Recall"`` with two classes, ``"Balanced Accuracy"`` with more than two
+        and ``"SMAPE"`` in regression.
     folds : int
-        Número de pliegues (10 por defecto).
+        Number of folds (10 by default).
     seed : int, default 42
-        Semilla de los pliegues y de los modelos aleatorios.
+        Seed of the folds and of the random models.
     preprocessor : transformer, optional
-        Preprocesado que se ajusta dentro de cada pliegue, por ejemplo
-        ``preproces_df(...).pipeline`` (se clona sin lo aprendido).
+        Preprocessing fitted within each fold, for example
+        ``preproces_df(...).pipeline`` (it is cloned without what it learned).
     class_weight : bool, optional
-        Solo con dos clases: aplicar los pesos de clase (por defecto sí). En
-        clasificación multiclase no se usan pesos: la métrica por defecto,
-        Balanced Accuracy, ya da el mismo peso a todas las clases.
+        Two classes only: apply the class weights (yes by default). In multiclass
+        classification no weights are used: the default metric, Balanced
+        Accuracy, already gives the same weight to every class.
     pos_label : optional
-        Solo con dos clases: etiqueta de la clase positiva. Por defecto, la
-        minoritaria.
+        Two classes only: label of the positive class. By default, the minority
+        class.
     confidence : float
-        Nivel de confianza de los intervalos (0.95 por defecto).
+        Confidence level of the intervals (0.95 by default).
     task : {"classification", "regression"}, optional
-        Tipo de problema. Por defecto se deduce de ``y``: regresión si es
-        numérica con más de 20 valores distintos; clasificación si es factor,
-        texto, booleana o numérica con pocos valores.
+        Type of problem. By default it is inferred from ``y``: regression if it
+        is numeric with more than 20 distinct values; classification if it is a
+        factor, text, boolean or numeric with few values.
     plot : bool
-        Crear el gráfico de intervalos de confianza.
+        Create the confidence interval plot.
     show : bool
-        Mostrar la tabla y el gráfico.
+        Show the table and the plot.
     n_jobs : int, optional
-        Pliegues que se entrenan en paralelo (``-1`` = todos los núcleos).
+        Folds trained in parallel (``-1`` = all cores).
     errors : {"ignore", "raise"}
-        ``"ignore"`` salta los modelos que fallan (quedan en ``errors``);
-        ``"raise"`` detiene la ejecución.
+        ``"ignore"`` skips the models that fail (they remain in ``errors``);
+        ``"raise"`` stops execution.
     verbose : bool
-        Imprimir el progreso modelo a modelo.
+        Print the progress model by model.
 
     Returns
     -------
     CVResult
-        Con ``table`` (media, SD e intervalo por modelo), ``folds`` (valor de
-        cada pliegue), ``figure`` y ``plot()``.
+        With ``table`` (mean, SD and interval per model), ``folds`` (value in
+        each fold), ``figure`` and ``plot()``.
     """
     from joblib import Parallel, delayed
 
@@ -1275,7 +1273,7 @@ def cv_models(
                    class_weight, folds)
     X, y01 = ctx.X, ctx.y
     registry = ctx.models()
-    # Modelos ya configurados (TrainedModel de model_train o model_ensemble).
+    # Already configured models (TrainedModel from model_train or model_ensemble).
     objects = {}
     if isinstance(models, (list, tuple)):
         plain = []
@@ -1290,7 +1288,7 @@ def cv_models(
                 plain.append(m)
         catalog_ids = [i for i in plain if i not in objects]
         if catalog_ids:
-            _model_ids(catalog_ids, None, registry)  # comprueba que existen
+            _model_ids(catalog_ids, None, registry)  # check that they exist
         ids = list(dict.fromkeys(plain))
     else:
         ids = _model_ids(models, None, registry)

@@ -1,21 +1,21 @@
-"""Selección de predictoras por eliminación recursiva (RFE).
+"""Predictor selection by recursive feature elimination (RFE).
 
-``variable_selection`` parte de un modelo entrenado con ``model_train`` (o
-del modelo optimizado de ``optimize_model``) y elimina, una a una, la
-predictora menos importante para el modelo, volviendo a entrenarlo cada vez.
-La importancia de cada predictora sale del propio modelo:
+``variable_selection`` starts from a model trained with ``model_train`` (or the
+optimised model from ``optimize_model``) and removes, one by one, the predictor
+least important to the model, retraining it each time. The importance of each
+predictor comes from the model itself:
 
-* valor absoluto de los coeficientes (``coef_``) en los modelos lineales;
-* importancia de las variables (``feature_importances_``) en los árboles y
-  sus combinaciones (bosques, *boosting*).
+* absolute value of the coefficients (``coef_``) in linear models;
+* feature importances (``feature_importances_``) in trees and their ensembles
+  (forests, *boosting*).
 
-Por eso el método solo está disponible en los modelos que dan una de las dos
-cosas (``list_selection_models``). No se aplica a combinaciones de varios
-modelos (votación o *stacking*).
+That is why the method is only available for models that provide one of the two
+(``list_selection_models``). It does not apply to combinations of several models
+(voting or *stacking*).
 
-La eliminación trabaja con las predictoras **originales**: cuando el modelo
-lleva el preprocesado dentro, la importancia de un factor es la suma de la de
-sus columnas *dummy*, y el factor entra o sale entero.
+The elimination works with the **original** predictors: when the model carries
+the preprocessing inside, the importance of a factor is the sum of that of its
+*dummy* columns, and the factor enters or leaves as a whole.
 """
 
 from __future__ import annotations
@@ -47,10 +47,10 @@ _ENSEMBLES = ("voting", "stacking")
 
 # =========================================================================== utilidades
 class _SelectColumns(TransformerMixin, BaseEstimator):
-    """Primer paso del modelo con predictoras seleccionadas: se queda con esas columnas.
+    """First step of the model with selected predictors: keeps those columns.
 
-    Así el modelo admite el conjunto de datos completo (con todas las
-    predictoras) y usa solo las seleccionadas.
+    In this way the model accepts the full data set (with all the predictors)
+    and uses only the selected ones.
     """
 
     def __init__(self, columns=None):
@@ -74,14 +74,14 @@ class _SelectColumns(TransformerMixin, BaseEstimator):
 
 
 def _importance_kind(est) -> str | None:
-    """Qué importancia da un estimador ya entrenado (None si ninguna)."""
-    for obj in (est, getattr(est, "estimator_", None)):  # RANSAC guarda el modelo en estimator_
+    """Which importance a trained estimator provides (None if none)."""
+    for obj in (est, getattr(est, "estimator_", None)):  # RANSAC stores the model in estimator_
         if obj is None:
             continue
         try:
             if getattr(obj, "feature_importances_", None) is not None:
                 return "feature_importances_"
-        except Exception:  # noqa: BLE001 - algunos modelos lanzan error en vez de no tener el atributo
+        except Exception:  # noqa: BLE001 - some models raise an error instead of lacking the attribute
             pass
         try:
             if getattr(obj, "coef_", None) is not None:
@@ -109,11 +109,11 @@ def _raw_importance(est) -> np.ndarray:
     if hasattr(coef, "toarray"):
         coef = coef.toarray()
     coef = np.abs(np.atleast_2d(coef))
-    return coef.sum(axis=0)  # multiclase: suma sobre las clases
+    return coef.sum(axis=0)  # multiclass: sum over the classes
 
 
 def _transformed_names(pipe: Pipeline, X: pd.DataFrame, n_out: int) -> list[str]:
-    """Nombres de las columnas que recibe el modelo."""
+    """Names of the columns received by the model."""
     steps = pipe[:-1]
     if len(steps) == 0:
         return list(X.columns)
@@ -132,7 +132,7 @@ def _transformed_names(pipe: Pipeline, X: pd.DataFrame, n_out: int) -> list[str]
 
 
 def _group(names: list[str], variables: list[str]) -> np.ndarray:
-    """Para cada columna preprocesada, la posición de su predictora original."""
+    """For each preprocessed column, the position of its original predictor."""
     order = sorted(range(len(variables)), key=lambda i: -len(str(variables[i])))
     idx = []
     for n in names:
@@ -158,7 +158,7 @@ def _variable_importance(pipe: Pipeline, X: pd.DataFrame, variables: list[str]) 
 
 
 def _subset_preprocessor(prep, keep: list[str]):
-    """Copia sin entrenar del preprocesado que solo usa las columnas ``keep``."""
+    """Untrained copy of the preprocessing that only uses the ``keep`` columns."""
     prep = clone(prep)
     keep_set = set(keep)
 
@@ -199,7 +199,7 @@ def _subset_pipeline(base: Pipeline, keep: list[str]) -> Pipeline:
 
 
 def _eliminate(base, X, y, sw, variables, min_features, test=None, ctx=None, metric=None):
-    """Eliminación recursiva. Devuelve el orden de eliminación y, si hay ``test``, la métrica por tamaño."""
+    """Recursive elimination. Returns the elimination order and, if there is ``test``, the metric by size."""
     current = list(variables)
     removed, scores = [], {}
     while True:
@@ -210,7 +210,7 @@ def _eliminate(base, X, y, sw, variables, min_features, test=None, ctx=None, met
         if len(current) <= min_features:
             break
         imp = _variable_importance(pipe, X[current], current)
-        worst = int(np.flatnonzero(imp == imp.min())[-1])  # empate: la última
+        worst = int(np.flatnonzero(imp == imp.min())[-1])  # tie: the last one
         removed.append(current.pop(worst))
     return removed, current, scores
 
@@ -230,29 +230,29 @@ def _cv_subset(base, X, y, sw, keep, tr, te, ctx, metric):
         return ctx.score(pipe, X.iloc[te], y[te], [metric])[metric]
 
 
-# =========================================================================== catálogo
+# =========================================================================== catalogue
 _SUPPORT_CACHE: dict[str, pd.DataFrame] = {}
 
 
 def list_selection_models(task: str = "classification") -> pd.DataFrame:
-    """Modelos del catálogo en los que se puede usar ``variable_selection`` (RFE).
+    """Catalogue models that ``variable_selection`` (RFE) can be used with.
 
-    El método necesita que el modelo dé una importancia de cada predictora:
-    los coeficientes (modelos lineales) o la importancia de las variables
-    (árboles, bosques y *boosting*). Los modelos que no dan ninguna de las dos
-    (vecinos más próximos, SVM con núcleo radial, QDA, Naive Bayes, *boosting*
-    por histogramas...) no admiten la selección por RFE.
+    The method needs the model to provide an importance for each predictor:
+    the coefficients (linear models) or the feature importances (trees,
+    forests and *boosting*). Models that provide neither (nearest neighbours,
+    SVM with radial kernel, QDA, Naive Bayes, histogram-based *boosting*...)
+    do not support RFE selection.
 
     Parameters
     ----------
     task : {"classification", "regression"}
-        Tipo de problema.
+        Type of problem.
 
     Returns
     -------
     pandas.DataFrame
-        Una fila por modelo con ``Model``, ``RFE`` (Yes/No) e ``Importance``
-        (qué medida de importancia se usa).
+        One row per model with ``Model``, ``RFE`` (Yes/No) and ``Importance``
+        (which importance measure is used).
     """
     if task not in ("classification", "regression"):
         raise ValueError("task must be 'classification' or 'regression'.")
@@ -290,39 +290,39 @@ def list_selection_models(task: str = "classification") -> pd.DataFrame:
 # =========================================================================== resultado
 @dataclass
 class SelectionResult:
-    """Resultado de ``variable_selection``.
+    """Result of ``variable_selection``.
 
     Attributes
     ----------
     selected : list of str
-        Predictoras seleccionadas, de más a menos relevante.
+        Selected predictors, from most to least relevant.
     model : TrainedModel
-        Modelo entrenado con toda la muestra de entrenamiento y solo las
-        predictoras seleccionadas. Admite el conjunto de datos completo (se
-        queda con las seleccionadas), así que sirve directamente en
-        ``predict_model``, ``evaluate_predict``, ``cv_models`` y ``optimize_model``.
+        Model trained on the whole training sample with only the selected
+        predictors. It accepts the full data set (it keeps the selected ones),
+        so it can be used directly in ``predict_model``, ``evaluate_predict``,
+        ``cv_models`` and ``optimize_model``.
     table : pandas.DataFrame
-        Evolución de la métrica al ir incluyendo las predictoras por orden de
-        relevancia: ``Predictor`` (la que se añade), ``N`` (número de
-        predictoras), ``Mean``, ``SD``, ``Lower``, ``Upper`` y ``Selected``.
+        Evolution of the metric as the predictors are added in order of
+        relevance: ``Predictor`` (the one added), ``N`` (number of predictors),
+        ``Mean``, ``SD``, ``Lower``, ``Upper`` and ``Selected``.
     comparison : pandas.DataFrame
-        Métrica por validación cruzada (mismos pliegues) del modelo con todas
-        las predictoras y con las seleccionadas.
+        Cross-validation metric (same folds) of the model with all the
+        predictors and with the selected ones.
     metrics : pandas.DataFrame
-        Todas las métricas sobre la muestra de entrenamiento de los dos modelos.
+        All the metrics on the training sample for both models.
     ranking : pandas.Series
-        Posición de cada predictora (1 = la más relevante, la última en eliminarse).
+        Position of each predictor (1 = the most relevant, the last to be removed).
     importance : pandas.Series
-        Importancia de cada predictora en el modelo con todas ellas
-        (normalizada para que sume 1).
+        Importance of each predictor in the model with all of them
+        (normalised to sum to 1).
     folds : pandas.DataFrame
-        Valor de la métrica en cada pliegue para cada número de predictoras.
+        Value of the metric in each fold for each number of predictors.
     metric : str
-        Métrica usada.
+        Metric used.
     rule : str
-        Regla de elección del número de predictoras.
+        Rule for choosing the number of predictors.
     importance_type : str
-        Medida de importancia del modelo.
+        Importance measure of the model.
     """
 
     selected: list
@@ -342,20 +342,20 @@ class SelectionResult:
 
     @property
     def n_selected(self) -> int:
-        """Número de predictoras seleccionadas."""
+        """Number of selected predictors."""
         return len(self.selected)
 
     def plot(self, ax=None):
-        """Evolución de la métrica al ir añadiendo las predictoras por orden de relevancia.
+        """Evolution of the metric as the predictors are added in order of relevance.
 
-        Cada punto es la media por validación cruzada con su intervalo de
-        confianza; la banda marca el intervalo del modelo con todas las
-        predictoras y la línea vertical, el número de predictoras elegido.
+        Each point is the cross-validation mean with its confidence interval;
+        the band marks the interval of the model with all the predictors and
+        the vertical line, the chosen number of predictors.
 
         Parameters
         ----------
         ax : matplotlib.axes.Axes, optional
-            Ejes donde dibujar.
+            Axes to draw on.
 
         Returns
         -------
@@ -407,65 +407,65 @@ def variable_selection(
     n_jobs: int | None = None,
     show: bool = True,
 ) -> SelectionResult:
-    """Selecciona las predictoras por eliminación recursiva (RFE) con validación cruzada.
+    """Select predictors by recursive feature elimination (RFE) with cross-validation.
 
-    Con un modelo simple (``model_train``) u optimizado (``optimize_model``),
-    nunca con una combinación de modelos, y siempre con la muestra de
-    entrenamiento:
+    With a simple (``model_train``) or optimised (``optimize_model``) model,
+    never with a combination of models, and always with the training sample:
 
-    1. En cada pliegue de la validación cruzada se entrena el modelo con todas
-       las predictoras, se elimina la menos importante, se vuelve a entrenar y
-       así hasta quedarse con ``min_features``; cada modelo se evalúa con la
-       parte del pliegue que se ha dejado fuera.
-    2. La media de la métrica en los pliegues para cada número de predictoras
-       decide cuántas se seleccionan (``rule``).
-    3. La misma eliminación con toda la muestra de entrenamiento da el orden de
-       relevancia de las predictoras: se seleccionan las más relevantes.
-    4. Se comparan, con los mismos pliegues, el modelo con todas las predictoras
-       y el modelo con las seleccionadas, y se entrena este último con toda la
-       muestra.
+    1. In each cross-validation fold the model is trained with all the
+       predictors, the least important one is removed, the model is retrained,
+       and so on down to ``min_features``; each model is evaluated on the
+       held-out part of the fold.
+    2. The mean of the metric over the folds for each number of predictors
+       decides how many are selected (``rule``).
+    3. The same elimination with the whole training sample gives the order of
+       relevance of the predictors: the most relevant ones are selected.
+    4. The model with all the predictors and the model with the selected ones
+       are compared on the same folds, and the latter is trained on the whole
+       sample.
 
-    La importancia de cada predictora es el valor absoluto de sus coeficientes
-    o su importancia en el modelo (ver ``list_selection_models``); en un factor
-    con varias columnas *dummy* se suman, y el factor entra o sale entero.
+    The importance of each predictor is the absolute value of its coefficients
+    or its importance in the model (see ``list_selection_models``); for a factor
+    with several *dummy* columns they are summed, and the factor enters or leaves
+    as a whole.
 
     Parameters
     ----------
     model : TrainedModel or OptimizationResult
-        Modelo de ``model_train`` o resultado de ``optimize_model`` (se usa el
-        modelo optimizado). Debe dar coeficientes o importancias.
+        Model from ``model_train`` or result of ``optimize_model`` (the optimised
+        model is used). It must provide coefficients or importances.
     X : pandas.DataFrame
-        Predictoras de entrenamiento con las que se entrenó el modelo (sin
-        preprocesar si el modelo lleva su propio preprocesado).
+        Training predictors the model was trained with (unpreprocessed if the
+        model carries its own preprocessing).
     y : array-like
-        Respuesta de entrenamiento.
+        Training response.
     metric : str, optional
-        Métrica que decide el número de predictoras. Por defecto Recall en
-        binaria, Balanced Accuracy en multiclase y SMAPE en regresión.
+        Metric that decides the number of predictors. By default Recall for
+        binary, Balanced Accuracy for multiclass and SMAPE for regression.
     rule : {"best", "one_se"}
-        ``"best"``: el número de predictoras con la mejor media.
-        ``"one_se"``: el menor número cuya media está a menos de un error
-        estándar de la mejor (un modelo más sencillo, casi igual de bueno).
+        ``"best"``: the number of predictors with the best mean.
+        ``"one_se"``: the smallest number whose mean is within one standard
+        error of the best (a simpler model, almost as good).
     min_features : int
-        Número mínimo de predictoras.
+        Minimum number of predictors.
     folds : int
-        Pliegues de la validación cruzada.
+        Cross-validation folds.
     seed : int, optional
-        Semilla de los pliegues. Por defecto, la del modelo (42 si no tenía).
+        Seed of the folds. By default, the model's seed (42 if it had none).
     confidence : float
-        Nivel de los intervalos de confianza.
+        Level of the confidence intervals.
     n_jobs : int, optional
-        Procesos en paralelo (``-1`` = todos los núcleos).
+        Parallel processes (``-1`` = all cores).
     show : bool
-        Mostrar las tablas y el gráfico.
+        Show the tables and the plot.
 
     Returns
     -------
     SelectionResult
-        Con ``selected`` (predictoras seleccionadas), ``model`` (modelo entrenado
-        con ellas), ``table`` (evolución de la métrica), ``comparison`` y
-        ``metrics`` (todas las predictoras frente a las seleccionadas),
-        ``ranking``, ``importance`` y ``plot()``.
+        With ``selected`` (selected predictors), ``model`` (model trained with
+        them), ``table`` (evolution of the metric), ``comparison`` and
+        ``metrics`` (all predictors vs. the selected ones), ``ranking``,
+        ``importance`` and ``plot()``.
     """
     from .tuning import OptimizationResult
 
@@ -496,7 +496,7 @@ def variable_selection(
 
     if not isinstance(X, pd.DataFrame):
         raise ValueError("X must be a DataFrame with the predictor names.")
-    # predictoras: las que usó el modelo (si ya era un modelo con selección, las de partida)
+    # predictors: those used by the model (if it already was a model with selection, the starting ones)
     base = model.unfitted()
     if "select" in base.named_steps:
         variables = list(base.named_steps["select"].columns)
@@ -528,7 +528,7 @@ def variable_selection(
     from joblib import Parallel, delayed
 
     start = time.perf_counter()
-    # 1. eliminación recursiva dentro de cada pliegue
+    # 1. recursive elimination within each fold
     paths = Parallel(n_jobs=n_jobs)(
         delayed(_fold_path)(base, Xc, yc, sw, variables, min_features, tr, te, ctx, metric)
         for tr, te in splits)
@@ -542,7 +542,7 @@ def variable_selection(
     if spec.bounds is not None:
         lower, upper = lower.clip(*spec.bounds), upper.clip(*spec.bounds)
 
-    # 2. número de predictoras
+    # 2. number of predictors
     if mean.isna().all():
         raise RuntimeError(f"Could not compute {metric} with this model.")
     best_n = int(mean.idxmax() if greater else mean.idxmin())
@@ -553,26 +553,26 @@ def variable_selection(
     else:
         n_sel = best_n
 
-    # 3. orden de relevancia con toda la muestra
+    # 3. relevance order with the whole sample
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         removed, last, _ = _eliminate(base, Xc, yc, sw, variables, min_features)
         full_pipe = _fit(_subset_pipeline(base, variables), Xc, yc, sw)
         imp_all = _variable_importance(full_pipe, Xc[variables], variables)
-    if len(last) > 1:  # las que quedan al final, ordenadas por su importancia
+    if len(last) > 1:  # those remaining at the end, ordered by importance
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             p_last = _fit(_subset_pipeline(base, last), Xc, yc, sw)
             imp_last = _variable_importance(p_last, Xc[last], last)
         last = [last[i] for i in np.argsort(-imp_last, kind="stable")]
-    order = last + removed[::-1]  # de más a menos relevante
+    order = last + removed[::-1]  # from most to least relevant
     selected = order[:n_sel]
     ranking = pd.Series(range(1, len(order) + 1), index=pd.Index(order, name="Predictor"), name="Rank")
     total = imp_all.sum()
     importance = pd.Series(imp_all / total if total > 0 else imp_all, index=pd.Index(variables, name="Predictor"),
                            name="Importance").loc[order].round(4)
 
-    # tabla: predictoras añadidas por orden de relevancia
+    # table: predictors added in order of relevance
     rows = []
     for n in sizes:
         added = order[n - 1] if n > min_features else ", ".join(map(str, order[:min_features]))
@@ -581,7 +581,7 @@ def variable_selection(
     table = pd.DataFrame(rows, index=pd.Index(range(1, len(rows) + 1), name="Step")).round(4)
     path_time = time.perf_counter() - start
 
-    # 4. comparación con los mismos pliegues y modelo final
+    # 4. comparison with the same folds and final model
     vals, times = {}, {}
     for key, keep in (("all", variables), ("selected", selected)):
         t0 = time.perf_counter()

@@ -1,7 +1,7 @@
-"""Regenera datos/catalogo.json a partir de los ficheros de datos/.
+"""Regenerate datos/catalogo.json from the files in datos/.
 
-Conserva los campos editados a mano (tarea, descripcion, fuente, licencia, url)
-y recalcula tamano y sha256. Uso: python herramientas/actualizar_catalogo.py
+Keeps the hand-edited fields (tarea, descripcion, fuente, licencia, url)
+and recomputes size and sha256. Usage: python herramientas/actualizar_catalogo.py
 """
 import hashlib
 import json
@@ -45,7 +45,7 @@ def main():
         conjuntos.append(d)
     CATALOGO.write_text(json.dumps({"version": 1, "conjuntos": conjuntos},
                                    ensure_ascii=False, indent=2) + "\n", "utf-8")
-    print(f"{len(conjuntos)} conjuntos en {CATALOGO.name}")
+    print(f"{len(conjuntos)} data sets in {CATALOGO.name}")
 
 
 if __name__ == "__main__":

@@ -1,20 +1,19 @@
-"""Optimización de hiperparámetros de un modelo entrenado.
+"""Hyperparameter optimisation of a trained model.
 
-``optimize_model`` toma un modelo de ``model_train`` (o ``model_ensemble``), busca
-los hiperparámetros que mejoran la métrica elegida por validación cruzada con
-la misma muestra de entrenamiento y devuelve una tabla que compara el modelo
-sin optimizar con el optimizado, los hiperparámetros encontrados y el modelo
-optimizado ya entrenado.
+``optimize_model`` takes a model from ``model_train`` (or ``model_ensemble``), searches
+for the hyperparameters that improve the chosen metric by cross-validation with
+the same training sample and returns a table comparing the untuned model with the
+optimised one, the hyperparameters found and the optimised model already trained.
 
-Métodos de búsqueda (``method=``):
+Search methods (``method=``):
 
-* ``"random"``: búsqueda aleatoria (``RandomizedSearchCV``), ``n_iter``
-  combinaciones al azar del espacio. Método por defecto.
-* ``"halving"``: búsqueda aleatoria por mitades sucesivas
-  (``HalvingRandomSearchCV``). Muchas combinaciones con pocos datos y solo las
-  mejores con todos.
-* ``"bayes"``: optimización bayesiana con Optuna (muestreador TPE): cada
-  combinación se elige a partir de los resultados de las anteriores. Requiere
+* ``"random"``: random search (``RandomizedSearchCV``), ``n_iter`` random
+  combinations from the space. Default method.
+* ``"halving"``: random search by successive halving
+  (``HalvingRandomSearchCV``). Many combinations with little data and only the
+  best ones with all of it.
+* ``"bayes"``: Bayesian optimisation with Optuna (TPE sampler): each
+  combination is chosen from the results of the previous ones. Requires
   ``pip install ml4legos[tuning]``.
 """
 
@@ -49,10 +48,10 @@ SEARCH_METHODS = {
 
 LOG = "log"
 
-# Espacios por defecto. Formato de cada hiperparámetro:
-#   (mín, máx)          intervalo uniforme (entero si los dos extremos son enteros)
-#   (mín, máx, "log")   intervalo en escala logarítmica
-#   [v1, v2, ...]       valores concretos (categórico)
+# Default spaces. Format of each hyperparameter:
+#   (min, max)          uniform interval (integer if both ends are integers)
+#   (min, max, "log")   interval on a logarithmic scale
+#   [v1, v2, ...]       specific values (categorical)
 _TREE = {"max_depth": (2, 20), "min_samples_leaf": (1, 50)}
 _FOREST = {"n_estimators": (100, 500), "max_depth": (3, 30), "min_samples_leaf": (1, 20),
            "max_features": ["sqrt", "log2", 0.3, 0.5, 0.7]}
@@ -117,20 +116,20 @@ def _group(task: str) -> str:
 
 
 def search_space(model_id: str, task: str = "classification") -> dict:
-    """Espacio de búsqueda por defecto de un modelo del catálogo.
+    """Default search space of a catalogue model.
 
     Parameters
     ----------
     model_id : str
-        Identificador del modelo (por ejemplo ``"rf"``).
+        Model identifier (for example ``"rf"``).
     task : {"classification", "binary", "multiclass", "regression"}
-        Tipo de problema.
+        Type of problem.
 
     Returns
     -------
     dict
-        Hiperparámetro -> ``(mín, máx)``, ``(mín, máx, "log")`` o lista de valores.
-        Se puede copiar, modificar y pasar a ``optimize_model(params=...)``.
+        Hyperparameter -> ``(min, max)``, ``(min, max, "log")`` or list of values.
+        It can be copied, modified and passed to ``optimize_model(params=...)``.
     """
     spaces = _SPACES[_group(task)]
     if model_id not in spaces:
@@ -142,18 +141,18 @@ def search_space(model_id: str, task: str = "classification") -> dict:
 
 
 def list_search_spaces(task: str = "classification") -> pd.DataFrame:
-    """Tabla con los espacios de búsqueda por defecto del catálogo.
+    """Table with the default search spaces of the catalogue.
 
     Parameters
     ----------
     task : {"classification", "regression"}
-        Tipo de problema.
+        Type of problem.
 
     Returns
     -------
     pandas.DataFrame
-        Una fila por modelo e hiperparámetro: tipo, intervalo (o lista de
-        valores) que recorre la búsqueda y escala.
+        One row per model and hyperparameter: type, interval (or list of
+        values) explored by the search, and scale.
     """
     rows = []
     for mid, space in _SPACES[_group(task)].items():
@@ -167,7 +166,7 @@ def list_search_spaces(task: str = "classification") -> pd.DataFrame:
 
 # =========================================================================== espacios
 def _parse(name, spec):
-    """Devuelve (tipo, mín, máx, log, valores) de un hiperparámetro."""
+    """Return (type, min, max, log, values) of a hyperparameter."""
     if isinstance(spec, list):
         if not spec:
             raise ValueError(f"{name}: the list of values is empty.")
@@ -213,35 +212,35 @@ def _suggest(trial, name, spec):
 # =========================================================================== resultado
 @dataclass
 class OptimizationResult:
-    """Resultado de ``optimize_model``.
+    """Result of ``optimize_model``.
 
     Attributes
     ----------
     table : pandas.DataFrame
-        Comparación por validación cruzada del modelo sin optimizar y el
-        optimizado: media, SD e intervalo de confianza de la métrica.
+        Cross-validation comparison of the untuned and the optimised model:
+        mean, SD and confidence interval of the metric.
     params : dict
-        Hiperparámetros óptimos (nombres de scikit-learn, sin prefijo). Se pueden
-        pasar a ``model_train(..., params=params)`` para entrenar el modelo optimizado.
+        Optimal hyperparameters (scikit-learn names, without prefix). They can be
+        passed to ``model_train(..., params=params)`` to train the optimised model.
     hyperparameters : pandas.DataFrame
-        Valor de cada hiperparámetro optimizado en el modelo de partida y en el óptimo.
+        Value of each optimised hyperparameter in the starting model and in the optimum.
     model : TrainedModel
-        Modelo optimizado, entrenado con toda la muestra de entrenamiento.
+        Optimised model, trained on the whole training sample.
     base : TrainedModel
-        Modelo de partida.
+        Starting model.
     search : pandas.DataFrame
-        Combinaciones probadas, en el orden de la búsqueda, con su media de la
-        métrica por validación cruzada (ordenadas de mejor a peor en ``search_table()``).
+        Combinations tried, in search order, with their cross-validation mean
+        of the metric (sorted from best to worst in ``search_table()``).
     metric : str
-        Métrica optimizada.
+        Optimised metric.
     method : str
-        Método de búsqueda.
+        Search method.
     folds : pandas.DataFrame
-        Valor de la métrica en cada pliegue para los dos modelos.
+        Value of the metric in each fold for both models.
     improved : bool
-        Si el modelo optimizado mejora la media del modelo de partida.
+        Whether the optimised model improves the mean of the starting model.
     search_time : float
-        Segundos que ha durado la búsqueda.
+        Duration of the search in seconds.
     """
 
     table: pd.DataFrame
@@ -259,21 +258,21 @@ class OptimizationResult:
     confidence: float = 0.95
 
     def search_table(self, n: int | None = None) -> pd.DataFrame:
-        """Tabla de las combinaciones probadas, de la mejor a la peor.
+        """Table of the combinations tried, from best to worst.
 
         Parameters
         ----------
         n : int, optional
-            Número de filas (las ``n`` mejores). Por defecto, todas.
+            Number of rows (the ``n`` best). All by default.
 
         Returns
         -------
         pandas.DataFrame
-            Una fila por combinación con el modelo, la media y la SD de la métrica
-            en la validación cruzada y los valores de los hiperparámetros. Está
-            ordenada de mejor a peor (de mayor a menor si la métrica es mejor cuanto
-            mayor, como Recall; de menor a mayor si es un error, como SMAPE). En la
-            búsqueda por mitades, primero las combinaciones evaluadas con más datos.
+            One row per combination with the model, the mean and SD of the metric
+            in cross-validation and the hyperparameter values. Sorted from best
+            to worst (largest to smallest if higher is better, like Recall;
+            smallest to largest if it is an error, like SMAPE). In successive
+            halving, the combinations evaluated with more data come first.
         """
         return _search_table(self.search, self.base.name, self.metric, self.greater_is_better, n)
 
@@ -308,60 +307,59 @@ def optimize_model(
     show: bool = True,
     show_top: int = 10,
 ) -> OptimizationResult:
-    """Optimiza los hiperparámetros de un modelo entrenado por validación cruzada.
+    """Optimise the hyperparameters of a trained model by cross-validation.
 
-    La búsqueda usa los mismos datos con los que se entrenó el modelo (``X``,
-    ``y``), el mismo preprocesado, los mismos pesos de clase y los mismos
-    pliegues para todas las combinaciones. Al final se evalúan el modelo de
-    partida y el optimizado con esos pliegues y se entrena el optimizado con
-    toda la muestra.
+    The search uses the same data the model was trained with (``X``, ``y``), the
+    same preprocessing, the same class weights and the same folds for every
+    combination. At the end the starting and the optimised model are evaluated
+    on those folds and the optimised one is trained on the whole sample.
 
     Parameters
     ----------
     model : TrainedModel
-        Modelo de ``model_train`` (o ``model_ensemble``, indicando ``params``).
+        Model from ``model_train`` (or ``model_ensemble``, giving ``params``).
     X : pandas.DataFrame
-        Predictoras con las que se entrenó el modelo (sin preprocesar si el
-        modelo lleva su propio preprocesado).
+        Predictors the model was trained with (unpreprocessed if the model
+        carries its own preprocessing).
     y : array-like
-        Respuesta de entrenamiento.
+        Training response.
     method : {"random", "halving", "bayes"}
-        Método de búsqueda (``SEARCH_METHODS``). ``"random"`` por defecto.
+        Search method (``SEARCH_METHODS``). ``"random"`` by default.
     metric : str, optional
-        Métrica que se optimiza. Por defecto, la de ``cv_models``: Recall en
-        binaria, Balanced Accuracy en multiclase y SMAPE en regresión.
+        Metric to optimise. By default, that of ``cv_models``: Recall for
+        binary, Balanced Accuracy for multiclass and SMAPE for regression.
     params : dict, optional
-        Espacio de búsqueda: hiperparámetro -> ``(mín, máx)``,
-        ``(mín, máx, "log")`` o lista de valores (con ``method="random"`` también
-        distribuciones de ``scipy.stats``). Los nombres son los de scikit-learn,
-        sin prefijo. Por defecto, ``search_space(model.id)``.
+        Search space: hyperparameter -> ``(min, max)``, ``(min, max, "log")``
+        or list of values (with ``method="random"`` also ``scipy.stats``
+        distributions). Names are scikit-learn's, without prefix. By default,
+        ``search_space(model.id)``.
     n_iter : int
-        Combinaciones que se prueban con ``"random"`` y ``"bayes"`` (y candidatos
-        iniciales con ``"halving"``).
+        Combinations tried with ``"random"`` and ``"bayes"`` (and initial
+        candidates with ``"halving"``).
     folds : int
-        Pliegues de la validación cruzada (10 por defecto, como ``cv_models``).
+        Cross-validation folds (10 by default, like ``cv_models``).
     seed : int, optional
-        Semilla de los pliegues, de la búsqueda (aleatoria, por mitades y
-        bayesiana) y del modelo si no tenía. Por defecto, la del modelo (42 si
-        no tenía), para que los resultados sean reproducibles.
+        Seed of the folds, of the search (random, halving and Bayesian) and of
+        the model if it had none. By default, the model's seed (42 if it had
+        none), so that results are reproducible.
     confidence : float
-        Nivel de los intervalos de confianza.
+        Level of the confidence intervals.
     n_jobs : int, optional
-        Procesos en paralelo (``-1`` = todos los núcleos).
+        Parallel processes (``-1`` = all cores).
     timeout : float, optional
-        Solo ``"bayes"``: tiempo máximo de búsqueda en segundos.
+        ``"bayes"`` only: maximum search time in seconds.
     show : bool
-        Mostrar las tablas.
+        Show the tables.
     show_top : int
-        Combinaciones que se muestran en la tabla de la búsqueda (las mejores).
+        Combinations shown in the search table (the best ones).
 
     Returns
     -------
     OptimizationResult
-        Con ``table`` (comparación), ``params`` (hiperparámetros óptimos),
-        ``hyperparameters`` (antes y después), ``model`` (modelo optimizado
-        entrenado), ``search`` (combinaciones probadas) y ``search_table()``
-        (combinaciones ordenadas de mejor a peor).
+        With ``table`` (comparison), ``params`` (optimal hyperparameters),
+        ``hyperparameters`` (before and after), ``model`` (trained optimised
+        model), ``search`` (combinations tried) and ``search_table()``
+        (combinations sorted from best to worst).
     """
     if not isinstance(model, TrainedModel):
         raise ValueError("model must be the result of model_train or model_ensemble.")
@@ -379,7 +377,7 @@ def optimize_model(
     if not params:
         raise ValueError("params is empty.")
     pipe0 = model.unfitted()
-    # semilla fija en el propio modelo (y en los de una combinación) para que sea reproducible
+    # fixed seed in the model itself (and in those of a combination) for reproducibility
     for key, val in pipe0.named_steps["model"].get_params(deep=True).items():
         if key.split("__")[-1] in ("random_state", "random_seed") and val is None:
             pipe0.set_params(**{f"model__{key}": seed})
@@ -436,7 +434,7 @@ def optimize_model(
             search = pd.DataFrame({
                 **{k: res[f"param_model__{k}"].to_numpy() for k in params},
                 "Mean": sign * res["mean_test_score"].to_numpy(),
-                # SD muestral (n - 1), como en cv_models y en la tabla comparativa
+                # sample SD (n - 1), as in cv_models and in the comparison table
                 "SD": res["std_test_score"].to_numpy() * np.sqrt(folds / (folds - 1)),
             })
             if method == "halving":
@@ -448,7 +446,7 @@ def optimize_model(
         raise RuntimeError(f"No combination gave a value of {metric}: check that the model "
                            "can compute it (for example, AUC needs probabilities).")
 
-    # mejor combinación (en halving, entre las evaluadas con más datos)
+    # best combination (in halving, among those evaluated with the most data)
     cand = search
     if method == "halving":
         cand = search[search["Round"] == search["Round"].max()]
@@ -456,7 +454,7 @@ def optimize_model(
     best = {k: _py(search.loc[best_i, k]) for k in params}
     search.index = pd.RangeIndex(1, len(search) + 1, name="Combination")
 
-    # comparación con los mismos pliegues
+    # comparison with the same folds
     tuned_pipe = clone(pipe0).set_params(**{f"model__{k}": v for k, v in best.items()})
     from joblib import Parallel, delayed
 
@@ -486,7 +484,7 @@ def optimize_model(
                           "Optimized": pd.Series({p: _fmt(best[p]) for p in params}, dtype=object)})
     hyper.index.name = "Hyperparameter"
 
-    # modelo optimizado entrenado con toda la muestra
+    # optimised model trained with the whole sample
     t0 = time.perf_counter()
     fitted = _fit(tuned_pipe, ctx.X, ctx.y, sw)
     elapsed = time.perf_counter() - t0
@@ -531,7 +529,7 @@ def _search_table(search, name, metric, greater, n=None):
     df = search.copy()
     df["Model"] = [f"{name} #{i}" for i in df.index]
     df["Hyperparameters"] = [", ".join(f"{p}={_fmt(_py(r[p]))}" for p in params) for _, r in df.iterrows()]
-    df["_order"] = np.arange(len(df))  # empates: en el orden de la búsqueda (como la elección del mejor)
+    df["_order"] = np.arange(len(df))  # ties: in search order (as in choosing the best)
     keys, asc = ["Mean", "_order"], [not greater, True]
     if "Samples" in df:
         keys, asc = ["Samples"] + keys, [False] + asc

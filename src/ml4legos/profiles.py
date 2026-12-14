@@ -1,14 +1,14 @@
-"""Gráficos para visualizar cómo predice el modelo a partir de los valores de las predictoras.
+"""Plots to visualise how the model predicts from the values of the predictors.
 
-* ``predict_pattern``: patrón de predicción; un radar por grupo de predicción
-  (tramos de probabilidad en clasificación binaria, clase predicha en
-  multiclase y cuartiles de la respuesta en regresión) con el perfil mediano de
-  los sujetos de test de ese grupo, y barras con los factores.
-* ``predict_subject``: un radar por sujeto de test (elegidos al azar o
-  indicados), con su predicción, su grupo y sus factores.
+* ``predict_pattern``: prediction pattern; one radar per prediction group
+  (probability bands in binary classification, predicted class in multiclass
+  and quartiles of the response in regression) with the median profile of the
+  test subjects in that group, and bars for the factors.
+* ``predict_subject``: one radar per test subject (chosen at random or
+  specified), with its prediction, its group and its factors.
 
-Los dos sirven para cualquier modelo (también combinaciones) porque solo usan
-sus predicciones, y trabajan con las predictoras originales sin preprocesar.
+Both work for any model (ensembles too) because they only use its predictions,
+and they work with the original, unpreprocessed predictors.
 """
 
 from __future__ import annotations
@@ -55,7 +55,7 @@ def _subject_frame(subject, X: pd.DataFrame) -> pd.DataFrame | None:
 
 
 def _typed(D: pd.DataFrame, X: pd.DataFrame) -> pd.DataFrame:
-    """Da a ``D`` los mismos tipos que ``X`` (categorías incluidas)."""
+    """Give ``D`` the same types as ``X`` (categories included)."""
     D = D.copy()
     for c in X.columns:
         if isinstance(X[c].dtype, pd.CategoricalDtype):
@@ -68,7 +68,7 @@ def _typed(D: pd.DataFrame, X: pd.DataFrame) -> pd.DataFrame:
 
 
 def _output(model: TrainedModel, D: pd.DataFrame, class_=None) -> tuple[np.ndarray, str]:
-    """Salida del modelo que se dibuja y su nombre."""
+    """Model output that is plotted, and its name."""
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         if model.task == "regression":
@@ -89,9 +89,9 @@ def _grid_shape(n, ncol):
     return int(np.ceil(n / ncol)), ncol
 
 
-# =========================================================================== grupos de predicción
+# =========================================================================== prediction groups
 def _prediction_groups(model: TrainedModel, X_train: pd.DataFrame, y_train=None, bins=None):
-    """Define los grupos de predicción y devuelve (nombres, función que asigna grupo y texto)."""
+    """Define the prediction groups and return (names, function that assigns group and text)."""
     if model.task == "multiclass":
         names = [f"Predicted {c}" for c in model.classes]
         proba = hasattr(model.pipeline, "predict_proba")
@@ -130,7 +130,7 @@ def _prediction_groups(model: TrainedModel, X_train: pd.DataFrame, y_train=None,
 
     def assign(D):
         o, _ = _output(model, D)
-        idx = np.clip(np.searchsorted(edges, o, side="right") - 1, 0, len(names) - 1)  # fuera del rango: extremos
+        idx = np.clip(np.searchsorted(edges, o, side="right") - 1, 0, len(names) - 1)  # out of range: extremes
         return [names[i] for i in idx], [f"{oname} = {fmt.format(v)}" for v in o]
 
     return names, assign, what
@@ -139,8 +139,8 @@ def _prediction_groups(model: TrainedModel, X_train: pd.DataFrame, y_train=None,
 def _prepare(model, X_test, X_train, predictors):
     model = _as_model(model)
     variables = _variables(model)
-    # mismo orden que en el DataFrame (variable_selection las guarda por relevancia), para que los
-    # radares del modelo completo y del de predictoras seleccionadas se puedan comparar
+    # same order as in the DataFrame (variable_selection stores them by relevance), so that the
+    # radars of the full model and of the selected-predictor model can be compared
     variables = [c for c in X_train.columns if c in variables] + [c for c in variables if c not in X_train.columns]
     for nm, D in (("X_test", X_test), ("X_train", X_train)):
         if not isinstance(D, pd.DataFrame):
@@ -163,7 +163,7 @@ def _prepare(model, X_test, X_train, predictors):
 
 
 def _label(model: TrainedModel) -> str:
-    """Nombre del modelo; si viene de ``variable_selection``, con el nº de predictoras seleccionadas."""
+    """Name of the model; if it comes from ``variable_selection``, with the number of selected predictors."""
     if "select" in model.pipeline.named_steps:
         k = len(model.pipeline.named_steps["select"].columns)
         base = model.name.replace(" (selected predictors)", "")
@@ -172,7 +172,7 @@ def _label(model: TrainedModel) -> str:
 
 
 def _pct(Xtr, c, values):
-    """Percentil (0-100) de cada valor respecto a la muestra de entrenamiento."""
+    """Percentile (0-100) of each value with respect to the training sample."""
     ref = np.sort(Xtr[c].dropna().to_numpy(dtype=float))
     v = np.asarray(values, dtype=float)
     out = 100 * np.searchsorted(ref, v, side="right") / len(ref)
@@ -181,8 +181,8 @@ def _pct(Xtr, c, values):
 
 
 def _two_lines(name, limit: int = 12) -> str:
-    """Parte un nombre largo en dos líneas por el separador (``_``, ``.``, ``-``, espacio)
-    más cercano a la mitad; si no hay separador, lo corta por la mitad."""
+    """Split a long name into two lines at the separator (``_``, ``.``, ``-``, space)
+    closest to the middle; if there is no separator, cut it in half."""
     name = str(name)
     if len(name) <= limit:
         return name
@@ -191,14 +191,14 @@ def _two_lines(name, limit: int = 12) -> str:
     if cuts:
         i = min(cuts, key=lambda j: abs(j - mid))
         return name[:i] + "\n" + name[i:].lstrip()
-    if len(name) <= 16:  # palabra única no muy larga: no se corta
+    if len(name) <= 16:  # single word that is not too long: not split
         return name
     i = int(np.ceil(mid))
     return name[:i] + "\n" + name[i:]
 
 
 def _factor_label(label: str) -> str:
-    """Etiqueta de un nivel de factor en dos líneas: ``variable`` / ``= nivel``."""
+    """Label of a factor level on two lines: ``variable`` / ``= level``."""
     label = str(label)
     if " = " in label:
         var, lev = label.split(" = ", 1)
@@ -215,7 +215,7 @@ def _radar(ax, names, values, color, fill=True):
         ax.fill(angc, vals, color=color, alpha=0.15)
     ax.set_ylim(0, 100)
     ax.set_yticks([25, 50, 75], ["25", "50", "75"], fontsize=6.5, color="#636363")
-    # nombres exactos de las columnas, en dos líneas si son largos
+    # exact column names, on two lines if long
     ax.set_xticks(ang, [_two_lines(n) for n in names], fontsize=7.5, linespacing=0.95)
     ax.tick_params(axis="x", pad=6)
 
@@ -223,19 +223,19 @@ def _radar(ax, names, values, color, fill=True):
 # =========================================================================== predict_pattern
 @dataclass
 class PatternResult:
-    """Resultado de ``predict_pattern``.
+    """Result of ``predict_pattern``.
 
     Attributes
     ----------
     numeric : pandas.DataFrame
-        Percentil (respecto a la muestra de entrenamiento) mediano, o medio, de
-        cada predictora numérica (filas) en cada grupo (columnas).
+        Median, or mean, percentile (with respect to the training sample) of
+        each numeric predictor (rows) in each group (columns).
     factors : pandas.DataFrame
-        Porcentaje de sujetos de cada grupo con cada nivel de los factores.
+        Percentage of subjects in each group with each level of the factors.
     groups : pandas.DataFrame
-        Grupos con su número de sujetos de test.
+        Groups with their number of test subjects.
     stat : str
-        ``"median"`` o ``"mean"``.
+        ``"median"`` or ``"mean"``.
     """
 
     numeric: pd.DataFrame
@@ -245,7 +245,7 @@ class PatternResult:
     _title: str = ""
 
     def plot(self):
-        """Rejilla de 2 columnas: para cada grupo, un radar con las numéricas y barras con los factores.
+        """2-column grid: for each group, a radar with the numeric predictors and bars with the factors.
 
         Returns
         -------
@@ -259,7 +259,7 @@ class PatternResult:
         ncols = 4 if has_f else 2
         width = [1.5, 0.6] * 2 if has_f else [1, 1]
         nbar = len(self.factors)
-        # alturas en pulgadas: radar ~4.6; el panel de barras crece con el nº de niveles
+        # heights in inches: radar ~4.6; the bar panel grows with the number of levels
         bar_h = 0.27 * nbar + 0.5 if has_f else 0
         row_h = max(4.4, bar_h + 0.8)
         fig = plt.figure(figsize=(13 if has_f else 9.5, row_h * nrow + 0.4), layout="constrained")
@@ -273,7 +273,7 @@ class PatternResult:
                    "#08519c")
             ax.set_title(f"{g}\n(n = {int(self.groups.loc[g, 'n'])} test subjects)", fontsize=10, pad=16)
             if has_f:
-                # barras pequeñas: la altura del panel crece con el número de niveles
+                # small bars: the panel height grows with the number of levels
                 frac = min(0.9, bar_h / row_h)
                 sub = gs[r, col + 1].subgridspec(3, 1, height_ratios=[(1 - frac) / 2, frac, (1 - frac) / 2])
                 axb = fig.add_subplot(sub[1])
@@ -309,49 +309,48 @@ def predict_pattern(
     predictors: list[str] | None = None,
     show: bool = True,
 ) -> PatternResult:
-    """Patrón de predicción: perfil de los sujetos de test en cada grupo de predicción.
+    """Prediction pattern: profile of the test subjects in each prediction group.
 
-    Los sujetos de ``X_test`` se reparten en grupos según la predicción del
-    modelo:
+    The subjects in ``X_test`` are split into groups according to the model's
+    prediction:
 
-    * **clasificación binaria**: cuatro tramos de la probabilidad de la clase
-      positiva (``[0, 0.25)``, ``[0.25, 0.5)``, ``[0.5, 0.75)``, ``[0.75, 1]``);
-    * **multiclase**: la clase predicha;
-    * **regresión**: los cuartiles de la respuesta con la que se entrenó el
-      modelo (``y_train``) o, si no se da, de sus predicciones en ``X_train``.
+    * **binary classification**: four bands of the probability of the positive
+      class (``[0, 0.25)``, ``[0.25, 0.5)``, ``[0.5, 0.75)``, ``[0.75, 1]``);
+    * **multiclass**: the predicted class;
+    * **regression**: the quartiles of the response the model was trained with
+      (``y_train``) or, if not given, of its predictions on ``X_train``.
 
-    Para cada grupo se dibuja un **radar** con las predictoras numéricas: cada
-    eje es el percentil respecto a la muestra de entrenamiento (0-100) y la
-    línea, la mediana (o la media, ``stat="mean"``) de los sujetos del grupo.
-    Los **factores** se muestran al lado, en barras con el porcentaje de
-    sujetos del grupo con cada nivel (en un radar, un factor 0-1 no se
-    interpreta bien).
+    For each group a **radar** is drawn with the numeric predictors: each axis
+    is the percentile with respect to the training sample (0-100) and the line,
+    the median (or the mean, ``stat="mean"``) of the subjects in the group.
+    The **factors** are shown alongside, as bars with the percentage of subjects
+    in the group with each level (a 0-1 factor is hard to read on a radar).
 
     Parameters
     ----------
     model : TrainedModel, OptimizationResult or SelectionResult
-        Modelo entrenado (también combinaciones). Con el resultado de
-        ``variable_selection`` (o su ``.model``) solo se muestran las
-        predictoras seleccionadas.
+        Trained model (ensembles too). With the result of
+        ``variable_selection`` (or its ``.model``) only the selected
+        predictors are shown.
     X_test : pandas.DataFrame
-        Sujetos que se agrupan (muestra de test), sin preprocesar.
+        Subjects to group (test sample), unpreprocessed.
     X_train : pandas.DataFrame
-        Muestra de entrenamiento: referencia de los percentiles.
+        Training sample: reference for the percentiles.
     y_train : array-like, optional
-        Solo regresión: respuesta de entrenamiento, para los cuartiles.
+        Regression only: training response, for the quartiles.
     bins : sequence of float, optional
-        Otros límites de los grupos (probabilidad o predicción).
+        Other group limits (probability or prediction).
     stat : {"median", "mean"}
-        Resumen de los percentiles de cada grupo.
+        Summary of the percentiles of each group.
     predictors : list of str, optional
-        Predictoras que se muestran (por defecto, todas).
+        Predictors shown (all by default).
     show : bool
-        Mostrar las tablas y los gráficos.
+        Show the tables and plots.
 
     Returns
     -------
     PatternResult
-        Con ``numeric``, ``factors``, ``groups`` y ``plot()``.
+        With ``numeric``, ``factors``, ``groups`` and ``plot()``.
     """
     if stat not in ("median", "mean"):
         raise ValueError("stat must be 'median' or 'mean'.")
@@ -393,16 +392,16 @@ def predict_pattern(
 # =========================================================================== predict_subject
 @dataclass
 class SubjectResult:
-    """Resultado de ``predict_subject``.
+    """Result of ``predict_subject``.
 
     Attributes
     ----------
     subjects : pandas.DataFrame
-        Sujetos representados: sus predictoras, su predicción, el grupo en el
-        que caen y, si se da ``y_test``, el valor observado.
+        Subjects shown: their predictors, their prediction, the group they fall
+        in and, if ``y_test`` is given, the observed value.
     percentiles : pandas.DataFrame
-        Percentil de cada predictora numérica (filas) de cada sujeto (columnas)
-        respecto a la muestra de entrenamiento.
+        Percentile of each numeric predictor (rows) of each subject (columns)
+        with respect to the training sample.
     """
 
     subjects: pd.DataFrame
@@ -411,16 +410,16 @@ class SubjectResult:
     _title: str = ""
 
     def plot(self, ncol: int = 3):
-        """Rejilla de radares (3 columnas): un sujeto en cada uno.
+        """Grid of radars (3 columns): one subject in each.
 
-        La línea naranja son los percentiles del sujeto en las predictoras
-        numéricas; el título da su predicción y el grupo en el que cae, y
-        debajo se escriben sus factores.
+        The orange line is the subject's percentiles on the numeric predictors;
+        the title gives its prediction and the group it falls in, and its
+        factors are written below.
 
         Parameters
         ----------
         ncol : int
-            Columnas de la rejilla.
+            Grid columns.
 
         Returns
         -------
@@ -476,47 +475,47 @@ def predict_subject(
     ncol: int = 3,
     show: bool = True,
 ) -> SubjectResult:
-    """Perfil de sujetos concretos de la muestra de test, con su predicción.
+    """Profile of specific subjects from the test sample, with their prediction.
 
-    Se eligen ``n`` sujetos de ``X_test`` al azar (o los de ``subjects``) y se
-    dibuja un radar por sujeto en una rejilla de 3 columnas. Cada eje es el
-    percentil de una predictora numérica respecto a la muestra de
-    entrenamiento; los factores se escriben debajo del radar. El título da la
-    predicción y el grupo de ``predict_pattern`` en el que cae el sujeto, para
-    comparar su perfil con el patrón de ese grupo.
+    ``n`` subjects of ``X_test`` are chosen at random (or those in ``subjects``)
+    and one radar per subject is drawn in a 3-column grid. Each axis is the
+    percentile of a numeric predictor with respect to the training sample; the
+    factors are written below the radar. The title gives the prediction and the
+    ``predict_pattern`` group the subject falls in, to compare its profile with
+    that group's pattern.
 
     Parameters
     ----------
     model : TrainedModel, OptimizationResult or SelectionResult
-        Modelo entrenado (también combinaciones). Con el resultado de
-        ``variable_selection`` (o su ``.model``) solo se muestran las
-        predictoras seleccionadas.
+        Trained model (ensembles too). With the result of
+        ``variable_selection`` (or its ``.model``) only the selected
+        predictors are shown.
     X_test : pandas.DataFrame
-        Muestra de test, sin preprocesar.
+        Test sample, unpreprocessed.
     X_train : pandas.DataFrame
-        Muestra de entrenamiento: referencia de los percentiles.
+        Training sample: reference for the percentiles.
     n : int
-        Sujetos que se eligen al azar (9 por defecto).
+        Subjects chosen at random (9 by default).
     subjects : list, optional
-        Etiquetas del índice de ``X_test`` de los sujetos que se quieren
-        representar (en lugar de elegirlos al azar).
+        Index labels of ``X_test`` of the subjects to show (instead of choosing
+        them at random).
     y_test : array-like, optional
-        Respuesta observada de test, que se añade al título.
+        Observed test response, added to the title.
     y_train, bins
-        Como en ``predict_pattern`` (definen los grupos).
+        As in ``predict_pattern`` (they define the groups).
     predictors : list of str, optional
-        Predictoras que se muestran (por defecto, todas).
+        Predictors shown (all by default).
     seed : int, default 42
-        Semilla para elegir los sujetos.
+        Seed for choosing the subjects.
     ncol : int
-        Columnas de la rejilla (3 por defecto).
+        Grid columns (3 by default).
     show : bool
-        Mostrar la tabla y los gráficos.
+        Show the table and the plots.
 
     Returns
     -------
     SubjectResult
-        Con ``subjects``, ``percentiles`` y ``plot()``.
+        With ``subjects``, ``percentiles`` and ``plot()``.
     """
     model, variables, Xtr, numeric, factors = _prepare(model, X_test, X_train, predictors)
     if subjects is not None:

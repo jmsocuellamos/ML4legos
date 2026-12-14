@@ -1,9 +1,9 @@
-"""Trustworthiness sobre una submuestra cuando hay muchos individuos.
+"""Trustworthiness on a subsample when there are many observations.
 
-``sklearn.manifold.trustworthiness`` compara las distancias entre todos los pares
-de individuos: con n filas necesita varias matrices n × n (unos 10 GB con
-n = 20 000), lo que agota la memoria de Colab. Por encima de ``max_samples``
-individuos se calcula sobre una muestra aleatoria, que da un valor muy parecido.
+``sklearn.manifold.trustworthiness`` compares the distances between all pairs of
+observations: with n rows it needs several n × n matrices (about 10 GB with
+n = 20 000), which exhausts Colab's memory. Above ``max_samples`` observations it
+is computed on a random sample, which gives a very similar value.
 """
 
 from __future__ import annotations
@@ -16,10 +16,10 @@ TRUST_MAX_SAMPLES = 5000
 
 def sampled_trustworthiness(X, embedding, n_neighbors: int = 5, metric: str = "euclidean",
                             max_samples: int | None = TRUST_MAX_SAMPLES, seed: int | None = 42) -> float:
-    """Trustworthiness de ``embedding`` respecto a ``X``, con submuestra si n > ``max_samples``.
+    """Trustworthiness of ``embedding`` with respect to ``X``, subsampled if n > ``max_samples``.
 
-    Con ``metric="precomputed"``, ``X`` es la matriz cuadrada de disimilaridades y se
-    toman las mismas filas y columnas. ``max_samples=None`` usa siempre todos los individuos.
+    With ``metric="precomputed"``, ``X`` is the square dissimilarity matrix and the
+    same rows and columns are taken. ``max_samples=None`` always uses every observation.
     """
     X = np.asarray(X)
     embedding = np.asarray(embedding)

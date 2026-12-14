@@ -1,156 +1,162 @@
-# Novedades
+# What's new
 
-Registro de las funciones que se van incorporando a la librería, de la más reciente a la más antigua.
+Log of the functions added to the library, from the most recent to the oldest.
 
-## 2026-12-14 · versión 0.1.3
+## 2026-12-14 · version 0.1.4
 
-- **Todos los mensajes que muestra la librería pasan a inglés**: los resúmenes que imprimen
-  `split_sample` y `preproces_df`, las descripciones de los catálogos (`list_models`, pesos de clase,
-  `list_binary_metrics`, `list_multiclass_metrics`, `list_regression_metrics`, métodos de imputación,
-  estandarización y codificación, reglas de poda y de selección, métodos de búsqueda y de combinación),
-  los motivos por los que `dea_df` no analiza una predictora y los mensajes de error y avisos. Los gráficos
-  y las tablas ya estaban en inglés. La documentación sigue en español.
+- **All the documentation is now in English**: this website, the help of every function
+  (*docstrings*, also shown by `help()` in Python), the README, the data description and the example
+  notebooks. Together with version 0.1.3, the whole library is now in English.
 
-## 2026-12-14 · versión 0.1.2
+## 2026-12-14 · version 0.1.3
 
-- [`dimred`](referencia/proyecciones.md): por defecto calcula el **máximo de componentes posible**,
-  `min(n, p)` (n individuos, p variables), en PCA, Incremental PCA, Kernel PCA, Sparse PCA y análisis
-  factorial (`min(n, p - 1)` en Truncated SVD). Antes pedía tantas como variables y fallaba con datos con
-  más variables que individuos, como los de expresión génica.
-- La **trustworthiness** de `dimred` y de `compare_embeddings` se calcula sobre una muestra aleatoria de
-  5 000 individuos cuando hay más (nuevo parámetro `trust_samples` en `dimred`; `None` usa todos). Compara
-  todos los pares de individuos, y con 20 000 filas necesitaba unos 10 GB de memoria.
+- **All the messages shown by the library are now in English**: the summaries printed by
+  `split_sample` and `preproces_df`, the descriptions in the catalogues (`list_models`, class weights,
+  `list_binary_metrics`, `list_multiclass_metrics`, `list_regression_metrics`, imputation,
+  scaling and encoding methods, pruning and selection rules, search and combination methods),
+  the reasons why `dea_df` does not analyse a predictor, and the error and warning messages. The plots
+  and tables were already in English.
 
-## 2026-12-13 · versión 0.1.1
+## 2026-12-14 · version 0.1.2
 
-- Primera versión archivada en Zenodo con DOI (la 0.1.0 ya estaba en PyPI y no se puede volver a subir).
-- **Nueva** página [Cómo citar](citar.md), con el fichero `CITATION.cff` y los metadatos para archivar
-  cada release en Zenodo con un DOI.
+- [`dimred`](referencia/proyecciones.md): by default it computes the **largest possible number of components**,
+  `min(n, p)` (n individuals, p variables), in PCA, Incremental PCA, Kernel PCA, Sparse PCA and factor
+  analysis (`min(n, p - 1)` in Truncated SVD). Before, it asked for as many as variables and failed with data
+  having more variables than individuals, such as gene expression data.
+- The **trustworthiness** of `dimred` and `compare_embeddings` is computed on a random sample of
+  5,000 individuals when there are more (new parameter `trust_samples` in `dimred`; `None` uses all of them). It compares
+  every pair of individuals, and with 20,000 rows it needed about 10 GB of memory.
+
+## 2026-12-13 · version 0.1.1
+
+- First version archived in Zenodo with a DOI (0.1.0 was already on PyPI and cannot be uploaded again).
+- **New** page [How to cite](citar.md), with the `CITATION.cff` file and the metadata to archive
+  each release in Zenodo with a DOI.
 
 ## 2026-12-11
 
-- **Nueva** [`Hclust_selected_k`](referencia/jerarquico.md): elección del número de grupos del cluster
-  jerárquico con los cuatro criterios de `Kmeans_selected_k`. `silhouette_plot` admite
-  `method="hierarchical"` (con `linkage` y `metric`), y `validate_clusters` sirve igual para el jerárquico.
+- **New** [`Hclust_selected_k`](referencia/jerarquico.md): choice of the number of clusters in hierarchical
+  clustering with the four criteria of `Kmeans_selected_k`. `silhouette_plot` accepts
+  `method="hierarchical"` (with `linkage` and `metric`), and `validate_clusters` works the same for hierarchical clustering.
 
-- **Nueva** [`plot_dendrogram`](referencia/jerarquico.md) (y `linkage_matrix`): dendrograma de un cluster
-  jerárquico a partir de `AgglomerativeClustering` (ajustado o no, con o sin distancias, dentro de un
-  Pipeline) o de una matriz de enlace de scipy; truncado automático con muchas observaciones, corte en k
-  grupos o a una altura con las ramas de cada grupo coloreadas, y tabla de las alturas de las últimas
-  fusiones con el k de mayor salto.
+- **New** [`plot_dendrogram`](referencia/jerarquico.md) (and `linkage_matrix`): dendrogram of a hierarchical
+  clustering from an `AgglomerativeClustering` (fitted or not, with or without distances, inside a
+  Pipeline) or from a scipy linkage matrix; automatic truncation with many observations, cut into k
+  clusters or at a height with the branches of each cluster coloured, and a table of the heights of the last
+  merges with the k of the largest jump.
 
-- **Nuevas** [`Kmeans_selected_k`, `silhouette_plot` y `validate_clusters`](referencia/kmedias.md): elección
-  del número de grupos de K-medias con cuatro criterios e informe del óptimo de cada uno, diagrama de
-  silueta, y validación de una solución de clustering frente a la clase conocida (emparejamiento de grupos
-  y clases, matriz de confusión, Accuracy, ARI y NMI) con la descripción de los grupos (medias, SD,
-  intervalos de confianza y una rejilla de radares, uno por grupo, con la media y su intervalo). Ejemplo en el
-  apartado 12 del cuaderno de vehículos.
+- **New** [`Kmeans_selected_k`, `silhouette_plot` and `validate_clusters`](referencia/kmedias.md): choice
+  of the number of K-means clusters with four criteria and a report of the optimum of each one, silhouette
+  plot, and validation of a clustering solution against the known class (matching of clusters
+  and classes, confusion matrix, Accuracy, ARI and NMI) with the description of the clusters (means, SD,
+  confidence intervals and a grid of radar charts, one per cluster, with the mean and its interval). Example in
+  section 12 of the vehicles notebook.
 
-- **Nueva** [`prune_tree`](referencia/optimizacion.md#poda-por-coste-complejidad-de-los-arboles-prune_tree):
-  poda por coste-complejidad (post-poda) de los árboles de decisión, en clasificación y regresión.
-  Calcula la secuencia de alphas efectivos del árbol completo, valora cada subárbol por validación
-  cruzada y elige alpha con el criterio óptimo y con la regla de un error estándar (1-SE); gráficos de la
-  curva de CV (media ± SE), de la secuencia de poda y del árbol podado.
+- **New** [`prune_tree`](referencia/optimizacion.md#cost-complexity-pruning-of-trees-prune_tree):
+  cost-complexity pruning (post-pruning) of decision trees, in classification and regression.
+  It computes the sequence of effective alphas of the full tree, assesses each subtree by cross-validation
+  and chooses alpha with the optimal criterion and with the one-standard-error rule (1-SE); plots of the
+  CV curve (mean ± SE), of the pruning sequence and of the pruned tree.
 
-- **Nuevas** [`predict_pattern` y `predict_subject`](referencia/patrones.md): gráficos de radar para ver
-  cómo son los sujetos a los que el modelo da cada predicción. `predict_pattern` dibuja un radar por grupo
-  de predicción (tramos de probabilidad, clase predicha o cuartiles de la respuesta) con el percentil
-  mediano de los sujetos de test y barras con los factores; `predict_subject`, un radar por sujeto de test
-  con su predicción, su grupo y sus factores. Apartado 11 de los cuadernos.
-- `predict_pattern` y `predict_subject` aceptan el modelo de `variable_selection` y muestran solo las
-  predictoras seleccionadas; los cuadernos comparan los dos patrones (apartado 11.3).
+- **New** [`predict_pattern` and `predict_subject`](referencia/patrones.md): radar charts to see
+  what the subjects that receive each prediction look like. `predict_pattern` draws one radar per prediction
+  group (probability bands, predicted class or quartiles of the response) with the median
+  percentile of the test subjects and bars for the factors; `predict_subject`, one radar per test subject
+  with its prediction, its group and its factors. Section 11 of the notebooks.
+- `predict_pattern` and `predict_subject` accept the model from `variable_selection` and show only the
+  selected predictors; the notebooks compare both patterns (section 11.3).
 
 ## 2026-12-10
 
-- **Nuevas** [`variable_importance` y `shapley_values`](referencia/importancia.md): importancia de las
-  predictoras según el propio modelo y valores de Shapley con la librería `shap` (exactos en los modelos
-  de árboles y por permutaciones en el resto, también en las combinaciones), con gráficos de importancia,
-  de enjambre, de dependencia y de una observación. Nuevo extra `explain` (shap).
-- **Nueva** [`variable_selection`](referencia/seleccion.md): selección de predictoras por eliminación
-  recursiva (RFE) con validación cruzada, con un modelo simple u optimizado. Muestra la métrica al ir
-  añadiendo las predictoras por orden de relevancia, compara el modelo con todas y con las seleccionadas y
-  devuelve el modelo entrenado con las seleccionadas. `list_selection_models` indica qué modelos admiten
-  el método. Incluye el [fundamento teórico](referencia/seleccion.md#fundamento-teorico-de-la-eliminacion-recursiva).
-- `evaluate_predict` muestra los gráficos de la matriz de confusión en porcentaje de cada clase real
-  (tonos azules), en entrenamiento y test, antes del informe de clasificación; los valores están en
-  `confusion` y el gráfico en `plot_confusion()`.
-- **Nuevas** [`predict_model` y `evaluate_predict`](referencia/prediccion.md): predicción de la muestra de
-  test o de perfiles nuevos con comparación de métricas train/test, informe de clasificación, curva ROC,
-  curva de aprendizaje y curva de sensibilidad y especificidad para elegir el umbral.
-- `optimize_model` ya no dibuja gráficos: muestra las tablas de comparación, de hiperparámetros y de las
-  mejores combinaciones. Nuevo `search_table()` (sustituye a `plot()` y `plot_search()`).
-- `optimize_model` deja la búsqueda aleatoria, por mitades sucesivas y bayesiana; se quita la búsqueda en
-  rejilla (`method="grid"`). Se amplían las listas de valores categóricos donde es posible (`p` de K
-  vecinos, `max_features` de los bosques).
-- Todas las funciones usan `seed=42` por defecto; `optimize_model` fija además la semilla del modelo.
+- **New** [`variable_importance` and `shapley_values`](referencia/importancia.md): importance of the
+  predictors according to the model itself and Shapley values with the `shap` library (exact for tree
+  models and by permutations for the rest, including ensembles), with importance, swarm,
+  dependence and single-observation plots. New `explain` extra (shap).
+- **New** [`variable_selection`](referencia/seleccion.md): predictor selection by recursive feature
+  elimination (RFE) with cross-validation, with a simple or a tuned model. It shows the metric as
+  the predictors are added in order of relevance, compares the model with all and with the selected ones and
+  returns the model trained with the selected ones. `list_selection_models` tells which models support
+  the method. Includes the [theoretical background](referencia/seleccion.md#theoretical-background-of-recursive-elimination).
+- `evaluate_predict` shows the confusion matrix plots as a percentage of each actual class
+  (shades of blue), in training and test, before the classification report; the values are in
+  `confusion` and the plot in `plot_confusion()`.
+- **New** [`predict_model` and `evaluate_predict`](referencia/prediccion.md): prediction of the test
+  sample or of new profiles with a train/test comparison of metrics, classification report, ROC curve,
+  learning curve and sensitivity and specificity curve to choose the threshold.
+- `optimize_model` no longer draws plots: it shows the comparison, hyperparameter and
+  best-combination tables. New `search_table()` (replaces `plot()` and `plot_search()`).
+- `optimize_model` keeps random, successive-halving and Bayesian search; grid search
+  (`method="grid"`) is removed. The lists of categorical values are extended where possible (`p` of K
+  neighbours, `max_features` of the forests).
+- All functions use `seed=42` by default; `optimize_model` also sets the seed of the model.
 
 ## 2026-12-09
 
-- **Nueva** [`optimize_model`](referencia/optimizacion.md): optimiza los hiperparámetros de un modelo
-  entrenado por validación cruzada con búsqueda aleatoria, por mitades sucesivas o bayesiana
-  (Optuna), y compara el modelo de partida con el optimizado. `model_train` admite `params=` para
-  entrenar el modelo con los hiperparámetros encontrados. Nuevo extra `tuning` (Optuna).
+- **New** [`optimize_model`](referencia/optimizacion.md): tunes the hyperparameters of a trained model
+  by cross-validation with random, successive-halving or Bayesian search
+  (Optuna), and compares the base model with the tuned one. `model_train` accepts `params=` to
+  train the model with the hyperparameters found. New `tuning` extra (Optuna).
 
-- **Nuevas** [`model_train` y `model_ensemble`](referencia/entrenamiento.md): entrenar el modelo elegido
-  (del catálogo o un estimador propio) y combinar modelos por votación o stacking, con las métricas de
-  cada modelo y de la combinación. `cv_models` admite ahora modelos entrenados y combinaciones.
-  Incluye el [fundamento teórico](referencia/entrenamiento.md#fundamento-teorico-de-la-combinacion-de-modelos) de la votación y el apilado.
-- **Regresión** ([referencia](referencia/regresion.md)): `compare_models` y `cv_models` admiten respuestas
-  numéricas continuas, con 17 modelos (`list_regression_models`) y 7 métricas (`list_regression_metrics`,
-  con SMAPE y R2 ajustado); SMAPE por defecto. El cuaderno de viviendas incluye el paso 6.
-- La salida de `compare_models` y `cv_models` empieza indicando la métrica usada.
-- **Clasificación multiclase**: `compare_models` y `cv_models` admiten respuestas con más de dos clases,
-  con métricas promediadas *macro* (`list_multiclass_metrics`), **sin pesos de clase** y con
-  **Balanced Accuracy** como métrica por defecto en `compare_models` y `cv_models`;
-  `register_multiclass_metric` para métricas propias. Nuevo cuaderno `ejemplo_vehiculos_multiclase`.
-- **Clasificación binaria** ([referencia](referencia/binaria.md)), en dos funciones:
-    - `compare_models`: entrena 19 modelos (o una lista) con sus hiperparámetros por defecto y toda la
-      muestra de entrenamiento, sin pliegues, con pesos de clase 1 / (n mayoritaria / n minoritaria); tabla
-      con 11 métricas ordenada por Recall (o la elegida).
-    - `cv_models`: validación cruzada estratificada (10 pliegues por defecto) de una métrica con el
-      preprocesado ajustado en cada pliegue; media, desviación típica, intervalo de confianza y gráfico.
-    - Nuevas `list_binary_models`, `list_binary_metrics`, `binary_class_weights`,
-      `register_binary_model` y `register_binary_metric`. El extra `boosting` incluye CatBoost.
-    - **Cambio**: la antigua `compare_models(X, y, task)` pasa a llamarse `compare_task_models`.
-- Los cuadernos 01, 02 y 03 se sustituyen por un **ejemplo completo por conjunto de datos**
-  (`ejemplo_ictus_clasificacion` y `ejemplo_viviendas_regresion`) con todo el proceso: instalación,
-  carga, análisis descriptivo, división y preprocesado.
+- **New** [`model_train` and `model_ensemble`](referencia/entrenamiento.md): train the chosen model
+  (from the catalogue or your own estimator) and combine models by voting or stacking, with the metrics of
+  each model and of the combination. `cv_models` now accepts trained models and ensembles.
+  Includes the [theoretical background](referencia/entrenamiento.md#theoretical-background-of-model-combination) of voting and stacking.
+- **Regression** ([reference](referencia/regresion.md)): `compare_models` and `cv_models` accept continuous
+  numeric responses, with 17 models (`list_regression_models`) and 7 metrics (`list_regression_metrics`,
+  with SMAPE and adjusted R2); SMAPE by default. The housing notebook includes step 6.
+- The output of `compare_models` and `cv_models` starts by stating the metric used.
+- **Multiclass classification**: `compare_models` and `cv_models` accept responses with more than two classes,
+  with *macro*-averaged metrics (`list_multiclass_metrics`), **no class weights** and
+  **Balanced Accuracy** as the default metric in `compare_models` and `cv_models`;
+  `register_multiclass_metric` for your own metrics. New notebook `ejemplo_vehiculos_multiclase`.
+- **Binary classification** ([reference](referencia/binaria.md)), in two functions:
+    - `compare_models`: trains 19 models (or a list) with their default hyperparameters on the whole
+      training sample, without folds, with class weights 1 / (n majority / n minority); table
+      with 11 metrics sorted by Recall (or the chosen one).
+    - `cv_models`: stratified cross-validation (10 folds by default) of one metric with the
+      preprocessing fitted in each fold; mean, standard deviation, confidence interval and plot.
+    - New `list_binary_models`, `list_binary_metrics`, `binary_class_weights`,
+      `register_binary_model` and `register_binary_metric`. The `boosting` extra includes CatBoost.
+    - **Change**: the old `compare_models(X, y, task)` is renamed `compare_task_models`.
+- Notebooks 01, 02 and 03 are replaced by **one complete example per dataset**
+  (`ejemplo_ictus_clasificacion` and `ejemplo_viviendas_regresion`) with the whole process: installation,
+  loading, descriptive analysis, splitting and preprocessing.
 
 ## 2026-12-07
 
-- **Escalado multidimensional**: `dimred` admite `cmds` (clásico), `mds` (métrico) y `nmds` (no
-  métrico), con cualquier disimilaridad o una matriz precalculada; medidas Stress-1 de Kruskal, RSQ y
-  GOF; nuevas `stress_table`, `plot_stress`, `plot_shepard` y `plot_point_stress`.
-- **Cambio**: cargas, contribuciones (`kind="contribution"`, en %) y biplot solo en métodos lineales;
-  en los no lineales, nueva `plot_variable_map`. `project` pasa a llamarse `dimred`.
-- Corregido el aviso *X has feature names* al proyectar datos nuevos.
+- **Multidimensional scaling**: `dimred` accepts `cmds` (classical), `mds` (metric) and `nmds` (non-metric),
+  with any dissimilarity or a precomputed matrix; Kruskal's Stress-1, RSQ and
+  GOF measures; new `stress_table`, `plot_stress`, `plot_shepard` and `plot_point_stress`.
+- **Change**: loadings, contributions (`kind="contribution"`, in %) and biplot only for linear methods;
+  for nonlinear ones, new `plot_variable_map`. `project` is renamed `dimred`.
+- Fixed the *X has feature names* warning when projecting new data.
 
-- **Nuevo módulo** [`projection`](referencia/proyecciones.md), adaptado de `cpl_lib.py`: `dimred`
-  ajusta PCA y sus variantes (Incremental, Kernel, Sparse, Truncated SVD), análisis factorial, ICA, NMF
-  y métodos manifold (Isomap, LLE, Spectral, MDS, t-SNE, UMAP) con una salida común; `variance_table`,
-  `plot_variance`, `choose_n_components`, `plot_loadings`, `plot_variables` (círculo de
-  correlaciones), `plot_scores`, `biplot` y `plot_projections` funcionan con todos ellos.
-- **Nueva** [`preproces_df`](referencia/preprocesado.md): preprocesa entrenamiento y test en una sola
-  llamada sin fuga de información y devuelve `X_train, X_test, y_train, y_test` y el pipeline ajustado.
-  Opciones de imputación (mediana por defecto, media, moda, constante, KNN, iterativa), de
-  estandarización (media 0 y DT 1 por defecto, min-max, max-abs, robusta, cuantiles, Yeo-Johnson,
-  Box-Cox) y de codificación de factores (one-hot por defecto, ordinal, target). Adaptada de
+- **New module** [`projection`](referencia/proyecciones.md), adapted from `cpl_lib.py`: `dimred`
+  fits PCA and its variants (Incremental, Kernel, Sparse, Truncated SVD), factor analysis, ICA, NMF
+  and manifold methods (Isomap, LLE, Spectral, MDS, t-SNE, UMAP) with a common output; `variance_table`,
+  `plot_variance`, `choose_n_components`, `plot_loadings`, `plot_variables` (correlation
+  circle), `plot_scores`, `biplot` and `plot_projections` work with all of them.
+- **New** [`preproces_df`](referencia/preprocesado.md): preprocesses training and test in a single
+  call without information leakage and returns `X_train, X_test, y_train, y_test` and the fitted pipeline.
+  Imputation options (median by default, mean, mode, constant, KNN, iterative),
+  scaling options (mean 0 and SD 1 by default, min-max, max-abs, robust, quantiles, Yeo-Johnson,
+  Box-Cox) and factor encoding options (one-hot by default, ordinal, target). Adapted from
   `preprocesar_datos`.
-- **Cambio**: `make_preprocessor`, `build_preprocessor` y los flujos por tarea admiten las mismas
-  opciones e imputan por defecto con la **mediana** (antes, la media). One-hot elimina por defecto la
-  primera categoría, como en `preprocesar_datos`, y las booleanas se tratan como factores.
+- **Change**: `make_preprocessor`, `build_preprocessor` and the task workflows accept the same
+  options and impute with the **median** by default (before, the mean). One-hot drops the
+  first category by default, as in `preprocesar_datos`, and booleans are treated as factors.
 
-- **Nueva** [`dea_df`](referencia/eda.md): análisis descriptivo en tres apartados (target, valores
-  perdidos y análisis relacional con cada predictora). El target va siempre en el eje y; en numérica
-  frente a factor se usa el diagrama de cajas.
-- **Nueva** [`split_sample`](referencia/datos.md): división en entrenamiento, validación y test con
-  estratificación, semilla y salida como DataFrames o como `X`/`y`. Adaptada de `preprocesar.py`.
-  `Classification` y `Regression` la usan por dentro.
-- Documentación de ayuda (esta web).
-- Cuadernos de Colab `01_instalacion_y_split_sample` y `02_analisis_descriptivo_dea_df`.
+- **New** [`dea_df`](referencia/eda.md): descriptive analysis in three sections (target, missing
+  values and relational analysis with each predictor). The target always goes on the y axis; for numeric
+  vs factor, the box plot is used.
+- **New** [`split_sample`](referencia/datos.md): split into training, validation and test with
+  stratification, seed and output as DataFrames or as `X`/`y`. Adapted from `preprocesar.py`.
+  `Classification` and `Regression` use it internally.
+- Help documentation (this website).
+- Colab notebooks `01_instalacion_y_split_sample` and `02_analisis_descriptivo_dea_df`.
 
-## Versión inicial (0.1.0)
+## Initial version (0.1.0)
 
-- Flujos `Classification`, `Regression`, `Clustering`, `DimensionalityReduction` y `TimeSeries`.
-- `make_preprocessor`, `compare_models` y catálogo ampliable de modelos y métricas.
-- Clustering, reducción de dimensión (lineal y *manifold*) y series temporales.
+- `Classification`, `Regression`, `Clustering`, `DimensionalityReduction` and `TimeSeries` workflows.
+- `make_preprocessor`, `compare_models` and an extensible catalogue of models and metrics.
+- Clustering, dimensionality reduction (linear and *manifold*) and time series.

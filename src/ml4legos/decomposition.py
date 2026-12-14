@@ -1,13 +1,13 @@
-"""Reducción de la dimensión: métodos lineales y manifold learning.
+"""Dimensionality reduction: linear methods and manifold learning.
 
-Todos los métodos se comparan con la misma métrica, la *trustworthiness*
-(confianza): mide hasta qué punto los vecinos de cada punto en la proyección
-también eran vecinos en el espacio original (1 = perfecto). Para los métodos que
-la calculan se muestra además la varianza explicada.
+All methods are compared with the same metric, *trustworthiness*: it measures
+to what extent the neighbours of each point in the projection were also
+neighbours in the original space (1 = perfect). For the methods that compute
+it, the explained variance is also shown.
 
-Los métodos lineales (PCA, SVD, análisis factorial, ICA) pueden proyectar datos
-nuevos con ``transform``. t-SNE y MDS solo proyectan los datos con los que se
-ajustan (usa ``fit_transform``).
+Linear methods (PCA, SVD, factor analysis, ICA) can project new data with
+``transform``. t-SNE and MDS only project the data they are fitted on (use
+``fit_transform``).
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ from .models import get_models, register_model
 
 TASK = "dimensionality_reduction"
 
-# Métodos lineales y manifold, todos en el mismo catálogo.
+# Linear and manifold methods, all in the same catalogue.
 _t = TASK
 register_model("pca", "PCA", lambda s, n: PCA(n_components=n, random_state=s), _t)
 register_model("svd", "Truncated SVD", lambda s, n: TruncatedSVD(n_components=n, random_state=s), _t)
@@ -47,7 +47,7 @@ LINEAR = ("pca", "svd", "fa", "ica")
 
 
 def _register_optional() -> None:
-    """UMAP se registra solo si umap-learn está instalado (extra 'manifold')."""
+    """UMAP is registered only if umap-learn is installed ('manifold' extra)."""
     try:
         from umap import UMAP
 
@@ -77,24 +77,24 @@ def compare_embeddings(
     errors: str = "ignore",
     verbose: bool = False,
 ) -> Leaderboard:
-    """Proyecta ``X`` con cada método del catálogo y los ordena por calidad.
+    """Project ``X`` with each method in the catalogue and sort them by quality.
 
-    El ``Leaderboard`` devuelto guarda en ``top`` los pipelines ya ajustados con ``X``;
-    ``board.best.fit_transform(X)`` da la proyección del mejor método.
+    The returned ``Leaderboard`` stores in ``top`` the pipelines already fitted on ``X``;
+    ``board.best.fit_transform(X)`` gives the projection of the best method.
 
     Parameters
     ----------
     X
-        Datos (sin variable objetivo).
+        Data (without target variable).
     preprocessor
-        Transformador previo, por ejemplo ``make_preprocessor(X)``. Casi todos los
-        métodos necesitan datos escalados.
+        Previous transformer, for example ``make_preprocessor(X)``. Almost all
+        methods need scaled data.
     n_components
-        Dimensión de la proyección (2 o 3 para representar).
+        Dimension of the projection (2 or 3 for plotting).
     sort
-        "Trustworthiness" o "Explained variance" (esta solo existe para PCA y SVD).
+        "Trustworthiness" or "Explained variance" (the latter only exists for PCA and SVD).
     n_neighbors
-        Vecinos usados para calcular la trustworthiness.
+        Neighbours used to compute the trustworthiness.
     """
     if errors not in ("ignore", "raise"):
         raise ValueError("errors must be 'ignore' or 'raise'.")
@@ -146,7 +146,7 @@ def compare_embeddings(
 
 
 def plot_embedding(embedding, labels=None, ax=None, title: str | None = None):
-    """Diagrama de dispersión de una proyección 2D, coloreado por ``labels`` si se dan."""
+    """Scatter plot of a 2D projection, coloured by ``labels`` if given."""
     import matplotlib.pyplot as plt
 
     emb = np.asarray(embedding)

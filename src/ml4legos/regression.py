@@ -1,8 +1,8 @@
-"""Catálogo de modelos y métricas de regresión.
+"""Catalogue of regression models and metrics.
 
-Lo usan ``compare_models`` y ``cv_models`` cuando la respuesta es numérica
-continua (o cuando se indica ``task="regression"``). Todos los modelos usan
-sus hiperparámetros por defecto.
+Used by ``compare_models`` and ``cv_models`` when the response is continuous
+numeric (or when ``task="regression"`` is given). All models use their
+default hyperparameters.
 """
 
 from __future__ import annotations
@@ -59,22 +59,22 @@ def register_regression_model(
     note: str = "",
     overwrite: bool = False,
 ) -> None:
-    """Añade un modelo al catálogo de regresión.
+    """Add a model to the regression catalogue.
 
     Parameters
     ----------
     id : str
-        Identificador corto que se usa en ``models=``.
+        Short identifier used in ``models=``.
     name : str
-        Nombre que aparece en la tabla y en el gráfico.
+        Name shown in the table and in the plot.
     factory : callable
-        Función ``factory(seed)`` que devuelve el estimador sin entrenar.
+        Function ``factory(seed)`` that returns the untrained estimator.
     family : str
-        Familia del modelo (informativa).
+        Model family (informative).
     note : str
-        Observación que aparece en ``list_regression_models``.
+        Remark shown in ``list_regression_models``.
     overwrite : bool
-        Reemplazar un modelo que ya exista con el mismo ``id``.
+        Replace an existing model with the same ``id``.
     """
     if id in _REG_MODELS and not overwrite:
         raise ValueError(f"Model '{id}' already exists. Use overwrite=True to replace it.")
@@ -90,25 +90,25 @@ def register_regression_metric(
     bounds: tuple | None = (0.0, None),
     overwrite: bool = False,
 ) -> None:
-    """Añade una métrica de regresión.
+    """Add a regression metric.
 
     Parameters
     ----------
     name : str
-        Nombre de la columna en la tabla de resultados.
+        Column name in the results table.
     func : callable
-        Función ``func(y_true, y_pred) -> float``.
+        Function ``func(y_true, y_pred) -> float``.
     greater_is_better : bool
-        Si valores más altos indican un modelo mejor (falso en las métricas de error).
+        Whether higher values mean a better model (false for error metrics).
     description : str
-        Texto que aparece en ``list_regression_metrics``.
+        Text shown in ``list_regression_metrics``.
     aliases : tuple of str
-        Otros nombres con los que se puede pedir la métrica.
+        Other names the metric can be requested by.
     bounds : tuple or None
-        Rango posible (``None`` en un extremo si no está acotado); los
-        intervalos de confianza se recortan a ese rango.
+        Possible range (``None`` at one end if unbounded); confidence
+        intervals are clipped to that range.
     overwrite : bool
-        Reemplazar una métrica que ya exista con el mismo nombre.
+        Replace an existing metric with the same name.
     """
     if name in _REG_METRICS and not overwrite:
         raise ValueError(f"Metric '{name}' already exists. Use overwrite=True to replace it.")
@@ -200,13 +200,13 @@ def _register_default_metrics() -> None:
 
 
 def list_regression_models() -> pd.DataFrame:
-    """Tabla con los modelos disponibles para regresión.
+    """Table of the models available for regression.
 
     Returns
     -------
     pandas.DataFrame
-        Una fila por modelo (índice ``ID``) con su nombre, familia, el estimador
-        que se usa y observaciones.
+        One row per model (index ``ID``) with its name, family, the estimator
+        used and remarks.
     """
     rows = [{"ID": m.id, "Model": m.name, "Family": m.family,
              "Estimator": type(m.factory(0)).__name__, "Note": m.note} for m in _REG_MODELS.values()]
@@ -218,12 +218,12 @@ def list_regression_models() -> pd.DataFrame:
 
 
 def list_regression_metrics() -> pd.DataFrame:
-    """Tabla con las métricas disponibles para regresión.
+    """Table of the metrics available for regression.
 
     Returns
     -------
     pandas.DataFrame
-        Una fila por métrica con su descripción, si mayor es mejor y su rango.
+        One row per metric with its description, whether higher is better and its range.
     """
     def rng(b):
         if b is None:
@@ -248,7 +248,7 @@ def resolve_metric(name: str) -> str:
 
 
 def _n_features(model, X) -> int:
-    """Número de predictoras que recibe el estimador final (tras el preprocesado)."""
+    """Number of predictors received by the final estimator (after preprocessing)."""
     est = model[-1] if hasattr(model, "steps") else model
     return int(getattr(est, "n_features_in_", np.shape(X)[1]))
 

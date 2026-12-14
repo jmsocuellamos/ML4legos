@@ -1,13 +1,13 @@
-# Entrenar y combinar modelos
+# Train and combine models
 
-Módulo `ml4legos.training`. Sirve para clasificación binaria, multiclase y regresión, con los mismos
-pesos de clase, métricas y preprocesado que `compare_models` y `cv_models`.
+Module `ml4legos.training`. It works for binary classification, multiclass classification and regression, with the same
+class weights, metrics and preprocessing as `compare_models` and `cv_models`.
 
-## Entrenar el modelo elegido: `model_train`
+## Train the chosen model: `model_train`
 
-Entrena el modelo que indica el usuario con la muestra de entrenamiento. El modelo puede ser un
-identificador del catálogo (`list_binary_models()`, `list_regression_models()`) o cualquier estimador de
-scikit-learn sin entrenar, con los hiperparámetros que se quieran.
+Trains the model chosen by the user on the training sample. The model can be a
+catalogue identifier (`list_binary_models()`, `list_regression_models()`) or any untrained
+scikit-learn estimator, with the hyperparameters you want.
 
 ```python
 from ml4legos import model_train
@@ -15,91 +15,91 @@ from ml4legos import model_train
 r = preproces_df(train, test, "stroke")
 X, y = train.drop(columns="stroke"), train["stroke"]
 
-modelo = model_train(X, y, "ridge", preprocessor=r.pipeline, seed=42)
-modelo.metrics          # métricas sobre la muestra de entrenamiento
-modelo.get_params()     # hiperparámetros (para ajustarlos después)
-modelo.unfitted()       # pipeline sin entrenar con la misma configuración
-modelo.predict(X_nuevo) # etiquetas originales (o valores, en regresión)
-modelo.predict_proba(X_nuevo)
+model = model_train(X, y, "ridge", preprocessor=r.pipeline, seed=42)
+model.metrics           # metrics on the training sample
+model.get_params()      # hyperparameters (to tune them later)
+model.unfitted()        # untrained pipeline with the same configuration
+model.predict(X_new)    # original labels (or values, in regression)
+model.predict_proba(X_new)
 
 from sklearn.ensemble import RandomForestClassifier
-propio = model_train(X, y, RandomForestClassifier(n_estimators=500), preprocessor=r.pipeline)
+custom = model_train(X, y, RandomForestClassifier(n_estimators=500), preprocessor=r.pipeline)
 ```
 
-Con `preprocessor=` el preprocesado queda dentro del modelo, que recibe directamente datos sin
-preprocesar; es lo recomendable para predecir y para la validación cruzada.
+With `preprocessor=` the preprocessing stays inside the model, which receives unpreprocessed data
+directly; this is the recommended way to predict and to cross-validate.
 
-## Combinar modelos: `model_ensemble`
+## Combine models: `model_ensemble`
 
-Combina dos o más modelos (resultados de `model_train` o identificadores del catálogo) con los métodos
-de scikit-learn y entrena la combinación con la muestra de entrenamiento:
+Combines two or more models (results of `model_train` or catalogue identifiers) with the scikit-learn
+methods and trains the combination on the training sample:
 
-| Método | scikit-learn | Cómo combina |
+| Method | scikit-learn | How it combines |
 |---|---|---|
-| `"voting"` | `VotingClassifier`, `VotingRegressor` | Clasificación: media de las probabilidades (`voting="soft"`, por defecto si todos las calculan) o clase más votada (`"hard"`). Regresión: media de las predicciones. `weights=` da más peso a unos modelos. |
-| `"stacking"` | `StackingClassifier`, `StackingRegressor` | Un modelo final aprende a combinar las predicciones de los modelos, obtenidas por validación cruzada (`folds=5`). Por defecto, regresión logística (con los pesos de clase en binaria) o `RidgeCV` en regresión. |
+| `"voting"` | `VotingClassifier`, `VotingRegressor` | Classification: mean of the probabilities (`voting="soft"`, the default if all of them compute probabilities) or most voted class (`"hard"`). Regression: mean of the predictions. `weights=` gives more weight to some models. |
+| `"stacking"` | `StackingClassifier`, `StackingRegressor` | A final model learns to combine the predictions of the models, obtained by cross-validation (`folds=5`). By default, logistic regression (with the class weights in binary problems) or `RidgeCV` in regression. |
 
 ```python
 m1 = model_train(X, y, "ridge", preprocessor=r.pipeline, seed=42, show=False)
 m2 = model_train(X, y, "gbc", preprocessor=r.pipeline, seed=42, show=False)
 
-voto = model_ensemble([m1, m2, "ada"], X, y, preprocessor=r.pipeline, seed=42)
-apilado = model_ensemble([m1, m2], X, y, method="stacking", seed=42)
-voto.metrics            # una fila por modelo y la última con la combinación
+vote = model_ensemble([m1, m2, "ada"], X, y, preprocessor=r.pipeline, seed=42)
+stacked = model_ensemble([m1, m2], X, y, method="stacking", seed=42)
+vote.metrics            # one row per model and the last one with the combination
 
-cv_models(X, y, models=[m1, m2, voto, apilado], seed=42)   # comparación por validación cruzada
+cv_models(X, y, models=[m1, m2, vote, stacked], seed=42)   # comparison by cross-validation
 ```
 
-La tabla de `model_ensemble` da todas las métricas sobre la muestra de entrenamiento de cada modelo y
-de la combinación. Para saber si la combinación mejora a los modelos con datos no vistos, se pasan
-todos a `cv_models`, que admite modelos entrenados y combinaciones junto a identificadores del catálogo.
+The `model_ensemble` table gives all the metrics on the training sample for each model and
+for the combination. To find out whether the combination beats the models on unseen data, pass
+all of them to `cv_models`, which accepts trained models and ensembles alongside catalogue identifiers.
 
-Los modelos que reciben los pesos de clase como `sample_weight` (AdaBoost, Gradient Boosting, XGBoost,
-CatBoost) los conservan dentro de la combinación.
+Models that receive the class weights as `sample_weight` (AdaBoost, Gradient Boosting, XGBoost,
+CatBoost) keep them inside the combination.
 
-## Fundamento teórico de la combinación de modelos
+## Theoretical background of model combination
 
-**Idea general.** Se parte de $M$ modelos base $f_1,\dots,f_M$ entrenados con la misma muestra y se construye un predictor conjunto a partir de sus predicciones. La combinación mejora cuando los modelos son buenos por separado y **se equivocan en observaciones distintas**: sus errores se compensan. En regresión, si los errores de los $M$ modelos tienen la misma varianza $\sigma^2$ y una correlación media $\rho$, la varianza del error de su media es
+**General idea.** Start from $M$ base models $f_1,\dots,f_M$ trained on the same sample and build a joint predictor from their predictions. The combination improves when the models are good on their own and **make mistakes on different observations**: their errors cancel out. In regression, if the errors of the $M$ models have the same variance $\sigma^2$ and a mean correlation $\rho$, the variance of the error of their mean is
 
 $$
 \operatorname{Var}\Big(\frac{1}{M}\sum_{m=1}^{M} e_m\Big) = \rho\,\sigma^2 + \frac{1-\rho}{M}\,\sigma^2 .
 $$
 
-Si los modelos son muy parecidos ($\rho \approx 1$), combinarlos no reduce nada; cuanto más distintos ($\rho$ pequeño), más se reduce la varianza. La combinación reduce sobre todo la **varianza**, no el sesgo, y mezclar un modelo bueno con otros claramente peores puede empeorarlo. Por eso conviene combinar modelos de familias distintas (lineales, vecinos, árboles, *boosting*) con un rendimiento parecido.
+If the models are very similar ($\rho \approx 1$), combining them reduces nothing; the more different they are (small $\rho$), the more the variance is reduced. Combination mainly reduces the **variance**, not the bias, and mixing a good model with clearly worse ones can make it worse. That is why it is advisable to combine models from different families (linear, neighbours, trees, *boosting*) with similar performance.
 
-### Votación (`method="voting"`)
+### Voting (`method="voting"`)
 
-Los modelos se combinan con **pesos fijados de antemano** $w_1,\dots,w_M$ (iguales si no se indica `weights=`). Cada modelo se entrena de forma independiente con toda la muestra de entrenamiento y no hay ninguna etapa de aprendizaje de la combinación.
+The models are combined with **weights set in advance** $w_1,\dots,w_M$ (equal unless `weights=` is given). Each model is trained independently on the whole training sample and there is no learning stage for the combination.
 
-- **Voto mayoritario** (`voting="hard"`): cada modelo vota por una clase y gana la clase con más votos ponderados,
+- **Majority vote** (`voting="hard"`): each model votes for a class and the class with the most weighted votes wins,
   $\hat y(x) = \arg\max_k \sum_{m} w_m\, I\big(\hat y_m(x) = k\big)$.
-  Los empates se resuelven a favor de la clase que va primero en orden. No da probabilidades, así que AUC, PR-AUC y Brier quedan sin calcular. La justificación clásica es el teorema del jurado de Condorcet: si $M$ clasificadores **independientes** aciertan cada uno con probabilidad $p > 0.5$, la probabilidad de que acierte la mayoría tiende a 1 al crecer $M$. En la práctica los modelos no son independientes y la mejora es mucho menor.
-- **Voto suave** (`voting="soft"`, por defecto si todos los modelos dan probabilidades): se promedian las probabilidades estimadas de cada clase,
-  $\hat p_k(x) = \sum_{m} w_m\, \hat p_{mk}(x) \big/ \sum_{m} w_m$, y se elige la clase con mayor probabilidad media. Aprovecha la seguridad de cada modelo (un 0.95 pesa más que un 0.55), pero exige que las probabilidades estén bien calibradas: un modelo con probabilidades extremas domina la media.
-- **Regresión**: la predicción es la media ponderada $\hat y(x) = \sum_{m} w_m\, \hat y_m(x) \big/ \sum_{m} w_m$.
+  Ties are broken in favour of the class that comes first in order. It gives no probabilities, so AUC, PR-AUC and Brier are not computed. The classic justification is Condorcet's jury theorem: if $M$ **independent** classifiers are each correct with probability $p > 0.5$, the probability that the majority is correct tends to 1 as $M$ grows. In practice the models are not independent and the improvement is much smaller.
+- **Soft vote** (`voting="soft"`, the default if all models give probabilities): the estimated probabilities of each class are averaged,
+  $\hat p_k(x) = \sum_{m} w_m\, \hat p_{mk}(x) \big/ \sum_{m} w_m$, and the class with the highest mean probability is chosen. It takes advantage of the confidence of each model (a 0.95 weighs more than a 0.55), but requires well-calibrated probabilities: a model with extreme probabilities dominates the mean.
+- **Regression**: the prediction is the weighted mean $\hat y(x) = \sum_{m} w_m\, \hat y_m(x) \big/ \sum_{m} w_m$.
 
-### Apilado o *stacking* (`method="stacking"`)
+### Stacking (`method="stacking"`)
 
-Propuesto por Wolpert (1992) y Breiman (1996). En lugar de fijar los pesos, **un segundo modelo, el metamodelo $g$, aprende a combinar** las predicciones de los modelos base. El entrenamiento tiene tres etapas:
+Proposed by Wolpert (1992) and Breiman (1996). Instead of setting the weights, **a second model, the meta-model $g$, learns to combine** the predictions of the base models. Training has three stages:
 
-1. **Predicciones fuera de pliegue.** La muestra se divide en $K$ pliegues (`folds=5`, estratificados en clasificación). Para cada pliegue, cada modelo base se entrena con los otros $K-1$ y predice el pliegue que ha quedado fuera. Así cada observación $i$ recibe una predicción $z_{im}$ de cada modelo $m$ hecha **sin haberla visto**.
-2. **Entrenamiento del metamodelo.** Con esas predicciones se forma una nueva matriz de predictoras $Z$ y se entrena $g$ con $(Z, y)$. En clasificación se usan las probabilidades (en binaria, solo la de la clase positiva; en multiclase, una columna por clase y modelo); si un modelo no las da, su función de decisión o su predicción. Por defecto $g$ es una regresión logística (con los pesos de clase en binaria) en clasificación y `RidgeCV` (regresión ridge con penalización elegida por validación cruzada) en regresión. Sus coeficientes indican cuánto pesa cada modelo base.
-3. **Modelo final.** Cada modelo base se vuelve a entrenar con toda la muestra. Para una observación nueva, $\hat y(x) = g\big(f_1(x), \dots, f_M(x)\big)$.
+1. **Out-of-fold predictions.** The sample is split into $K$ folds (`folds=5`, stratified in classification). For each fold, each base model is trained on the other $K-1$ and predicts the fold left out. This way each observation $i$ receives a prediction $z_{im}$ from each model $m$ made **without having seen it**.
+2. **Training the meta-model.** These predictions form a new predictor matrix $Z$ and $g$ is trained with $(Z, y)$. In classification the probabilities are used (in binary problems, only that of the positive class; in multiclass, one column per class and model); if a model does not give them, its decision function or its prediction. By default $g$ is a logistic regression (with the class weights in binary problems) in classification and `RidgeCV` (ridge regression with the penalty chosen by cross-validation) in regression. Its coefficients show how much each base model weighs.
+3. **Final model.** Each base model is retrained on the whole sample. For a new observation, $\hat y(x) = g\big(f_1(x), \dots, f_M(x)\big)$.
 
-Las predicciones fuera de pliegue son la clave del método. Si $g$ se entrenase con las predicciones de los modelos sobre su propia muestra de entrenamiento, daría todo el peso al modelo más sobreajustado (el que acierta el 100 % en entrenamiento) y fallaría con datos nuevos. El metamodelo debe ser sencillo y regularizado, porque las predicciones de los modelos base suelen estar muy correlacionadas entre sí.
+Out-of-fold predictions are the key to the method. If $g$ were trained with the predictions of the models on their own training sample, it would give all the weight to the most overfitted model (the one that is 100 % accurate on training) and would fail on new data. The meta-model must be simple and regularized, because the predictions of the base models are usually highly correlated with each other.
 
-### Comparación
+### Comparison
 
-| | Votación | Apilado |
+| | Voting | Stacking |
 |---|---|---|
-| Pesos de los modelos | Fijos (iguales o los de `weights=`) | Aprendidos por el metamodelo |
-| Entrenamientos de cada modelo base | 1 | $K + 1$ (6 con `folds=5`) |
-| Riesgo | Un modelo malo arrastra a la media | Sobreajuste del metamodelo si hay pocos datos |
-| Cuándo usarlo | Modelos de calidad parecida | Modelos de calidad distinta o complementarios |
+| Model weights | Fixed (equal or those in `weights=`) | Learned by the meta-model |
+| Trainings of each base model | 1 | $K + 1$ (6 with `folds=5`) |
+| Risk | A bad model drags the mean down | Overfitting of the meta-model if there are few data |
+| When to use it | Models of similar quality | Models of different quality or complementary models |
 
-**Cómo evaluar la combinación.** Las métricas de `model_ensemble` se calculan con la misma muestra del entrenamiento y son optimistas, sobre todo si algún modelo base está sobreajustado. Para saber si la combinación mejora a los modelos por separado hay que pasar todos a `cv_models`. En el apilado esto supone una validación cruzada anidada: 10 pliegues externos y, dentro de cada uno, los $K$ pliegues del metamodelo. Por eso tarda bastante más que los modelos por separado.
+**How to evaluate the combination.** The `model_ensemble` metrics are computed on the same training sample and are optimistic, especially if some base model is overfitted. To find out whether the combination beats the separate models, pass all of them to `cv_models`. For stacking this means a nested cross-validation: 10 outer folds and, inside each one, the $K$ folds of the meta-model. That is why it takes much longer than the separate models.
 
-*Referencias*: Wolpert, D. H. (1992). Stacked generalization. *Neural Networks*, 5(2), 241-259. Breiman, L. (1996). Stacked regressions. *Machine Learning*, 24, 49-64. Hastie, Tibshirani y Friedman (2009). *The Elements of Statistical Learning*, 2.ª ed., apartado 8.8. Kuncheva, L. I. (2014). *Combining Pattern Classifiers*, 2.ª ed. Wiley.
+*References*: Wolpert, D. H. (1992). Stacked generalization. *Neural Networks*, 5(2), 241-259. Breiman, L. (1996). Stacked regressions. *Machine Learning*, 24, 49-64. Hastie, Tibshirani and Friedman (2009). *The Elements of Statistical Learning*, 2nd ed., section 8.8. Kuncheva, L. I. (2014). *Combining Pattern Classifiers*, 2nd ed. Wiley.
 
 ::: ml4legos.training.model_train
 
