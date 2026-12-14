@@ -64,13 +64,13 @@ def _elbow(ks: np.ndarray, inertia: np.ndarray) -> int:
         return int(ks[0])
     x = (ks - ks.min()) / (ks.max() - ks.min())
     y = (inertia - inertia.min()) / ((inertia.max() - inertia.min()) or 1.0)
-    # recta del primero al último punto: distancia perpendicular
+    # line from the first to the last point: perpendicular distance
     x0, y0, x1, y1 = x[0], y[0], x[-1], y[-1]
     d = np.abs((y1 - y0) * x - (x1 - x0) * y + x1 * y0 - y1 * x0) / np.hypot(y1 - y0, x1 - x0)
     return int(ks[int(np.argmax(d))])
 
 
-# =========================================================================== 1. elección de k
+# =========================================================================== 1. choice of k
 @dataclass
 class KSelectionResult:
     """Result of ``Kmeans_selected_k``.
@@ -126,7 +126,7 @@ class KSelectionResult:
             ax.plot(ks, v, "-o", color=_MID, lw=1.8, markersize=5)
             ax.plot([kb], [self.table.loc[kb, col]], "o", color=_DARK, markersize=11, zorder=3)
             ax.axvline(kb, color=_DARK, ls="--", lw=1.2, alpha=0.8, label=f"Optimum: k = {kb}")
-            if col == "Inertia":  # recta del método kneedle
+            if col == "Inertia":  # line of the kneedle method
                 ax.plot([ks[0], ks[-1]], [v[0], v[-1]], ":", color="#969696", lw=1)
             ax.set_title(title, fontsize=11)
             ax.set_xlabel("Number of clusters k")
@@ -144,7 +144,7 @@ class KSelectionResult:
         return self.table._repr_html_()
 
 
-def Kmeans_selected_k(  # noqa: N802  (nombre pedido así)
+def Kmeans_selected_k(  # noqa: N802  (name requested this way)
     X,
     k_values=range(2, 9),
     scale: bool = True,
@@ -322,7 +322,7 @@ class SilhouetteResult:
         fig, ax = plt.subplots(figsize=(9, max(5.5, 0.9 * len(groups) + 4)), layout="constrained")
         cmap = plt.cm.Blues
         y0, ticks, ticklabels = 0, [], []
-        for j, g in enumerate(groups[::-1]):  # el primer grupo arriba
+        for j, g in enumerate(groups[::-1]):  # first cluster on top
             s = np.sort(self.values[self.labels == g])
             col = cmap(0.9 - 0.5 * j / max(1, len(groups) - 1))
             ys = np.arange(y0, y0 + len(s))
@@ -467,7 +467,7 @@ def silhouette_plot(
     return result
 
 
-# =========================================================================== 3. validación
+# =========================================================================== 3. validation
 @dataclass
 class ClusterValidation:
     """Result of ``validate_clusters``.
@@ -609,9 +609,9 @@ def _match(cont: pd.DataFrame, method: str) -> dict:
         return majority
     from scipy.optimize import linear_sum_assignment
 
-    r, c = linear_sum_assignment(-C)  # emparejamiento uno a uno que maximiza los aciertos
+    r, c = linear_sum_assignment(-C)  # one-to-one matching that maximises the hits
     out = {groups[j]: classes[i] for i, j in zip(r, c)}
-    for g in groups:  # grupos sobrantes (más grupos que clases): clase mayoritaria
+    for g in groups:  # leftover clusters (more clusters than classes): majority class
         out.setdefault(g, majority[g])
     return out
 

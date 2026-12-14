@@ -90,7 +90,7 @@ BINARY_WEIGHTING = {
 """Formas de aplicar los pesos de clase según el modelo."""
 
 
-# =========================================================================== modelos
+# =========================================================================== models
 @dataclass
 class BinaryModelSpec:
     id: str
@@ -188,7 +188,7 @@ def _register_defaults() -> None:
     reg("hgb", "Histogram Gradient Boosting",
         lambda s: HistGradientBoostingClassifier(random_state=s), "Boosting")
 
-    # Opcionales: se registran si están instalados (pip install "ml4legos[boosting]").
+    # Optional: registered if installed (pip install "ml4legos[boosting]").
     try:
         from xgboost import XGBClassifier
 
@@ -243,12 +243,12 @@ def list_binary_models() -> pd.DataFrame:
     return pd.DataFrame(rows).set_index("ID")
 
 
-# =========================================================================== métricas
+# =========================================================================== metrics
 @dataclass
 class BinaryMetricSpec:
     name: str
     func: Callable
-    needs: str  # "pred", "score" o "proba"
+    needs: str  # "pred", "score" or "proba"
     greater_is_better: bool = True
     description: str = ""
     bounds: tuple | None = (0.0, 1.0)
@@ -594,7 +594,7 @@ def _positive_scores(model, X, proba_only: bool):
     if hasattr(model, "predict_proba"):
         try:
             return model.predict_proba(X)[:, 1]
-        except Exception:  # noqa: BLE001  (p. ej. SVC sin probability=True)
+        except Exception:  # noqa: BLE001  (e.g. SVC without probability=True)
             pass
     if proba_only:
         return None
@@ -610,7 +610,7 @@ def _proba_matrix(model, X, k):
         P = np.asarray(model.predict_proba(X))
     except Exception:  # noqa: BLE001
         return None
-    if P.shape[1] != k:  # alguna clase no estaba en el entrenamiento del pliegue
+    if P.shape[1] != k:  # some class was not in the fold's training data
         classes = list(model.classes_)
         full = np.zeros((P.shape[0], k))
         full[:, classes] = P
@@ -734,8 +734,8 @@ def _pipeline(mid, seed, class_weight, w01, preprocessor):
     if how == "class_weight":
         est.set_params(**{spec.weight_param: dict(w01)})
     if len(w01) > 2 and getattr(est, "solver", None) == "liblinear":
-        est.set_params(solver="saga")  # liblinear no admite más de dos clases
-    # "priors": LDA, QDA y Naive Bayes usan por defecto la proporción de cada clase.
+        est.set_params(solver="saga")  # liblinear does not support more than two classes
+    # "priors": LDA, QDA and Naive Bayes use the proportion of each class by default.
     steps = [("model", est)]
     if preprocessor is not None:
         steps.insert(0, ("preprocessor", clone(preprocessor)))
@@ -853,7 +853,7 @@ def _context(X, y, task, pos_label, preprocessor, class_weight, min_per_class=1)
         _check_numeric_X(Xd, preprocessor)
         return _Ctx("regression", Xd, ys.to_numpy(dtype=float), [])
     if task == "classification" and pd.api.types.is_float_dtype(ys) and ys.nunique() > 20:
-        pass  # el usuario fuerza clasificación
+        pass  # the user forces classification
     Xp, y01, pos_label, weights, w01, sw_all, classes = _prepare(
         X, ys, pos_label, preprocessor, min_per_class, check_continuous=False)
     kind = "multiclass" if len(classes) > 2 else "binary"
@@ -1131,7 +1131,7 @@ class CVResult:
         """
         import matplotlib.pyplot as plt
 
-        s = self.table.dropna(subset=["Mean"]).iloc[::-1]  # el mejor arriba
+        s = self.table.dropna(subset=["Mean"]).iloc[::-1]  # best on top
         if ax is None:
             _, ax = plt.subplots(figsize=(8, 0.42 * len(s) + 1.6))
         ypos = np.arange(len(s))
@@ -1273,7 +1273,7 @@ def cv_models(
                    class_weight, folds)
     X, y01 = ctx.X, ctx.y
     registry = ctx.models()
-    # Modelos ya configurados (TrainedModel de model_train o model_ensemble).
+    # Already configured models (TrainedModel from model_train or model_ensemble).
     objects = {}
     if isinstance(models, (list, tuple)):
         plain = []
@@ -1288,7 +1288,7 @@ def cv_models(
                 plain.append(m)
         catalog_ids = [i for i in plain if i not in objects]
         if catalog_ids:
-            _model_ids(catalog_ids, None, registry)  # comprueba que existen
+            _model_ids(catalog_ids, None, registry)  # check that they exist
         ids = list(dict.fromkeys(plain))
     else:
         ids = _model_ids(models, None, registry)

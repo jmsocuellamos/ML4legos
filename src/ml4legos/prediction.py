@@ -23,7 +23,7 @@ from .training import TrainedModel
 
 __all__ = ["EvaluationReport", "PredictionResult", "evaluate_predict", "predict_model"]
 
-_TRAIN, _TEST = "#9ecae1", "#08519c"  # tonos azules: entrenamiento claro, test oscuro
+_TRAIN, _TEST = "#9ecae1", "#08519c"  # shades of blue: training light, test dark
 
 
 # =========================================================================== utilidades

@@ -81,7 +81,7 @@ class Relation:
     """Result of analysing one predictor against the target."""
 
     predictor: str
-    kind: str  # "numeric-numeric", "numeric-factor" o "factor-factor"
+    kind: str  # "numeric-numeric", "numeric-factor" or "factor-factor"
     table: pd.DataFrame
     tests: pd.DataFrame
     figure: object = None
@@ -119,7 +119,7 @@ def _subsection(title: str) -> None:
 
 def _show_table(table: pd.DataFrame, title: str) -> None:
     print(f"\n{title}")
-    try:  # en Jupyter/Colab se ve como tabla HTML
+    try:  # shown as an HTML table in Jupyter/Colab
         from IPython import get_ipython
         from IPython.display import display
 
@@ -301,7 +301,7 @@ def _num_num(df, pred, target, plot):
 
         fig, ax = plt.subplots(figsize=(7, 5))
         alpha = 0.6 if n < 1000 else 0.25
-        # Con muchos casos se dibuja una muestra (los estadísticos usan todos).
+        # With many cases a sample is plotted (the statistics use all of them).
         shown = d.sample(_MAX_POINTS, random_state=0) if n > _MAX_POINTS else d
         label = "Observations" if n <= _MAX_POINTS else f"Observations (random sample of {_MAX_POINTS})"
         ax.scatter(shown[pred], shown[target], s=12, alpha=alpha, color=_BAR, edgecolor="none", label=label)
@@ -353,7 +353,7 @@ def _num_factor(df, num, fac, plot, fac_is_target=False):
     if plot and len(levels) > 0:
         import matplotlib.pyplot as plt
 
-        # El objetivo siempre en el eje y: si el objetivo es el factor, cajas horizontales.
+        # The target is always on the y axis: if the target is the factor, horizontal boxes.
         horizontal = fac_is_target
         labels = [f"{lev} (n={len(g)})" if horizontal else f"{lev}\n(n={len(g)})" for lev, g in zip(levels, groups)]
         pos = np.arange(len(levels))
@@ -397,7 +397,7 @@ def _factor_factor(df, pred, target, plot):
     counts = pd.crosstab(d[pred], d[target]).reindex(index=rows, columns=cols, fill_value=0)
     row_pct = 100 * counts.div(counts.sum(axis=1).replace(0, np.nan), axis=0)
     total_pct = 100 * counts / counts.values.sum()
-    # Tabla: "n (% fila)" con totales
+    # Table: "n (% row)" with totals
     table = counts.astype(str) + " (" + row_pct.round(1).astype(str) + "%)"
     table["Total"] = counts.sum(axis=1).astype(str) + " (" + (100 * counts.sum(axis=1) / len(d)).round(1).astype(str) + "%)"
     col_tot = counts.sum(axis=0)
@@ -422,7 +422,7 @@ def _factor_factor(df, pred, target, plot):
 
         fig, (ax_s, ax_h) = plt.subplots(1, 2, figsize=(min(18, 6 + 0.9 * len(rows) + 0.9 * len(cols) + 4), 4.8),
                                          gridspec_kw={"width_ratios": [1.2, 1]})
-        # tonos azules, del claro al oscuro, uno por nivel del objetivo
+        # shades of blue, light to dark, one per target level
         blues = plt.get_cmap("Blues")
         shades = [blues(0.3 + 0.6 * j / max(1, len(cols) - 1)) for j in range(len(cols))]
         bottom = np.zeros(len(rows))
@@ -447,8 +447,8 @@ def _factor_factor(df, pred, target, plot):
         ax_s.set_title(f"{target} by {pred} (row percentages){sub}")
         ax_s.spines[["top", "right"]].set_visible(False)
 
-        # Mapa de calor en tonos azules: número de casos y % de cada nivel del objetivo dentro de cada
-        # nivel de la predictora (porcentajes por fila de la tabla de contingencia)
+        # Heat map in shades of blue: number of cases and % of each target level within each
+        # level of the predictor (row percentages of the contingency table)
         pct = row_pct.fillna(0)
         im = ax_h.imshow(pct.values.T, cmap="Blues", vmin=0, vmax=100, aspect="auto")
         fig.colorbar(im, ax=ax_h, label=f"% within {pred}")
@@ -457,7 +457,7 @@ def _factor_factor(df, pred, target, plot):
             for j in range(len(cols)):
                 ax_h.text(i, j, f"{counts.iat[i, j]}\n{pct.iat[i, j]:.1f}%", ha="center", va="center",
                           fontsize=8, color="white" if pct.iat[i, j] > 60 else "black")
-        # Objetivo en el eje y y predictora en el eje x, como en el resto de gráficos.
+        # Target on the y axis and predictor on the x axis, as in the other plots.
         ax_h.set_xticks(range(len(rows)), [str(r) for r in rows])
         ax_h.set_yticks(range(len(cols)), [str(c) for c in cols])
         ax_h.set_xlabel(pred)
@@ -470,7 +470,7 @@ def _factor_factor(df, pred, target, plot):
     return table, tests, fig
 
 
-# --------------------------------------------------------------------------- función principal
+# --------------------------------------------------------------------------- main function
 def dea_df(
     df: pd.DataFrame,
     target: str,
@@ -554,7 +554,7 @@ def dea_df(
     if y.notna().sum() == 0:
         raise ValueError(f"The target '{target}' has no observed values.")
     if plots:
-        import matplotlib.pyplot as plt  # noqa: F401  (error claro si falta matplotlib)
+        import matplotlib.pyplot as plt  # noqa: F401  (clear error if matplotlib is missing)
 
     # 1. Target ------------------------------------------------------------
     if show:
@@ -627,7 +627,7 @@ def dea_df(
             if fig is not None:
                 _show_figure(fig, show)
 
-    if plots and not show:  # las figuras quedan en el informe, pero no se acumulan abiertas
+    if plots and not show:  # figures stay in the report, but do not pile up open
         import matplotlib.pyplot as plt
 
         for f in [target_fig, missing_fig] + [r.figure for r in report.relations.values()]:

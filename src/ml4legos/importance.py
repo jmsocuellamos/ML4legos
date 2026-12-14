@@ -38,7 +38,7 @@ def _as_model(model) -> TrainedModel:
     if isinstance(model, TrainedModel):
         return model
     if hasattr(model, "model") and isinstance(model.model, TrainedModel):
-        return model.model  # OptimizationResult o SelectionResult
+        return model.model  # OptimizationResult or SelectionResult
     raise ValueError("model must be the result of model_train, optimize_model or variable_selection.")
 
 
@@ -77,7 +77,7 @@ def _blues(values, lo=0.35, hi=0.95):
 def _barh(series: pd.Series, xlabel: str, title: str, ax=None, fmt="{:.1f}"):
     import matplotlib.pyplot as plt
 
-    s = series.iloc[::-1]  # la mayor arriba
+    s = series.iloc[::-1]  # largest on top
     if ax is None:
         _, ax = plt.subplots(figsize=(8, 0.38 * len(s) + 1.5))
     ax.barh(range(len(s)), s.to_numpy(), color=_blues(s.to_numpy()), edgecolor="#08519c", linewidth=0.6)
@@ -424,7 +424,7 @@ class ShapResult:
         rng = np.random.default_rng(0)
         for i, c in enumerate(order):
             v = vals[c].to_numpy(dtype=float)
-            # desplazamiento vertical según la densidad, para que se vean los puntos
+            # vertical jitter according to density, so the points can be seen
             hist, edges = np.histogram(v, bins=40)
             dens = hist[np.clip(np.digitize(v, edges) - 1, 0, len(hist) - 1)] / max(hist.max(), 1)
             yj = i + rng.uniform(-0.38, 0.38, len(v)) * dens
@@ -579,7 +579,7 @@ def _gather_model(model, Xs, bg, variables):
         names = _model_columns(model, T.shape[1])
         T = np.asarray(T, dtype=float)
         groups = _group(names, variables)
-        # comprobación: mezcla aleatoria de predictoras de distintas filas
+        # check: random mix of predictors from different rows
         rng = np.random.default_rng(0)
         k = min(30, len(both))
         rows = rng.integers(0, len(both), size=(k, len(variables)))
@@ -730,12 +730,12 @@ def shapley_values(
             for j, g in enumerate(groups):
                 agg[:, g] += vals[:, j]
             values, base = agg, np.asarray(sv.base_values, dtype=float)
-        except Exception:  # noqa: BLE001 - si TreeExplainer no admite el modelo, permutaciones
+        except Exception:  # noqa: BLE001 - if TreeExplainer does not support the model, permutations
             values = None
     if values is None:
         explainer_name = "permutation"
         fast = None if model.members else _gather_model(model, Xs, bg, variables)
-        if fast is not None:  # preprocesado columna a columna: se precalcula una sola vez
+        if fast is not None:  # column-by-column preprocessing: computed only once
             call, data_s, data_b = fast
         else:
             enc = _Encoder(pd.concat([Xs, bg]))
@@ -755,20 +755,20 @@ def shapley_values(
         expl = shap.PermutationExplainer(f, masker, seed=seed)
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            # "auto": 10 permutaciones antitéticas de las predictoras por observación
+            # "auto": 10 antithetic permutations of the predictors per observation
             me = 10 * (2 * len(variables) + 1) if max_evals == "auto" else int(max_evals)
             sv = expl(data_s, max_evals=max(me, 2 * len(variables) + 1), silent=True)
         values, base = np.asarray(sv.values, dtype=float), np.asarray(sv.base_values, dtype=float)
 
-    # salida que se explica
+    # output being explained
     index = Xs.index
     all_values, base_values = {}, {}
-    if values.ndim == 3:  # una salida por clase
+    if values.ndim == 3:  # one output per class
         code_classes = [classes[int(c)] for c in pipe.classes_] if classes else list(range(values.shape[2]))
         for k, lab in enumerate(code_classes):
             all_values[lab] = pd.DataFrame(values[:, :, k], index=index, columns=variables)
             base_values[lab] = float(np.mean(base[..., k]))
-        if len(code_classes) == 2:  # binaria: la clase positiva (código 1)
+        if len(code_classes) == 2:  # binary: the positive class (code 1)
             shown = code_classes[1]
             all_values, base_values = {}, {}
             vdf = pd.DataFrame(values[:, :, 1], index=index, columns=variables)
@@ -790,7 +790,7 @@ def shapley_values(
     else:
         output = f"probability of {shown}"
 
-    if all_values:  # importancia: media sobre todas las clases
+    if all_values:  # importance: mean over all classes
         mabs = sum(v.abs().mean() for v in all_values.values()) / len(all_values)
     else:
         mabs = vdf.abs().mean()

@@ -25,7 +25,7 @@ from sklearn.impute import KNNImputer, SimpleImputer
 
 try:  # estable desde scikit-learn 1.10
     from sklearn.impute import IterativeImputer
-except ImportError:  # scikit-learn < 1.10: hay que activarlo
+except ImportError:  # scikit-learn < 1.10: it must be enabled
     from sklearn.experimental import enable_iterative_imputer  # noqa: F401
     from sklearn.impute import IterativeImputer
 from sklearn.pipeline import Pipeline
@@ -301,7 +301,7 @@ def build_preprocessor(
     if not transformers:
         raise ValueError("There are no numeric or categorical variables to preprocess.")
     columns = ColumnTransformer(transformers, verbose_feature_names_out=False)
-    columns.set_output(transform="pandas")  # DataFrames con nombres de columna
+    columns.set_output(transform="pandas")  # DataFrames with column names
     steps: list[tuple[str, object]] = [("columns", columns)]
     steps.extend(custom_steps or [])
     return Pipeline(steps)
@@ -519,14 +519,14 @@ def preproces_df(
         seed=seed,
     )
     try:
-        Xt_train = pipeline.fit_transform(X_train, y_train)  # AJUSTE solo con train
+        Xt_train = pipeline.fit_transform(X_train, y_train)  # FIT on train only
     except ValueError as exc:
         if scaling == "box-cox" and "strictly positive" in str(exc):
             raise ValueError(
                 "Box-Cox only accepts strictly positive values. Use scaling='yeo-johnson'."
             ) from exc
         raise
-    Xt_test = pipeline.transform(X_test) if X_test is not None else None  # solo TRANSFORMA test
+    Xt_test = pipeline.transform(X_test) if X_test is not None else None  # only TRANSFORM test
 
     if verbose:
         _print_summary(numeric, categorical, ignore_features, pipeline, Xt_train, Xt_test)

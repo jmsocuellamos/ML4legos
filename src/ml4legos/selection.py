@@ -75,13 +75,13 @@ class _SelectColumns(TransformerMixin, BaseEstimator):
 
 def _importance_kind(est) -> str | None:
     """Which importance a trained estimator provides (None if none)."""
-    for obj in (est, getattr(est, "estimator_", None)):  # RANSAC guarda el modelo en estimator_
+    for obj in (est, getattr(est, "estimator_", None)):  # RANSAC stores the model in estimator_
         if obj is None:
             continue
         try:
             if getattr(obj, "feature_importances_", None) is not None:
                 return "feature_importances_"
-        except Exception:  # noqa: BLE001 - algunos modelos lanzan error en vez de no tener el atributo
+        except Exception:  # noqa: BLE001 - some models raise an error instead of lacking the attribute
             pass
         try:
             if getattr(obj, "coef_", None) is not None:
@@ -109,7 +109,7 @@ def _raw_importance(est) -> np.ndarray:
     if hasattr(coef, "toarray"):
         coef = coef.toarray()
     coef = np.abs(np.atleast_2d(coef))
-    return coef.sum(axis=0)  # multiclase: suma sobre las clases
+    return coef.sum(axis=0)  # multiclass: sum over the classes
 
 
 def _transformed_names(pipe: Pipeline, X: pd.DataFrame, n_out: int) -> list[str]:
@@ -210,7 +210,7 @@ def _eliminate(base, X, y, sw, variables, min_features, test=None, ctx=None, met
         if len(current) <= min_features:
             break
         imp = _variable_importance(pipe, X[current], current)
-        worst = int(np.flatnonzero(imp == imp.min())[-1])  # empate: la última
+        worst = int(np.flatnonzero(imp == imp.min())[-1])  # tie: the last one
         removed.append(current.pop(worst))
     return removed, current, scores
 
@@ -230,7 +230,7 @@ def _cv_subset(base, X, y, sw, keep, tr, te, ctx, metric):
         return ctx.score(pipe, X.iloc[te], y[te], [metric])[metric]
 
 
-# =========================================================================== catálogo
+# =========================================================================== catalogue
 _SUPPORT_CACHE: dict[str, pd.DataFrame] = {}
 
 
@@ -496,7 +496,7 @@ def variable_selection(
 
     if not isinstance(X, pd.DataFrame):
         raise ValueError("X must be a DataFrame with the predictor names.")
-    # predictoras: las que usó el modelo (si ya era un modelo con selección, las de partida)
+    # predictors: those used by the model (if it already was a model with selection, the starting ones)
     base = model.unfitted()
     if "select" in base.named_steps:
         variables = list(base.named_steps["select"].columns)
@@ -528,7 +528,7 @@ def variable_selection(
     from joblib import Parallel, delayed
 
     start = time.perf_counter()
-    # 1. eliminación recursiva dentro de cada pliegue
+    # 1. recursive elimination within each fold
     paths = Parallel(n_jobs=n_jobs)(
         delayed(_fold_path)(base, Xc, yc, sw, variables, min_features, tr, te, ctx, metric)
         for tr, te in splits)
@@ -542,7 +542,7 @@ def variable_selection(
     if spec.bounds is not None:
         lower, upper = lower.clip(*spec.bounds), upper.clip(*spec.bounds)
 
-    # 2. número de predictoras
+    # 2. number of predictors
     if mean.isna().all():
         raise RuntimeError(f"Could not compute {metric} with this model.")
     best_n = int(mean.idxmax() if greater else mean.idxmin())
@@ -553,26 +553,26 @@ def variable_selection(
     else:
         n_sel = best_n
 
-    # 3. orden de relevancia con toda la muestra
+    # 3. relevance order with the whole sample
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         removed, last, _ = _eliminate(base, Xc, yc, sw, variables, min_features)
         full_pipe = _fit(_subset_pipeline(base, variables), Xc, yc, sw)
         imp_all = _variable_importance(full_pipe, Xc[variables], variables)
-    if len(last) > 1:  # las que quedan al final, ordenadas por su importancia
+    if len(last) > 1:  # those remaining at the end, ordered by importance
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             p_last = _fit(_subset_pipeline(base, last), Xc, yc, sw)
             imp_last = _variable_importance(p_last, Xc[last], last)
         last = [last[i] for i in np.argsort(-imp_last, kind="stable")]
-    order = last + removed[::-1]  # de más a menos relevante
+    order = last + removed[::-1]  # from most to least relevant
     selected = order[:n_sel]
     ranking = pd.Series(range(1, len(order) + 1), index=pd.Index(order, name="Predictor"), name="Rank")
     total = imp_all.sum()
     importance = pd.Series(imp_all / total if total > 0 else imp_all, index=pd.Index(variables, name="Predictor"),
                            name="Importance").loc[order].round(4)
 
-    # tabla: predictoras añadidas por orden de relevancia
+    # table: predictors added in order of relevance
     rows = []
     for n in sizes:
         added = order[n - 1] if n > min_features else ", ".join(map(str, order[:min_features]))
@@ -581,7 +581,7 @@ def variable_selection(
     table = pd.DataFrame(rows, index=pd.Index(range(1, len(rows) + 1), name="Step")).round(4)
     path_time = time.perf_counter() - start
 
-    # 4. comparación con los mismos pliegues y modelo final
+    # 4. comparison with the same folds and final model
     vals, times = {}, {}
     for key, keep in (("all", variables), ("selected", selected)):
         t0 = time.perf_counter()

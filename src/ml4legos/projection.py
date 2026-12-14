@@ -69,8 +69,8 @@ from ._trust import TRUST_MAX_SAMPLES, sampled_trustworthiness
 from .eda import is_factor
 from .mds import MDS_METHODS, dissimilarities, fit_mds, kruskal_label, mds_diagnostics
 
-# --------------------------------------------------------------------------- catálogo
-# id -> (nombre, constructor(n_components, seed, **params), familia, prefijo de las columnas)
+# --------------------------------------------------------------------------- catalogue
+# id -> (name, constructor(n_components, seed, **params), family, column prefix)
 _METHODS: dict[str, tuple] = {
     "pca": ("PCA", lambda n, s, **p: PCA(n_components=n, random_state=s, **p), "variance", "PC"),
     "ipca": ("Incremental PCA", lambda n, s, **p: IncrementalPCA(n_components=n, **p), "variance", "PC"),
@@ -103,7 +103,7 @@ _METHODS["umap"] = ("UMAP", _umap, "manifold", "Dim")
 METHODS = {k: v[0] for k, v in _METHODS.items()}
 """Métodos disponibles en ``dimred``: identificador -> nombre."""
 
-_DEFAULT_ALL = ("pca", "ipca", "kpca", "fa", "sparsepca")  # n_components=None -> todas
+_DEFAULT_ALL = ("pca", "ipca", "kpca", "fa", "sparsepca")  # n_components=None -> all
 LINEAR_FAMILIES = ("variance", "factor", "linear")
 """Familias con cargas (contribuciones de las variables): PCA, SVD, Sparse PCA, FA, ICA, NMF."""
 
@@ -289,7 +289,7 @@ def dimred(
         model = build(n_components, seed, **params)
         scores_arr = model.fit_transform(Z)
         if family in LINEAR_FAMILIES:
-            # Cargas: en ICA, la matriz de mezcla (cómo cada fuente compone cada variable)
+            # Loadings: in ICA, the mixing matrix (how each source makes up each variable)
             L = model.mixing_ if method == "ica" else model.components_.T
             loadings = pd.DataFrame(L, index=X.columns, columns=[f"{prefix}{i + 1}" for i in range(L.shape[1])])
             loadings.index.name = "Variable"
@@ -381,12 +381,12 @@ def _variance(model, family, Z, S, comps):
         note = "Share of the total variance of the data explained by each component."
     elif family == "kernel":
         ev = np.asarray(model.eigenvalues_)
-        try:  # varianza total en el espacio del núcleo = traza del núcleo centrado
+        try:  # total variance in kernel space = trace of the centred kernel
             from sklearn.preprocessing import KernelCenterer
 
             total = np.trace(KernelCenterer().fit_transform(model._get_kernel(Z)))
             note = "Share of the total variance in the kernel feature space (eigenvalues / trace of the centred kernel)."
-        except Exception:  # pragma: no cover - API privada de scikit-learn
+        except Exception:  # pragma: no cover - private scikit-learn API
             total = ev.sum()
             note = "Share of the variance in the kernel feature space, relative to the computed components."
         ratio = ev / total
@@ -396,7 +396,7 @@ def _variance(model, family, Z, S, comps):
         ratio = (L ** 2).sum(axis=1) / total
         note = "Sum of squared loadings of each factor over the total variance of the data."
     else:
-        # R² de reconstruir linealmente los datos con las primeras k componentes
+        # R² of linearly reconstructing the data with the first k components
         Zc = Z - Z.mean(axis=0)
         Sc = S - S.mean(axis=0)
         total = (Zc ** 2).sum()
@@ -505,7 +505,7 @@ def plot_variance(proj: Projection, thresholds=(70, 80, 90), figsize=(12, 4.5), 
     return _finish(fig, show)
 
 
-# --------------------------------------------------------------------------- cargas y variables
+# --------------------------------------------------------------------------- loadings and variables
 def _matrix(proj: Projection, kind: str | None) -> tuple[pd.DataFrame, str]:
     """Loadings, contributions (%) or correlations, only for methods with loadings."""
     if not proj.has_loadings:
@@ -748,7 +748,7 @@ def biplot(proj: Projection, y=None, components=(1, 2), kind: str | None = None,
     xs = xs / max(xs.max() - xs.min(), 1e-12)
     ys = ys / max(ys.max() - ys.min(), 1e-12)
     arrows = mat[[c1, c2]]
-    # Las flechas se ajustan a la nube de puntos
+    # The arrows are scaled to the point cloud
     k = 0.9 * max(xs.abs().max(), ys.abs().max()) / max(1e-12, np.nanmax(np.abs(arrows.to_numpy())))
     fig, ax = plt.subplots(figsize=figsize)
     _scatter_by(ax, xs, ys, y, s=10)

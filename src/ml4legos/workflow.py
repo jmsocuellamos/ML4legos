@@ -74,7 +74,7 @@ class _Workflow:
                 f"The target column '{self.target}' is not in the data. "
                 f"Available columns: {list(data.columns)}."
             )
-        # SUPOSICIÓN: las filas sin valor en el objetivo se descartan.
+        # ASSUMPTION: rows with no value in the target are discarded.
         data = data.dropna(subset=[self.target])
         X = data.drop(columns=[self.target])
         y = data[self.target]
@@ -156,7 +156,7 @@ class Regression(_Workflow):
     task = "regression"
 
 
-# --- Tareas sin variable objetivo ------------------------------------------------
+# --- Tasks without a target variable -------------------------------------------
 
 
 class _Unsupervised:

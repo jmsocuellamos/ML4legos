@@ -29,7 +29,7 @@ from .models import get_models, register_model
 
 TASK = "dimensionality_reduction"
 
-# Métodos lineales y manifold, todos en el mismo catálogo.
+# Linear and manifold methods, all in the same catalogue.
 _t = TASK
 register_model("pca", "PCA", lambda s, n: PCA(n_components=n, random_state=s), _t)
 register_model("svd", "Truncated SVD", lambda s, n: TruncatedSVD(n_components=n, random_state=s), _t)

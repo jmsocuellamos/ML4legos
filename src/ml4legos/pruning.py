@@ -34,7 +34,7 @@ PRUNING_RULES = {
 }
 """Criterios para elegir alpha en ``prune_tree``."""
 
-# hiperparámetros de pre-poda que se anulan para dejar crecer el árbol completo
+# pre-pruning hyperparameters that are disabled to let the full tree grow
 _PREPRUNING = {"max_depth": None, "min_samples_split": 2, "min_samples_leaf": 1, "max_leaf_nodes": None,
                "min_impurity_decrease": 0.0, "min_weight_fraction_leaf": 0.0}
 
@@ -127,7 +127,7 @@ class PruningResult:
         ax.set_xlabel("α (cost-complexity parameter; larger = smaller tree)")
         ax.set_ylabel(f"{self.metric} (CV)")
         ax.grid(alpha=0.3)
-        # eje superior: número de hojas en unos cuantos subárboles separados en el gráfico
+        # top axis: number of leaves for a few well-separated subtrees in the plot
         top = ax.twiny()
         top.set_xscale("symlog", linthresh=float(pos.min()) if len(pos) else 1e-6)
         top.set_xlim(ax.get_xlim())
@@ -208,7 +208,7 @@ class PruningResult:
         fig, ax = plt.subplots(figsize=(width, 2.2 * (depth + 1)), layout="constrained")
         arts = plot_tree(tree, feature_names=names, class_names=classes, filled=False, rounded=True,
                          impurity=False, proportion=True, max_depth=max_depth, fontsize=fontsize, ax=ax)
-        for art in arts:  # cajas en tonos azules
+        for art in arts:  # boxes in shades of blue
             box = art.get_bbox_patch()
             if box is not None:
                 box.set_facecolor("#deebf7")
@@ -226,7 +226,7 @@ class PruningResult:
         return self.table._repr_html_()
 
 
-# =========================================================================== cálculo
+# =========================================================================== computation
 def _tree_estimator(model: TrainedModel):
     est = model.pipeline[-1]
     if isinstance(est, (DecisionTreeClassifier, DecisionTreeRegressor)):
@@ -252,7 +252,7 @@ def _collapse_alphas(tree) -> np.ndarray:
     n = t.node_count
     astar = np.zeros(n)
     funcs = [None] * n
-    for node in range(n - 1, -1, -1):  # los hijos tienen índices mayores que el padre
+    for node in range(n - 1, -1, -1):  # children have larger indices than the parent
         if left[node] == -1:
             funcs[node] = (np.zeros(1), np.array([R[node]]), np.ones(1))
             continue
@@ -263,7 +263,7 @@ def _collapse_alphas(tree) -> np.ndarray:
         il = np.searchsorted(bl, bp, side="right") - 1
         ir = np.searchsorted(br, bp, side="right") - 1
         rk, lk = rl[il] + rr[ir], ll[il] + lr[ir]
-        # D(alpha) = rk + alpha*lk - R(t) - alpha: creciente; raíz en el tramo que la contiene
+        # D(alpha) = rk + alpha*lk - R(t) - alpha: increasing; root in the segment that contains it
         d0 = rk + bp * lk - R[node] - bp
         if d0[0] >= 0:
             a = 0.0
@@ -308,12 +308,12 @@ class _PrunedPredictor:
         nodes = np.full((P.shape[0], width), -1, dtype=np.int64)
         rows = np.repeat(np.arange(P.shape[0]), depth)
         cols = np.arange(P.nnz) - np.repeat(P.indptr[:-1], depth)
-        nodes[rows, cols] = P.indices  # de la raíz a la hoja (los índices crecen al bajar)
+        nodes[rows, cols] = P.indices  # from the root to the leaf (indices grow going down)
         self.nodes = nodes
         self.depth = depth
         A = np.full(nodes.shape, -1.0)
         A[rows, cols] = self.astar[P.indices]
-        A[np.arange(P.shape[0]), depth - 1] = -1.0  # en la hoja siempre se para
+        A[np.arange(P.shape[0]), depth - 1] = -1.0  # always stop at the leaf
         self.A = A
 
     def leaves(self, alpha):
@@ -369,7 +369,7 @@ def _candidates(alphas: np.ndarray, max_alphas: int | None) -> np.ndarray:
     n = len(alphas)
     if max_alphas is None or n <= max_alphas:
         return alphas
-    # índices contados desde el final (raíz) con espaciado geométrico
+    # indices counted from the end (root) with geometric spacing
     back = np.unique(np.round(np.geomspace(1, n, max_alphas)).astype(int)) - 1
     idx = np.unique(np.r_[0, n - 1 - back, n - 1])
     return alphas[idx]
@@ -506,7 +506,7 @@ def prune_tree(
     tree0.set_params(ccp_alpha=0.0)
 
     start = time.perf_counter()
-    # 1. secuencia de poda del árbol completo con toda la muestra
+    # 1. pruning sequence of the full tree with the whole sample
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         if len(base) > 1:
@@ -519,17 +519,17 @@ def prune_tree(
     all_alphas = np.maximum(np.asarray(path.ccp_alphas, dtype=float), 0.0)
     path_df = pd.DataFrame({"Alpha": all_alphas, "Impurity": np.asarray(path.impurities, dtype=float)},
                            index=pd.Index(range(len(all_alphas)), name="Subtree"))
-    # alphas distintos (dos subárboles seguidos pueden tener el mismo alpha efectivo)
+    # distinct alphas (two consecutive subtrees can have the same effective alpha)
     uniq = np.unique(all_alphas)
     tol = 1e-12 * max(float(uniq[-1]), 1e-300)
-    uniq = uniq[np.r_[True, np.diff(uniq) > tol]]  # quita alphas repetidos por redondeo
+    uniq = uniq[np.r_[True, np.diff(uniq) > tol]]  # remove alphas repeated by rounding
     uniq[uniq <= tol] = 0.0
     alphas = _candidates(uniq, max_alphas)
-    # cada subárbol T_k es el óptimo en [alpha_k, alpha_k+1): se entrena con un alpha una millonésima
-    # mayor que alpha_k para que los empates por redondeo no cambien el subárbol
+    # each subtree T_k is optimal in [alpha_k, alpha_k+1): it is trained with an alpha one millionth
+    # larger than alpha_k so that rounding ties do not change the subtree
     fit_alphas = np.where(alphas > 0, alphas * (1 + _EPS), 0.0)
 
-    # 2. validación cruzada de cada subárbol
+    # 2. cross-validation of each subtree
     from joblib import Parallel, delayed
 
     vals = Parallel(n_jobs=n_jobs)(
@@ -548,11 +548,11 @@ def prune_tree(
         ok = mean >= mean[ib] - se[ib]
     else:
         ok = mean <= mean[ib] + se[ib]
-    i1 = int(np.max(np.where(ok)[0]))  # mayor alpha = árbol más pequeño
+    i1 = int(np.max(np.where(ok)[0]))  # larger alpha = smaller tree
     a_best, a_1se = float(alphas[ib]), float(alphas[i1])
     fit_of = {a_best: float(fit_alphas[ib]), a_1se: float(fit_alphas[i1]), 0.0: 0.0}
 
-    # 4. tamaño de cada subárbol (con toda la muestra), a partir del árbol completo
+    # 4. size of each subtree (with the whole sample), from the full tree
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         full0 = clone(tree0).fit(Xt, yc, **({"sample_weight": sw} if sw is not None else {}))
@@ -567,7 +567,7 @@ def prune_tree(
     table[["Mean", "SD", "SE"]] = table[["Mean", "SD", "SE"]].round(4)
     path_time = time.perf_counter() - start
 
-    # 5. modelos finales y comparación
+    # 5. final models and comparison
     def pipe_with(a):
         p = clone(base)
         p.steps[-1] = ("model", clone(tree0).set_params(ccp_alpha=fit_of.get(float(a), float(a))))
@@ -611,7 +611,7 @@ def prune_tree(
     metrics = pd.DataFrame(mrow).set_index("ID").round(4)
     o, f_ = comparison.loc["original"], comparison.loc["full"]
     if o["Alpha"] == 0 and o["Leaves"] == f_["Leaves"] and o["Depth"] == f_["Depth"]:
-        # el árbol de partida ya era el completo: la fila sería repetida
+        # the starting tree was already the full one: the row would be repeated
         comparison, metrics = comparison.drop(index="full"), metrics.drop(index="full")
         comparison = comparison.rename(index={"original": "full"})
         metrics = metrics.rename(index={"original": "full"})

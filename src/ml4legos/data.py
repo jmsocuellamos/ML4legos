@@ -137,7 +137,7 @@ def split_sample(
         X, y, train_size=train_size, random_state=seed, stratify=y if use_strata else None
     )
     if with_val:
-        # Número de filas exacto para evitar errores de redondeo (0.15 / 0.3 = 0.4999...).
+        # Exact number of rows to avoid rounding errors (0.15 / 0.3 = 0.4999...).
         n_val = round(validation_size * len(df))
         if not 0 < n_val < len(y_rest):
             raise ValueError("validation_size leaves an empty validation or test set.")

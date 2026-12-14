@@ -107,7 +107,7 @@ class LagForecaster(BaseEstimator):
         window = list(self.window_)
         preds = []
         for _ in range(horizon):
-            x = np.array(window[::-1][: self.lags]).reshape(1, -1)  # lag_1 primero
+            x = np.array(window[::-1][: self.lags]).reshape(1, -1)  # lag_1 first
             value = float(self.estimator_.predict(x)[0])
             preds.append(value)
             window.append(value)
@@ -149,7 +149,7 @@ class StatsmodelsForecaster(BaseEstimator):
         return np.asarray(self.result_.forecast(horizon))
 
 
-# --- Catálogo ------------------------------------------------------------------
+# --- Catalogue -----------------------------------------------------------------
 
 _t = TASK
 register_model("naive", "Naive (last value)", lambda s: NaiveForecaster("last"), _t)
@@ -175,7 +175,7 @@ def _register_optional() -> None:
 _register_optional()
 
 
-# --- Evaluación ----------------------------------------------------------------
+# --- Evaluation ----------------------------------------------------------------
 
 _METRICS = {"MAE": False, "RMSE": False, "MAPE (%)": False}
 

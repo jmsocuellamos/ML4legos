@@ -85,7 +85,7 @@ def list_models(task: str) -> pd.DataFrame:
     ).set_index("ID")
 
 
-# --- Modelos incluidos de serie -------------------------------------------------
+# --- Built-in models -----------------------------------------------------------
 
 _c = "classification"
 register_model("lr", "Logistic Regression", lambda s: LogisticRegression(max_iter=1000, random_state=s), _c)

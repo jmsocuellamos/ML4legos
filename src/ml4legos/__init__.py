@@ -20,7 +20,7 @@ Or with the standalone functions::
     board.best      # best Pipeline, already trained
 """
 
-from . import clustering, decomposition, timeseries  # registran sus catálogos de modelos
+from . import clustering, decomposition, timeseries  # register their model catalogues
 from .compare import Leaderboard, compare_task_models
 from .data import split_sample
 from .eda import dea_df
@@ -86,7 +86,7 @@ from .projection import (
 from .preprocessing import build_preprocessor, infer_column_types, make_preprocessor, preproces_df
 from .workflow import Classification, Clustering, DimensionalityReduction, Regression, TimeSeries
 
-__version__ = "0.1.3"
+__version__ = "0.1.4"
 
 __all__ = [
     "PatternResult",

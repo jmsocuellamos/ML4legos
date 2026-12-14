@@ -430,7 +430,7 @@ def model_ensemble(
                 f"these data are {ctx.kind}" + (f" with classes {ctx.classes}." if ctx.classes else ".")
             )
     ids, seen = [], {}
-    for m in members:  # identificadores únicos
+    for m in members:  # unique identifiers
         seen[m.id] = seen.get(m.id, 0) + 1
         ids.append(m.id if seen[m.id] == 1 else f"{m.id}_{seen[m.id]}")
     estimators = [(i, _member_estimator(m)) for i, m in zip(ids, members)]
@@ -463,7 +463,7 @@ def model_ensemble(
         else:
             cv = StratifiedKFold(n_splits=folds, shuffle=True, random_state=seed)
             if final_estimator is None:
-                # En binaria con pesos, el modelo final también los usa; si no, ignoraría la clase minoritaria.
+                # In binary with weights, the final model uses them too; otherwise it would ignore the minority class.
                 cw = dict(ctx.w01) if ctx.kind == "binary" and ctx.class_weight else None
                 final_estimator = LogisticRegression(max_iter=1000, class_weight=cw)
             ens = StackingClassifier(estimators, final_estimator=final_estimator, cv=cv, n_jobs=n_jobs)

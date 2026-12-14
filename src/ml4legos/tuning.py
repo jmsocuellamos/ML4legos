@@ -48,10 +48,10 @@ SEARCH_METHODS = {
 
 LOG = "log"
 
-# Espacios por defecto. Formato de cada hiperparámetro:
-#   (mín, máx)          intervalo uniforme (entero si los dos extremos son enteros)
-#   (mín, máx, "log")   intervalo en escala logarítmica
-#   [v1, v2, ...]       valores concretos (categórico)
+# Default spaces. Format of each hyperparameter:
+#   (min, max)          uniform interval (integer if both ends are integers)
+#   (min, max, "log")   interval on a logarithmic scale
+#   [v1, v2, ...]       specific values (categorical)
 _TREE = {"max_depth": (2, 20), "min_samples_leaf": (1, 50)}
 _FOREST = {"n_estimators": (100, 500), "max_depth": (3, 30), "min_samples_leaf": (1, 20),
            "max_features": ["sqrt", "log2", 0.3, 0.5, 0.7]}
@@ -377,7 +377,7 @@ def optimize_model(
     if not params:
         raise ValueError("params is empty.")
     pipe0 = model.unfitted()
-    # semilla fija en el propio modelo (y en los de una combinación) para que sea reproducible
+    # fixed seed in the model itself (and in those of a combination) for reproducibility
     for key, val in pipe0.named_steps["model"].get_params(deep=True).items():
         if key.split("__")[-1] in ("random_state", "random_seed") and val is None:
             pipe0.set_params(**{f"model__{key}": seed})
@@ -434,7 +434,7 @@ def optimize_model(
             search = pd.DataFrame({
                 **{k: res[f"param_model__{k}"].to_numpy() for k in params},
                 "Mean": sign * res["mean_test_score"].to_numpy(),
-                # SD muestral (n - 1), como en cv_models y en la tabla comparativa
+                # sample SD (n - 1), as in cv_models and in the comparison table
                 "SD": res["std_test_score"].to_numpy() * np.sqrt(folds / (folds - 1)),
             })
             if method == "halving":
@@ -446,7 +446,7 @@ def optimize_model(
         raise RuntimeError(f"No combination gave a value of {metric}: check that the model "
                            "can compute it (for example, AUC needs probabilities).")
 
-    # mejor combinación (en halving, entre las evaluadas con más datos)
+    # best combination (in halving, among those evaluated with the most data)
     cand = search
     if method == "halving":
         cand = search[search["Round"] == search["Round"].max()]
@@ -454,7 +454,7 @@ def optimize_model(
     best = {k: _py(search.loc[best_i, k]) for k in params}
     search.index = pd.RangeIndex(1, len(search) + 1, name="Combination")
 
-    # comparación con los mismos pliegues
+    # comparison with the same folds
     tuned_pipe = clone(pipe0).set_params(**{f"model__{k}": v for k, v in best.items()})
     from joblib import Parallel, delayed
 
@@ -484,7 +484,7 @@ def optimize_model(
                           "Optimized": pd.Series({p: _fmt(best[p]) for p in params}, dtype=object)})
     hyper.index.name = "Hyperparameter"
 
-    # modelo optimizado entrenado con toda la muestra
+    # optimised model trained with the whole sample
     t0 = time.perf_counter()
     fitted = _fit(tuned_pipe, ctx.X, ctx.y, sw)
     elapsed = time.perf_counter() - t0
@@ -529,7 +529,7 @@ def _search_table(search, name, metric, greater, n=None):
     df = search.copy()
     df["Model"] = [f"{name} #{i}" for i in df.index]
     df["Hyperparameters"] = [", ".join(f"{p}={_fmt(_py(r[p]))}" for p in params) for _, r in df.iterrows()]
-    df["_order"] = np.arange(len(df))  # empates: en el orden de la búsqueda (como la elección del mejor)
+    df["_order"] = np.arange(len(df))  # ties: in search order (as in choosing the best)
     keys, asc = ["Mean", "_order"], [not greater, True]
     if "Samples" in df:
         keys, asc = ["Samples"] + keys, [False] + asc

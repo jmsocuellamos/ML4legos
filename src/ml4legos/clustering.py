@@ -29,7 +29,7 @@ from .models import get_models, register_model
 
 TASK = "clustering"
 
-# (nombre, mayor_es_mejor)
+# (name, higher_is_better)
 _METRICS = {
     "Silhouette": True,
     "Calinski-Harabasz": True,

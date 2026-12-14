@@ -21,14 +21,14 @@ class MyTransformer(BaseEstimator, TransformerMixin):
         self.param = param
 
     def fit(self, X, y=None):
-        # TODO: aprende lo que necesites de X (medias, columnas a quitar...).
-        # Guarda lo aprendido en atributos que acaben en "_": scikit-learn los
-        # usa para saber que el transformador está entrenado.
+        # TODO: learn what you need from X (means, columns to drop...).
+        # Store what was learned in attributes ending in "_": scikit-learn uses
+        # them to know that the transformer is fitted.
         self.n_features_in_ = np.asarray(X).shape[1]
         return self
 
     def transform(self, X):
-        # TODO: sustituye por tu transformación. Ahora no cambia nada.
+        # TODO: replace with your transformation. Right now it changes nothing.
         return np.asarray(X)
 
 
@@ -37,7 +37,7 @@ def my_metric(y_true, y_pred) -> float:
 
     Registration: ``register_metric("MyMetric", my_metric, "regression")``.
     """
-    # TODO: sustituye por tu métrica.
+    # TODO: replace with your metric.
     raise NotImplementedError("Fill in my_metric in ml4legos/contrib/templates.py")
 
 
@@ -50,5 +50,5 @@ def register_custom_pieces() -> None:
         register_model("my_model", "My model", lambda seed: MyModel(), "classification")
         register_metric("MyMetric", my_metric, "classification")
     """
-    # TODO: añade tus registros.
+    # TODO: add your registrations.
     pass

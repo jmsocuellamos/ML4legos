@@ -56,7 +56,7 @@ def get_metrics(task: str, binary: bool = True) -> dict[str, MetricSpec]:
     _check_task(task)
     metrics = dict(_CATALOG[task])
     if task == "classification" and not binary and "AUC" in metrics:
-        # El AUC binario no vale para multiclase; se usa la versión one-vs-rest.
+        # Binary AUC is not valid for multiclass; the one-vs-rest version is used.
         metrics["AUC"] = MetricSpec("AUC", get_scorer("roc_auc_ovr_weighted"), True, task)
     return metrics
 

@@ -23,7 +23,7 @@ __all__ = ["DendrogramResult", "plot_dendrogram", "linkage_matrix", "Hclust_sele
 _DARK, _MID = "#08519c", "#4292c6"
 _MARK = "#e6550d"
 _GREY = "#969696"
-# tonos azules alternando claro/oscuro para que dos grupos vecinos se distingan
+# shades of blue alternating light/dark so that two neighbouring clusters can be told apart
 _BRANCH_COLORS = ["#08519c", "#6baed6", "#08306b", "#4292c6", "#2171b5", "#9ecae1"]
 
 
@@ -220,7 +220,7 @@ class DendrogramResult:
         if self.height is not None and color:
             opts["color_threshold"] = self.height
         else:
-            opts["color_threshold"] = 0  # todo del mismo color
+            opts["color_threshold"] = 0  # everything in the same colour
             opts["above_threshold_color"] = _DARK
         vertical = orientation in ("top", "bottom")
         if n_shown is None or n_shown <= 60:
@@ -270,7 +270,7 @@ class DendrogramResult:
         return self.merges._repr_html_()
 
 
-# =========================================================================== función principal
+# =========================================================================== main function
 def plot_dendrogram(
     model,
     X=None,
@@ -411,7 +411,7 @@ def plot_dendrogram(
     if names is not None and len(names) != n:
         raise ValueError(f"labels has {len(names)} names and there are {n} observations.")
 
-    # tabla de las últimas fusiones: k = grupos antes de la fusión
+    # table of the last merges: k = clusters before the merge
     h = np.sort(Z[:, 2])
     kmax = min(n, n_merges + 1)
     ks = np.arange(2, kmax + 1)
@@ -432,7 +432,7 @@ def plot_dendrogram(
         raw = fcluster(Z, t=height, criterion="distance")
         if n_clusters is None:
             n_clusters = int(len(np.unique(raw)))
-        # numerar los grupos de izquierda a derecha del dendrograma
+        # number the clusters from left to right of the dendrogram
         from scipy.cluster.hierarchy import leaves_list
 
         order = leaves_list(Z)
@@ -465,8 +465,8 @@ def plot_dendrogram(
     return result
 
 
-# =========================================================================== elección de k
-def Hclust_selected_k(  # noqa: N802  (mismo estilo que Kmeans_selected_k)
+# =========================================================================== choice of k
+def Hclust_selected_k(  # noqa: N802  (same style as Kmeans_selected_k)
     X,
     k_values=range(2, 9),
     linkage: str = "ward",

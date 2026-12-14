@@ -89,7 +89,7 @@ def _grid_shape(n, ncol):
     return int(np.ceil(n / ncol)), ncol
 
 
-# =========================================================================== grupos de predicción
+# =========================================================================== prediction groups
 def _prediction_groups(model: TrainedModel, X_train: pd.DataFrame, y_train=None, bins=None):
     """Define the prediction groups and return (names, function that assigns group and text)."""
     if model.task == "multiclass":
@@ -130,7 +130,7 @@ def _prediction_groups(model: TrainedModel, X_train: pd.DataFrame, y_train=None,
 
     def assign(D):
         o, _ = _output(model, D)
-        idx = np.clip(np.searchsorted(edges, o, side="right") - 1, 0, len(names) - 1)  # fuera del rango: extremos
+        idx = np.clip(np.searchsorted(edges, o, side="right") - 1, 0, len(names) - 1)  # out of range: extremes
         return [names[i] for i in idx], [f"{oname} = {fmt.format(v)}" for v in o]
 
     return names, assign, what
@@ -139,8 +139,8 @@ def _prediction_groups(model: TrainedModel, X_train: pd.DataFrame, y_train=None,
 def _prepare(model, X_test, X_train, predictors):
     model = _as_model(model)
     variables = _variables(model)
-    # mismo orden que en el DataFrame (variable_selection las guarda por relevancia), para que los
-    # radares del modelo completo y del de predictoras seleccionadas se puedan comparar
+    # same order as in the DataFrame (variable_selection stores them by relevance), so that the
+    # radars of the full model and of the selected-predictor model can be compared
     variables = [c for c in X_train.columns if c in variables] + [c for c in variables if c not in X_train.columns]
     for nm, D in (("X_test", X_test), ("X_train", X_train)):
         if not isinstance(D, pd.DataFrame):
@@ -191,7 +191,7 @@ def _two_lines(name, limit: int = 12) -> str:
     if cuts:
         i = min(cuts, key=lambda j: abs(j - mid))
         return name[:i] + "\n" + name[i:].lstrip()
-    if len(name) <= 16:  # palabra única no muy larga: no se corta
+    if len(name) <= 16:  # single word that is not too long: not split
         return name
     i = int(np.ceil(mid))
     return name[:i] + "\n" + name[i:]
@@ -215,7 +215,7 @@ def _radar(ax, names, values, color, fill=True):
         ax.fill(angc, vals, color=color, alpha=0.15)
     ax.set_ylim(0, 100)
     ax.set_yticks([25, 50, 75], ["25", "50", "75"], fontsize=6.5, color="#636363")
-    # nombres exactos de las columnas, en dos líneas si son largos
+    # exact column names, on two lines if long
     ax.set_xticks(ang, [_two_lines(n) for n in names], fontsize=7.5, linespacing=0.95)
     ax.tick_params(axis="x", pad=6)
 
@@ -259,7 +259,7 @@ class PatternResult:
         ncols = 4 if has_f else 2
         width = [1.5, 0.6] * 2 if has_f else [1, 1]
         nbar = len(self.factors)
-        # alturas en pulgadas: radar ~4.6; el panel de barras crece con el nº de niveles
+        # heights in inches: radar ~4.6; the bar panel grows with the number of levels
         bar_h = 0.27 * nbar + 0.5 if has_f else 0
         row_h = max(4.4, bar_h + 0.8)
         fig = plt.figure(figsize=(13 if has_f else 9.5, row_h * nrow + 0.4), layout="constrained")
@@ -273,7 +273,7 @@ class PatternResult:
                    "#08519c")
             ax.set_title(f"{g}\n(n = {int(self.groups.loc[g, 'n'])} test subjects)", fontsize=10, pad=16)
             if has_f:
-                # barras pequeñas: la altura del panel crece con el número de niveles
+                # small bars: the panel height grows with the number of levels
                 frac = min(0.9, bar_h / row_h)
                 sub = gs[r, col + 1].subgridspec(3, 1, height_ratios=[(1 - frac) / 2, frac, (1 - frac) / 2])
                 axb = fig.add_subplot(sub[1])

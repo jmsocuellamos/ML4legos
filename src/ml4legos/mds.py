@@ -86,7 +86,7 @@ def classical_mds(D: np.ndarray, n_components: int) -> tuple[np.ndarray, np.ndar
     k = n_components
     pos = np.clip(vals[:k], 0, None)
     coords = vecs[:, :k] * np.sqrt(pos)
-    # signo determinista: la mayor coordenada en valor absoluto de cada eje, positiva
+    # deterministic sign: the largest absolute coordinate of each axis is positive
     signs = np.sign(coords[np.abs(coords).argmax(axis=0), range(k)])
     signs[signs == 0] = 1
     return coords * signs, vals
@@ -116,7 +116,7 @@ def fit_mds(D: np.ndarray, method: str, n_components: int, seed=None, **params):
     return coords, model, None
 
 
-# --------------------------------------------------------------------------- diagnóstico
+# --------------------------------------------------------------------------- diagnostics
 def mds_diagnostics(D: np.ndarray, coords: np.ndarray, nonmetric: bool, index=None) -> dict:
     """Goodness-of-fit measures of an MDS configuration.
 
@@ -128,13 +128,13 @@ def mds_diagnostics(D: np.ndarray, coords: np.ndarray, nonmetric: bool, index=No
     dist = squareform(pairwise_distances(coords), checks=False)
     if nonmetric:
         disp = IsotonicRegression().fit_transform(delta, dist)
-    else:  # MDS de razón: disparidades proporcionales a las disimilaridades, con la escala óptima
+    else:  # ratio MDS: disparities proportional to the dissimilarities, with the optimal scale
         disp = delta * (delta @ dist) / max(delta @ delta, 1e-300)
     resid2 = (disp - dist) ** 2
     raw = float(resid2.sum())
     stress1 = float(np.sqrt(raw / max((dist ** 2).sum(), 1e-300)))
     rsq = float(np.corrcoef(disp, dist)[0, 1] ** 2) if dist.std() > 0 and disp.std() > 0 else np.nan
-    per_point = squareform(resid2).sum(axis=1) / 2  # cada par se reparte entre sus dos puntos
+    per_point = squareform(resid2).sum(axis=1) / 2  # each pair is split between its two points
     point = pd.Series(100 * per_point / max(raw, 1e-300), index=index, name="Stress (%)")
     return {"delta": delta, "distances": dist, "disparities": disp, "stress_raw": raw,
             "stress1": stress1, "rsq": rsq, "point_stress": point}
@@ -189,7 +189,7 @@ def stress_table(
     return pd.DataFrame(rows).set_index("Dimensions").round(4)
 
 
-# --------------------------------------------------------------------------- gráficos
+# --------------------------------------------------------------------------- plots
 def _need_mds(proj):
     if proj.method not in MDS_METHODS:
         raise ValueError(f"This plot is for multidimensional scaling (cmds, mds, nmds), not for {proj.name}.")
