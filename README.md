@@ -8,7 +8,7 @@
 Library for building machine learning models **piece by piece** on top of
 scikit-learn, with functions inspired by PyCaret such as `compare_models`.
 
-> Version 0.1.4. The author's own pieces will go in `src/ml4legos/contrib/`.
+> Version 0.1.5. The author's own pieces will go in `src/ml4legos/contrib/`.
 
 ## Documentation
 
@@ -204,7 +204,7 @@ each release is archived in [Zenodo](https://zenodo.org) with its own DOI.
 @software{ml4legos,
   author  = {Javier},
   title   = {{ML4legos: machine learning in pieces on top of scikit-learn}},
-  version = {0.1.4},
+  version = {0.1.5},
   year    = {2026},
   url     = {https://github.com/jmsocuellamos/ML4legos},
   license = {BSD-3-Clause}

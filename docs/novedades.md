@@ -2,6 +2,18 @@
 
 Log of the functions added to the library, from the most recent to the oldest.
 
+## 2026-12-15 · version 0.1.5
+
+- [`dimred`](referencia/proyecciones.md): new argument **`model_params`** for the estimator parameters whose
+  names clash with those of `dimred`. Before, the neighbours of the graph in Isomap, LLE, Spectral Embedding
+  or UMAP could not be chosen (`n_neighbors` only changed the trustworthiness) and neither could the LLE
+  variant (`method`). Now: `dimred(X, "isomap", model_params={"n_neighbors": 10})` or
+  `dimred(X, "lle", model_params={"n_neighbors": 12, "method": "modified"})`.
+- `dimred` stores the **fitting time** in `quality["Fit time (s)"]`.
+- [`plot_projections`](referencia/proyecciones.md): `methods` can be a dict `{title: method}` to compare
+  **one method with different settings** side by side, for example several numbers of neighbours in Isomap
+  or several perplexities in t-SNE.
+
 ## 2026-12-14 · version 0.1.4
 
 - **All the documentation is now in English**: this website, the help of every function

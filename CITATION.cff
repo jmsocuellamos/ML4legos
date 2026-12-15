@@ -18,8 +18,8 @@ authors:
     # family-names: "<family names>"
     # orcid: "https://orcid.org/0000-0000-0000-0000"
     affiliation: "Universidad Miguel Hernández de Elche"
-version: 0.1.4
-date-released: "2026-12-14"
+version: 0.1.5
+date-released: "2026-12-15"
 license: BSD-3-Clause
 repository-code: "https://github.com/jmsocuellamos/ML4legos"
 url: "https://jmsocuellamos.github.io/ML4legos/"
