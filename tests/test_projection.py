@@ -184,3 +184,14 @@ def test_model_params_and_labelled_projections():
     fig, res = plot_projections(X, {"Isomap (k = 8)": ("isomap", {"model_params": {"n_neighbors": 8}}),
                                     "PCA": "pca"}, scale=None, show=False)
     assert list(res) == ["Isomap (k = 8)", "PCA"] and res["Isomap (k = 8)"].model.n_neighbors == 8
+
+
+def test_labelled_projections_override_seed():
+    import matplotlib
+    matplotlib.use("Agg")
+    from sklearn.datasets import make_blobs
+    from ml4legos.projection import plot_projections
+    X, _ = make_blobs(60, random_state=0)
+    _, res = plot_projections(X, {"seed 1": ("tsne", {"seed": 1, "perplexity": 10}),
+                                  "seed 2": ("tsne", {"seed": 2, "perplexity": 10})}, show=False)
+    assert res["seed 1"].model.random_state == 1 and res["seed 2"].model.random_state == 2

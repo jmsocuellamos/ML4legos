@@ -806,7 +806,8 @@ def plot_projections(
         identifier or a pair ``(identifier, parameters)``, for example
         ``{"Isomap (k = 5)": ("isomap", {"model_params": {"n_neighbors": 5}}),
         "t-SNE (perplexity = 50)": ("tsne", {"perplexity": 50})}``. The titles
-        are the keys of the returned dict.
+        are the keys of the returned dict. The parameters may also change
+        ``seed`` or ``scale`` for that plot only.
     y
         Variable used for colouring, or None.
     scale
@@ -841,7 +842,7 @@ def plot_projections(
     for ax, (title, m, extra) in zip(axes.flat, specs):
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            proj = dimred(X, m, n_components=2, scale=scale, seed=seed, **{**params.get(m, {}), **extra})
+            proj = dimred(X, m, **{"n_components": 2, "scale": scale, "seed": seed, **params.get(m, {}), **extra})
         results[title] = proj
         _scatter_by(ax, proj.scores.iloc[:, 0], proj.scores.iloc[:, 1], _align(y, proj), s=8)
         if ax is not axes.flat[0] and ax.get_legend() is not None:
