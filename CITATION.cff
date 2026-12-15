@@ -15,9 +15,13 @@ abstract: >-
   Shapley values) and prediction patterns.
 authors:
   - given-names: Javier
-    # family-names: "<family names>"
-    # orcid: "https://orcid.org/0000-0000-0000-0000"
-    affiliation: "Universidad Miguel Hernández de Elche"
+    family-names: Morales
+    orcid: "https://orcid.org/0000-0001-6944-7335"
+    affiliation: "i-MInD, Universidad Miguel Hernández de Elche"
+  - family-names: Martínez-Mayoral
+    given-names: Asunción
+    affiliation: "i-MInD, Universidad Miguel Hernández de Elche"
+    orcid: "https://orcid.org/0000-0002-7814-5176"
 version: 0.1.5
 date-released: "2026-12-15"
 license: BSD-3-Clause
