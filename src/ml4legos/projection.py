@@ -47,6 +47,7 @@ is distributed over the projection, use ``plot_variable_map``.
 
 from __future__ import annotations
 
+import time
 import warnings
 from dataclasses import dataclass, field
 
@@ -192,6 +193,7 @@ def dimred(
     n_neighbors: int = 5,
     distance: str = "euclidean",
     trust_samples: int | None = TRUST_MAX_SAMPLES,
+    model_params: dict | None = None,
     **params,
 ) -> Projection:
     """Fit a dimensionality reduction method and return its results.
@@ -240,12 +242,22 @@ def dimred(
     **params
         Other parameters of the scikit-learn estimator, for example
         ``kernel="poly"`` in Kernel PCA or ``perplexity=50`` in t-SNE.
+    model_params
+        Parameters of the scikit-learn estimator whose names clash with those of
+        ``dimred`` itself, for example the neighbours of the graph in Isomap,
+        LLE, Spectral Embedding or UMAP (``model_params={"n_neighbors": 10}``;
+        the ``n_neighbors`` argument of ``dimred`` is only used for the
+        trustworthiness) or the LLE variant
+        (``model_params={"method": "modified"}``). They are added to ``params``
+        and win over them.
 
     Returns
     -------
     Projection
-        Fitted model, coordinates, loadings, correlations, variance and quality.
+        Fitted model, coordinates, loadings, correlations, variance and quality
+        (including the fitting time in seconds, ``"Fit time (s)"``).
     """
+    params = {**params, **(model_params or {})}
     if method not in _METHODS:
         raise ValueError(f"Invalid method {method!r}. Options: {', '.join(_METHODS)}.")
     if not isinstance(X, pd.DataFrame):
@@ -280,6 +292,7 @@ def dimred(
     diagnostics: dict = {}
     quality: dict = {}
     loadings = None
+    start = time.perf_counter()
     if family == "mds":
         D = dissimilarities(Z, distance)
         scores_arr, model, eigvals = fit_mds(D, method, n_components, seed, **params)
@@ -293,6 +306,7 @@ def dimred(
             L = model.mixing_ if method == "ica" else model.components_.T
             loadings = pd.DataFrame(L, index=X.columns, columns=[f"{prefix}{i + 1}" for i in range(L.shape[1])])
             loadings.index.name = "Variable"
+    fit_time = time.perf_counter() - start
     comps = [f"{prefix}{i + 1}" for i in range(scores_arr.shape[1])]
     scores = pd.DataFrame(scores_arr, columns=comps, index=X.index)
 
@@ -321,6 +335,7 @@ def dimred(
                         ("kl_divergence_", "KL divergence")]:
         if hasattr(model, attr):
             quality[label] = float(getattr(model, attr))
+    quality["Fit time (s)"] = round(fit_time, 3)
     columns = list(X.columns) if not precomputed else []
     return Projection(method, name, family, model, scaler, columns, scores, loadings,
                       correlations, variance, note, quality, diagnostics)
@@ -786,7 +801,13 @@ def plot_projections(
     X
         Numeric data without the target.
     methods
-        Method identifiers (see ``METHODS``).
+        Method identifiers (see ``METHODS``) or a dict ``{title: method}`` to
+        compare one method with different settings, where each value is an
+        identifier or a pair ``(identifier, parameters)``, for example
+        ``{"Isomap (k = 5)": ("isomap", {"model_params": {"n_neighbors": 5}}),
+        "t-SNE (perplexity = 50)": ("tsne", {"perplexity": 50})}``. The titles
+        are the keys of the returned dict. The parameters may also change
+        ``seed`` or ``scale`` for that plot only.
     y
         Variable used for colouring, or None.
     scale
@@ -796,7 +817,8 @@ def plot_projections(
     ncols
         Plots per row.
     params
-        Parameters per method, for example ``{"tsne": {"perplexity": 50}}``.
+        Parameters per method, for example ``{"tsne": {"perplexity": 50}}`` or
+        ``{"isomap": {"model_params": {"n_neighbors": 10}}}``.
     show
         If True, shows the figure.
 
@@ -808,19 +830,25 @@ def plot_projections(
     import matplotlib.pyplot as plt
 
     params = params or {}
+    if isinstance(methods, dict):
+        specs = [(title, *(v if isinstance(v, tuple) else (v, {}))) for title, v in methods.items()]
+    else:
+        specs = [(m, m, {}) for m in methods]
     results = {}
-    n = len(methods)
+    n = len(specs)
+    ncols = min(ncols, n)
     nrows = int(np.ceil(n / ncols))
-    fig, axes = plt.subplots(nrows, min(ncols, n), figsize=(5 * min(ncols, n), 4.4 * nrows), squeeze=False)
-    for ax, m in zip(axes.flat, methods):
+    fig, axes = plt.subplots(nrows, ncols, figsize=(5 * ncols, 4.4 * nrows), squeeze=False)
+    for ax, (title, m, extra) in zip(axes.flat, specs):
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            proj = dimred(X, m, n_components=2, scale=scale, seed=seed, **params.get(m, {}))
-        results[m] = proj
+            proj = dimred(X, m, **{"n_components": 2, "scale": scale, "seed": seed, **params.get(m, {}), **extra})
+        results[title] = proj
         _scatter_by(ax, proj.scores.iloc[:, 0], proj.scores.iloc[:, 1], _align(y, proj), s=8)
         if ax is not axes.flat[0] and ax.get_legend() is not None:
             ax.get_legend().remove()
-        ax.set_title(f"{proj.name}{_quality_text(proj)}", fontsize=10)
+        name = proj.name if title == m else title
+        ax.set_title(f"{name}{_quality_text(proj)}", fontsize=10)
         ax.set_xlabel(_axis_label(proj, proj.components[0]))
         ax.set_ylabel(_axis_label(proj, proj.components[1]))
         ax.spines[["top", "right"]].set_visible(False)

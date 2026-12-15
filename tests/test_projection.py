@@ -169,3 +169,29 @@ def test_trustworthiness_submuestra():
     assert abs(total - muestra) < 0.05
     p = dimred(pd.DataFrame(X), "pca", trust_samples=300)
     assert 0 < p.quality["Trustworthiness (2D)"] <= 1
+
+
+def test_model_params_and_labelled_projections():
+    import matplotlib
+    matplotlib.use("Agg")
+    from sklearn.datasets import make_swiss_roll
+    from ml4legos.projection import dimred, plot_projections
+    X, _ = make_swiss_roll(300, random_state=0)
+    p = dimred(X, "isomap", scale=None, model_params={"n_neighbors": 12})
+    assert p.model.n_neighbors == 12 and p.quality["Fit time (s)"] >= 0
+    lle = dimred(X, "lle", scale=None, model_params={"n_neighbors": 12, "method": "modified"})
+    assert lle.model.method == "modified"
+    fig, res = plot_projections(X, {"Isomap (k = 8)": ("isomap", {"model_params": {"n_neighbors": 8}}),
+                                    "PCA": "pca"}, scale=None, show=False)
+    assert list(res) == ["Isomap (k = 8)", "PCA"] and res["Isomap (k = 8)"].model.n_neighbors == 8
+
+
+def test_labelled_projections_override_seed():
+    import matplotlib
+    matplotlib.use("Agg")
+    from sklearn.datasets import make_blobs
+    from ml4legos.projection import plot_projections
+    X, _ = make_blobs(60, random_state=0)
+    _, res = plot_projections(X, {"seed 1": ("tsne", {"seed": 1, "perplexity": 10}),
+                                  "seed 2": ("tsne", {"seed": 2, "perplexity": 10})}, show=False)
+    assert res["seed 1"].model.random_state == 1 and res["seed 2"].model.random_state == 2
