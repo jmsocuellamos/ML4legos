@@ -32,6 +32,21 @@ sh.plot_observation(0)                      # contributions to the prediction of
 Both accept the result of `model_train`, `optimize_model` or `variable_selection`;
 `shapley_values` also accepts the ensembles from `model_ensemble`.
 
+## Permutation importance: `variable_permutation`
+
+It works with **any** model, on the test sample: the values of a predictor are shuffled and the drop in
+the metric is measured. If the metric gets much worse, the model needs that predictor; if it does not
+change, the model does not use it. It is given as a star (green, the metric gets worse; red, it
+improves, so the predictor only adds noise) and as a table.
+
+```python
+perm = variable_permutation(model, X_te, y_te, metric="Balanced Accuracy", repeats=20)
+perm.table
+```
+
+With correlated predictors the importance is shared out: shuffling one of them does little harm,
+because the model finds the same information in the others.
+
 ## Which models support each analysis
 
 | Models | `variable_importance` | `shapley_values` |
@@ -140,6 +155,10 @@ the **model**, not the causal relationship between predictors and response.
 ::: ml4legos.importance.ImportanceResult
 
 ::: ml4legos.importance.list_importance_models
+
+::: ml4legos.permutation.variable_permutation
+
+::: ml4legos.permutation.PermutationResult
 
 ::: ml4legos.importance.shapley_values
 

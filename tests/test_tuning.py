@@ -103,8 +103,6 @@ def test_errors(binary):
         optimize_model(m, X, y, params={"nope": [1, 2]}, show=False)
     with pytest.raises(ValueError, match="method"):
         optimize_model(m, X, y, method="foo", show=False)
-    with pytest.raises(ValueError, match="method"):
-        optimize_model(m, X, y, method="grid", show=False)
     custom = model_train(X, y, RandomForestClassifier(n_estimators=10), show=False)
     with pytest.raises(ValueError, match="params="):
         optimize_model(custom, X, y, show=False)

@@ -9,6 +9,7 @@ Search methods (``method=``):
 
 * ``"random"``: random search (``RandomizedSearchCV``), ``n_iter`` random
   combinations from the space. Default method.
+* ``"grid"``: grid search, every combination of the values given.
 * ``"halving"``: random search by successive halving
   (``HalvingRandomSearchCV``). Many combinations with little data and only the
   best ones with all of it.
@@ -21,7 +22,7 @@ from __future__ import annotations
 
 import time
 import warnings
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 import pandas as pd
@@ -29,7 +30,7 @@ from scipy import stats
 from sklearn.base import clone
 
 from .binary import _context, _cv_fold, _fit
-from .training import TrainedModel, _show
+from .training import TrainedModel, _class_weight_arg, _show
 
 __all__ = [
     "SEARCH_METHODS",
@@ -41,6 +42,7 @@ __all__ = [
 
 SEARCH_METHODS = {
     "random": "Random search (RandomizedSearchCV): n_iter random combinations",
+    "grid": "Grid search: every combination of the values",
     "halving": "Random search by successive halving (HalvingRandomSearchCV)",
     "bayes": "Bayesian optimization with Optuna (TPE): n_iter combinations chosen from the previous ones",
 }
@@ -75,6 +77,8 @@ _SPACES = {
         "enet": {"C": (1e-3, 1e3, LOG), "l1_ratio": (0.0, 1.0)},
         "lda": {"solver": ["lsqr", "eigen"], "shrinkage": (0.0, 1.0)},
         "qda": {"reg_param": (0.0, 1.0)},
+        "rda": {"lam": (0.0, 1.0), "gamma": (0.0, 1.0)},
+        "bag": {"n_estimators": (50, 300), "max_samples": (0.3, 1.0), "max_features": (0.3, 1.0)},
         "nb": {"var_smoothing": (1e-12, 1e-2, LOG)},
         "knn": _KNN,
         "svm_linear": {"C": (1e-3, 1e2, LOG)},
@@ -90,6 +94,7 @@ _SPACES = {
         "catboost": _CAT,
     },
     "regression": {
+        "bag": {"n_estimators": (50, 300), "max_samples": (0.3, 1.0), "max_features": (0.3, 1.0)},
         "ridge": {"alpha": (1e-3, 1e3, LOG)},
         "lasso": {"alpha": (1e-4, 1e2, LOG)},
         "enet": {"alpha": (1e-4, 1e2, LOG), "l1_ratio": (0.0, 1.0)},
@@ -198,6 +203,20 @@ def _distribution(name, spec):
     return stats.loguniform(lo, hi) if log else stats.uniform(lo, hi - lo)
 
 
+def _grid_values(name, spec, points=5):
+    """Values of a hyperparameter in a grid: an interval gives ``points`` equally spaced values."""
+    kind, lo, hi, log, values = _parse(name, spec)
+    if kind == "cat":
+        return values
+    if kind == "dist":
+        raise ValueError(f"{name}: grid search needs lists or intervals, not distributions.")
+    v = np.geomspace(lo, hi, points) if log else np.linspace(lo, hi, points)
+    return list(dict.fromkeys(int(round(x)) for x in v)) if kind == "int" else [float(x) for x in v]
+
+
+_MAX_GRID = 1000  # combinations of a default space
+
+
 def _suggest(trial, name, spec):
     kind, lo, hi, log, values = _parse(name, spec)
     if kind == "cat":
@@ -276,6 +295,92 @@ class OptimizationResult:
         """
         return _search_table(self.search, self.base.name, self.metric, self.greater_is_better, n)
 
+    def plot(self, row: str | None = None, column: str | None = None, ax=None):
+        """Heat map of the search for two hyperparameters (one curve if there is only one).
+
+        Each cell is the best cross-validation mean among the combinations with
+        those values; the box marks the best one. It is meant for a grid search
+        (``method="grid"``) or for lists of values: with random values, up to 12
+        intervals per hyperparameter are used.
+
+        Parameters
+        ----------
+        row, column : str, optional
+            Hyperparameters of the rows and of the columns. By default, the first two.
+        ax : matplotlib.axes.Axes, optional
+            Axes to draw on.
+
+        Returns
+        -------
+        matplotlib.figure.Figure
+        """
+        import matplotlib.pyplot as plt
+
+        names = [c for c in self.search.columns if c not in ("Mean", "SD", "Samples", "Round")]
+        for n in (row, column):
+            if n is not None and n not in names:
+                raise ValueError(f"{n!r} is not an optimised hyperparameter: {names}.")
+        d = self.search
+        if "Round" in d:
+            d = d[d["Round"] == d["Round"].max()]
+        d = d.dropna(subset=["Mean"])
+        best = "max" if self.greater_is_better else "min"
+        if len(names) == 1 or (row is not None and row == column):
+            c = row or names[0]
+            s = d.groupby(c)["Mean"].agg(best)
+            if ax is None:
+                _, ax = plt.subplots(figsize=(6.6, 3.8))
+            x = s.index.to_numpy() if pd.api.types.is_numeric_dtype(s.index) else np.arange(len(s))
+            ax.plot(x, s.to_numpy(), "o-", color="#08519c")
+            b = int(np.argmax(s.to_numpy()) if self.greater_is_better else np.argmin(s.to_numpy()))
+            ax.scatter(x[b], s.iloc[b], s=130, facecolor="none", edgecolor="#dc2626", lw=2, zorder=5,
+                       label=f"best: {c} = {_fmt(_py(s.index[b]))}")
+            if not pd.api.types.is_numeric_dtype(s.index):
+                ax.set_xticks(x, [str(v) for v in s.index])
+            elif len(x) > 2 and x.min() > 0 and x.max() / x.min() > 50:
+                ax.set_xscale("log")
+            ax.set_xlabel(c)
+            ax.set_ylabel(f"{self.metric} (CV mean)")
+            ax.set_title(f"Search: {self.base.name}")
+            ax.legend(fontsize=9)
+            ax.figure.tight_layout()
+            return ax.figure
+        row = row or next(n for n in names if n != column)
+        column = column or next(n for n in names if n != row)
+
+        def binned(s):
+            if pd.api.types.is_numeric_dtype(s) and s.nunique() > 12:
+                positive = s.min() > 0 and s.max() / s.min() > 50
+                edges = (np.geomspace if positive else np.linspace)(s.min(), s.max(), 13)
+                k = np.clip(np.searchsorted(edges, s, side="right") - 1, 0, 11)
+                return (np.sqrt(edges[k] * edges[k + 1]) if positive else (edges[k] + edges[k + 1]) / 2)
+            return s.to_numpy()
+
+        t = pd.DataFrame({"r": binned(d[row]), "c": binned(d[column]), "v": d["Mean"].to_numpy()})
+        T = t.dropna().pivot_table(index="r", columns="c", values="v", aggfunc=best)
+        M = T.to_numpy(dtype=float)
+        if ax is None:
+            _, ax = plt.subplots(figsize=(min(0.72 * T.shape[1] + 2.6, 12), min(0.45 * T.shape[0] + 1.8, 9)))
+        im = ax.imshow(M, cmap="Blues" if self.greater_is_better else "Blues_r", aspect="auto")
+        lo, hi = np.nanmin(M), np.nanmax(M)
+        if M.size <= 150:
+            for i, j in np.argwhere(np.isfinite(M)):
+                dark = (M[i, j] - lo) / (hi - lo if hi > lo else 1)
+                dark = dark if self.greater_is_better else 1 - dark
+                ax.text(j, i, f"{M[i, j]:.3f}", ha="center", va="center", fontsize=8,
+                        color="white" if dark > 0.6 else "#08306b")
+        i, j = np.unravel_index(np.nanargmax(M) if self.greater_is_better else np.nanargmin(M), M.shape)
+        ax.add_patch(plt.Rectangle((j - 0.5, i - 0.5), 1, 1, fill=False, edgecolor="#dc2626", lw=3))
+        ax.set_xticks(range(T.shape[1]), [str(_fmt(_py(v))) for v in T.columns],
+                      rotation=45 if T.shape[1] > 6 else 0)
+        ax.set_yticks(range(T.shape[0]), [str(_fmt(_py(v))) for v in T.index])
+        ax.set_xlabel(column)
+        ax.set_ylabel(row)
+        ax.set_title(f"Search: {self.metric}, CV mean (red box = best)", fontsize=10.5)
+        ax.figure.colorbar(im, ax=ax, label=self.metric)
+        ax.figure.tight_layout()
+        return ax.figure
+
     def __repr__(self) -> str:
         return f"OptimizationResult({self.metric!r}, method={self.method!r})\n{self.table!r}"
 
@@ -297,7 +402,7 @@ def optimize_model(
     y,
     method: str = "random",
     metric: str | None = None,
-    params: dict | None = None,
+    params: dict | list[dict] | None = None,
     n_iter: int = 50,
     folds: int = 10,
     seed: int | None = None,
@@ -323,19 +428,24 @@ def optimize_model(
         carries its own preprocessing).
     y : array-like
         Training response.
-    method : {"random", "halving", "bayes"}
+    method : {"random", "grid", "halving", "bayes"}
         Search method (``SEARCH_METHODS``). ``"random"`` by default.
     metric : str, optional
         Metric to optimise. By default, that of ``cv_models``: Recall for
         binary, Balanced Accuracy for multiclass and SMAPE for regression.
-    params : dict, optional
+    params : dict or list of dict, optional
         Search space: hyperparameter -> ``(min, max)``, ``(min, max, "log")``
         or list of values (with ``method="random"`` also ``scipy.stats``
         distributions). Names are scikit-learn's, without prefix. By default,
-        ``search_space(model.id)``.
+        ``search_space(model.id)``. A list of dictionaries searches several
+        spaces, for hyperparameters that only make sense with some values of
+        another one, for example ``[{"solver": ["svd"]}, {"solver": ["lsqr"],
+        "shrinkage": [0.1, 0.5, 0.9]}]``; the hyperparameters missing in a space
+        keep the value of the starting model. With ``method="grid"`` every
+        combination is tried, and an interval gives 5 equally spaced values.
     n_iter : int
         Combinations tried with ``"random"`` and ``"bayes"`` (and initial
-        candidates with ``"halving"``).
+        candidates with ``"halving"``). Not used with ``"grid"``.
     folds : int
         Cross-validation folds (10 by default, like ``cv_models``).
     seed : int, optional
@@ -359,7 +469,8 @@ def optimize_model(
         With ``table`` (comparison), ``params`` (optimal hyperparameters),
         ``hyperparameters`` (before and after), ``model`` (trained optimised
         model), ``search`` (combinations tried) and ``search_table()``
-        (combinations sorted from best to worst).
+        (combinations sorted from best to worst) and ``plot()`` (heat map of the
+        search for two hyperparameters).
     """
     if not isinstance(model, TrainedModel):
         raise ValueError("model must be the result of model_train or model_ensemble.")
@@ -371,11 +482,19 @@ def optimize_model(
     seed = (model.seed if model.seed is not None else 42) if seed is None else seed
 
     if params is None:
-        if model.id in ("custom", "voting", "stacking"):
+        base_id = model.base_id or model.id
+        if base_id in ("custom", "voting", "stacking", "bagging"):
             raise ValueError("This model is not in the catalogue: set the search space with params=.")
-        params = search_space(model.id, model.task)
-    if not params:
+        params = search_space(base_id, model.task)
+        if method == "grid":
+            n_comb = int(np.prod([len(_grid_values(k, v)) for k, v in params.items()]))
+            if n_comb > _MAX_GRID:
+                raise ValueError(f"The default space of {model.name} gives {n_comb} combinations in a grid: set "
+                                 "fewer values with params=, or use method='random'.")
+    spaces = list(params) if isinstance(params, (list, tuple)) else [params]
+    if not spaces or not all(isinstance(s, dict) and s for s in spaces):
         raise ValueError("params is empty.")
+    params = list(dict.fromkeys(k for s in spaces for k in s))  # names of all the hyperparameters
     pipe0 = model.unfitted()
     # fixed seed in the model itself (and in those of a combination) for reproducibility
     for key, val in pipe0.named_steps["model"].get_params(deep=True).items():
@@ -389,7 +508,7 @@ def optimize_model(
 
     ctx = _context(X, y, "regression" if model.task == "regression" else "classification",
                    model.pos_label, True if model.has_preprocessor else None,
-                   bool(model.class_weights) if model.task == "binary" else None, folds)
+                   _class_weight_arg(model), folds)
     if model.task != ctx.kind:
         raise ValueError(f"{model.name} was trained for a {model.task} problem; these data are {ctx.kind}.")
     if model.classes and list(model.classes) != list(ctx.classes):
@@ -405,34 +524,34 @@ def optimize_model(
                                                                      random_state=seed)
     splits = list(cv.split(ctx.X, ctx.y))
     scorer = _scorer(ctx, metric, sign)
-    pref = {f"model__{k}": v for k, v in params.items()}
 
     start = time.perf_counter()
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         if method == "bayes":
-            search = _bayes(pipe0, ctx, params, splits, sw, metric, sign, n_iter, seed, n_jobs, timeout)
+            search = _bayes(pipe0, ctx, spaces, splits, sw, metric, sign, n_iter, seed, n_jobs, timeout)
         else:
-            from sklearn.model_selection import RandomizedSearchCV
+            from sklearn.model_selection import GridSearchCV, RandomizedSearchCV
 
-            if method == "random":
-                dist = {k: _distribution(k, v) for k, v in pref.items()}
-                srch = RandomizedSearchCV(pipe0, dist, n_iter=n_iter, scoring=scorer, cv=splits,
-                                          n_jobs=n_jobs, refit=False, random_state=seed,
-                                          error_score=np.nan)
+            common = {"scoring": scorer, "n_jobs": n_jobs, "refit": False, "error_score": np.nan}
+            if method == "grid":
+                grid = [{f"model__{k}": _grid_values(k, v) for k, v in s.items()} for s in spaces]
+                srch = GridSearchCV(pipe0, grid, cv=splits, **common)
             else:
-                from sklearn.experimental import enable_halving_search_cv  # noqa: F401
-                from sklearn.model_selection import HalvingRandomSearchCV
+                dist = [{f"model__{k}": _distribution(k, v) for k, v in s.items()} for s in spaces]
+                if method == "random":
+                    srch = RandomizedSearchCV(pipe0, dist, n_iter=n_iter, cv=splits, random_state=seed, **common)
+                else:
+                    from sklearn.experimental import enable_halving_search_cv  # noqa: F401
+                    from sklearn.model_selection import HalvingRandomSearchCV
 
-                dist = {k: _distribution(k, v) for k, v in pref.items()}
-                srch = HalvingRandomSearchCV(pipe0, dist, n_candidates=n_iter, scoring=scorer, cv=cv,
-                                             min_resources="exhaust",
-                                             n_jobs=n_jobs, refit=False, random_state=seed,
-                                             error_score=np.nan)
+                    srch = HalvingRandomSearchCV(pipe0, dist, n_candidates=n_iter, cv=cv, min_resources="exhaust",
+                                                 random_state=seed, **common)
             srch.fit(ctx.X, ctx.y, **fit_params)
             res = pd.DataFrame(srch.cv_results_)
+            tried = [{k.removeprefix("model__"): v for k, v in p.items()} for p in res["params"]]
             search = pd.DataFrame({
-                **{k: res[f"param_model__{k}"].to_numpy() for k in params},
+                **{k: _column([p.get(k, _MISSING) for p in tried]) for k in params},
                 "Mean": sign * res["mean_test_score"].to_numpy(),
                 # sample SD (n - 1), as in cv_models and in the comparison table
                 "SD": res["std_test_score"].to_numpy() * np.sqrt(folds / (folds - 1)),
@@ -451,7 +570,8 @@ def optimize_model(
     if method == "halving":
         cand = search[search["Round"] == search["Round"].max()]
     best_i = cand["Mean"].idxmax() if sign == 1 else cand["Mean"].idxmin()
-    best = {k: _py(search.loc[best_i, k]) for k in params}
+    best = {k: _py(search.loc[best_i, k]) for k in params if search.loc[best_i, k] is not _MISSING}
+    search = search.replace({_MISSING: None}) if len(spaces) > 1 else search
     search.index = pd.RangeIndex(1, len(search) + 1, name="Combination")
 
     # comparison with the same folds
@@ -481,7 +601,7 @@ def optimize_model(
 
     cur = pipe0.named_steps["model"].get_params()
     hyper = pd.DataFrame({"Base": pd.Series({p: _fmt(cur.get(p)) for p in params}, dtype=object),
-                          "Optimized": pd.Series({p: _fmt(best[p]) for p in params}, dtype=object)})
+                          "Optimized": pd.Series({p: _fmt(best.get(p, cur.get(p))) for p in params}, dtype=object)})
     hyper.index.name = "Hyperparameter"
 
     # optimised model trained with the whole sample
@@ -492,11 +612,7 @@ def optimize_model(
                                                                           errors="ignore")))
     mtable = pd.DataFrame([{"ID": model.id, "Model": names["optimized"], **row,
                             "Time (s)": round(elapsed, 2)}]).set_index("ID").round(4)
-    tuned = TrainedModel(
-        id=model.id, name=names["optimized"], task=model.task, pipeline=fitted, metrics=mtable,
-        classes=model.classes, pos_label=model.pos_label, class_weights=model.class_weights,
-        weighting=model.weighting, seed=seed, members=model.members, _w01=model._w01,
-    )
+    tuned = replace(model, name=names["optimized"], pipeline=fitted, metrics=mtable, seed=seed)
 
     result = OptimizationResult(
         table=table, params=best, hyperparameters=hyper, model=tuned, base=model, search=search,
@@ -508,8 +624,8 @@ def optimize_model(
         from .eda import _show_table
 
         cvname = f"{folds}-fold CV" if ctx.kind == "regression" else f"{folds}-fold stratified CV"
-        ctx.header(metric, f"{cvname} on the training sample (n = {len(ctx.y)})")
-        label = {"random": "random search", "halving": "successive halving",
+        ctx.header(metric, f"{cvname} on the training sample (n = {len(ctx.y)})", model.weighting, model.balance)
+        label = {"random": "random search", "grid": "grid search", "halving": "successive halving",
                  "bayes": "Bayesian optimization (Optuna TPE)"}[method]
         print(f"Search: {label}, {len(search)} evaluations in {search_time:.1f} s")
         _show_table(table, f"{metric}: base vs optimized model ({confidence:.0%} CI over {folds} folds)")
@@ -528,7 +644,7 @@ def _search_table(search, name, metric, greater, n=None):
     params = [c for c in search.columns if c not in ("Mean", "SD", "Samples", "Round")]
     df = search.copy()
     df["Model"] = [f"{name} #{i}" for i in df.index]
-    df["Hyperparameters"] = [", ".join(f"{p}={_fmt(_py(r[p]))}" for p in params) for _, r in df.iterrows()]
+    df["Hyperparameters"] = [", ".join(f"{p}={_fmt(_py(r[p]))}" for p in params if not _absent(r[p])) for _, r in df.iterrows()]
     df["_order"] = np.arange(len(df))  # ties: in search order (as in choosing the best)
     keys, asc = ["Mean", "_order"], [not greater, True]
     if "Samples" in df:
@@ -538,6 +654,28 @@ def _search_table(search, name, metric, greater, n=None):
     out = df[cols].rename(columns={"Mean": metric}).reset_index(drop=True)
     out.index = pd.RangeIndex(1, len(out) + 1, name="Rank")
     return out if n is None else out.head(n)
+
+
+class _Missing:
+    """Mark of a hyperparameter that a combination does not set."""
+
+    def __repr__(self):
+        return ""
+
+
+_MISSING = _Missing()
+
+
+def _absent(v):
+    return v is _MISSING or v is None or (isinstance(v, float) and np.isnan(v))
+
+
+def _column(values):
+    if any(v is _MISSING for v in values):
+        out = np.empty(len(values), dtype=object)
+        out[:] = values
+        return out
+    return pd.Series(values).to_numpy() if not any(isinstance(v, (list, tuple, dict)) for v in values) else values
 
 
 def _py(v):
@@ -552,7 +690,7 @@ def _fmt(v):
     return v
 
 
-def _bayes(pipe0, ctx, params, splits, sw, metric, sign, n_iter, seed, n_jobs, timeout):
+def _bayes(pipe0, ctx, spaces, splits, sw, metric, sign, n_iter, seed, n_jobs, timeout):
     try:
         import optuna
     except ImportError as exc:  # pragma: no cover
@@ -561,9 +699,14 @@ def _bayes(pipe0, ctx, params, splits, sw, metric, sign, n_iter, seed, n_jobs, t
 
     optuna.logging.set_verbosity(optuna.logging.WARNING)
     rows = []
+    names = list(dict.fromkeys(k for s in spaces for k in s))
 
     def objective(trial):
-        values = {k: _suggest(trial, k, v) for k, v in params.items()}
+        if len(spaces) == 1:
+            values = {k: _suggest(trial, k, v) for k, v in spaces[0].items()}
+        else:  # first the space and then its hyperparameters
+            i = trial.suggest_categorical("space", list(range(len(spaces))))
+            values = {k: _suggest(trial, f"{i}:{k}", v) for k, v in spaces[i].items()}
         pipe = clone(pipe0).set_params(**{f"model__{k}": v for k, v in values.items()})
         try:
             scores = Parallel(n_jobs=n_jobs)(
@@ -571,7 +714,7 @@ def _bayes(pipe0, ctx, params, splits, sw, metric, sign, n_iter, seed, n_jobs, t
             m, s = float(np.nanmean(scores)), float(np.nanstd(scores, ddof=1))
         except Exception:  # noqa: BLE001
             m, s = np.nan, np.nan
-        rows.append({**values, "Mean": m, "SD": s})
+        rows.append({**{k: values.get(k, _MISSING) for k in names}, "Mean": m, "SD": s})
         return -np.inf * sign if np.isnan(m) else m
 
     study = optuna.create_study(direction="maximize" if sign == 1 else "minimize",

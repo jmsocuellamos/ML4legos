@@ -2,6 +2,46 @@
 
 Log of the functions added to the library, from the most recent to the oldest.
 
+## 2026-12-22 · version 0.1.6
+
+New functions, so that an analysis needs hardly any code of its own:
+
+- **Class balancing** ([page](referencia/equilibrado.md)): `balance=` in `model_train`, `compare_models` and `cv_models`
+  (`"ros"`, `"smote"`, `"rus"`, `"nearmiss"`... new `balance` extra), `EqualPriorClassifier` and
+  `cv_threshold`, which chooses the threshold by cross-validation.
+- **Star plots** ([page](referencia/estrellas.md)): `class_profiles`, `actual_vs_predicted` and `coefficient_star`.
+- **Review of models**: `summarize_models` (training and test metrics of several models side by side) and
+  `review_model` (full review with one call).
+- **Permutation importance** for any model: [`variable_permutation`](referencia/importancia.md).
+- **Curves** ([page](referencia/curvas.md)): `hyperparameter_curve`, `calibration_curves`,
+  `staged_curves`, `oob_curve`; and `decision_regions` for models with two predictors.
+- **Discriminant analysis** ([page](referencia/discriminante.md)): `check_discriminant` (Mardia and Box's M),
+  `canonical_plot`, `discriminant_contributions` and the `RegularizedDiscriminantAnalysis` model (`"rda"`).
+- **Trees and SVM** ([page](referencia/arboles.md)): `draw_tree`, `tree_rules`, `tree_path`, `SVMClassifier` (with
+  probabilities) and `svm_margin`.
+- **Ensembles** ([page](referencia/entrenamiento.md)): `method="bagging"` in `model_ensemble`, `"bag"` in
+  the catalogue, `model_diversity` and `select_ensemble`.
+- **Anomaly detection** ([page](referencia/anomalias.md)): `detect_anomalies`, `AnomalyDetector` and `gain_curve`.
+
+Improvements:
+
+- `optimize_model`: `method="grid"`, a list of spaces in `params=` and `plot("C", "gamma")` with a heat map.
+- `variable_selection`: `method="forward"`, for models without their own importance.
+- `variable_selection` and `variable_importance` accept models with imbalanced-learn pipelines.
+- `class_weight="balanced"` works in multiclass problems, and gives equal priors to LDA, QDA, RDA and Naive Bayes.
+- **Log-loss** in the binary and multiclass metrics.
+- `evaluate_predict` in multiclass problems: ROC curve of each class and `plot_true_class()`.
+- `cv_models` accepts a dictionary `{name: model}`; `model_train(name=)` and `model.rename()`.
+- `model.classes` and `model.estimator` give the names of the classes and the trained estimator.
+- The library can be imported again with Python 3.11 (a line of `dea_df` needed 3.12).
+
+Changes in the results:
+
+- The learning curve of `evaluate_predict` uses **Balanced Accuracy** by default in binary problems (it was
+  Recall). For the previous curve: `learning_metric="Recall"`.
+- `compare_models` and `cv_models` include `"rda"` and `"bag"` when no list of models is given.
+- The header of the tables no longer says that class weights are applied when the model (LDA, QDA, Naive Bayes) does not use them.
+
 ## 2026-12-15 · version 0.1.5
 
 - [`dimred`](referencia/proyecciones.md): new argument **`model_params`** for the estimator parameters whose

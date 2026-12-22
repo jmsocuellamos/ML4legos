@@ -23,7 +23,7 @@ page on GitHub, the **Cite this repository** button generates the citation in AP
 @software{ml4legos,
   author  = {Javier},
   title   = {{ML4legos: machine learning in pieces on top of scikit-learn}},
-  version = {0.1.5},
+  version = {0.1.6},
   year    = {2026},
   url     = {https://github.com/jmsocuellamos/ML4legos},
   license = {BSD-3-Clause}

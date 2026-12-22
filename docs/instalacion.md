@@ -48,7 +48,11 @@ pytest                                              # checks that everything wor
 | `timeseries` | statsmodels | ETS and ARIMA models for time series |
 | `tuning` | optuna | Bayesian search in `optimize_model` (`method="bayes"`) |
 | `explain` | shap | Shapley values (`shapley_values`) |
+| `balance` | imbalanced-learn | resampling of the classes (`balance=` in `model_train`, `compare_models` and `cv_models`) |
 | `all` | all of the above | |
 | `docs` | mkdocs-material, mkdocstrings | building this documentation |
+
+`draw_tree` draws the trees with [Graphviz](https://graphviz.org) if it is installed (it is in Google
+Colab) and with matplotlib if it is not.
 
 For example: `pip install "ML4legos[boosting,timeseries]"`.

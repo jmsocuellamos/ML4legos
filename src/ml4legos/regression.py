@@ -16,6 +16,7 @@ from sklearn import metrics as skm
 from sklearn.base import BaseEstimator
 from sklearn.ensemble import (
     AdaBoostRegressor,
+    BaggingRegressor,
     ExtraTreesRegressor,
     GradientBoostingRegressor,
     HistGradientBoostingRegressor,
@@ -129,6 +130,8 @@ def _register_defaults() -> None:
     reg("svr_rbf", "SVR (RBF kernel)", lambda s: SVR(), "SVM",
         note="slow with many cases (more than about 10,000)")
     reg("dt", "Decision Tree", lambda s: DecisionTreeRegressor(random_state=s), "Tree")
+    reg("bag", "Bagging (trees)", lambda s: BaggingRegressor(n_estimators=100, random_state=s),
+        "Ensemble (bagging)")
     reg("rf", "Random Forest", lambda s: RandomForestRegressor(random_state=s), "Ensemble (bagging)")
     reg("et", "Extra Trees", lambda s: ExtraTreesRegressor(random_state=s), "Ensemble (bagging)")
     reg("ada", "AdaBoost", lambda s: AdaBoostRegressor(random_state=s), "Boosting")

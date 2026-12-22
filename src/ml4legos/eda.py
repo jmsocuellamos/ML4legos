@@ -443,7 +443,8 @@ def _factor_factor(df, pred, target, plot):
         ax_s.legend(title=target, frameon=False, fontsize=8, bbox_to_anchor=(1.0, 1.0), loc="upper left")
         sub = ""
         if len(tests):
-            sub = f"\nChi-square = {tests.loc[0, 'Statistic']:.2f}, {_fmt_p(tests.loc[0, 'p-value'])}, Cramer's V = {tests.loc[0, "Cramer's V"]:.3f}"
+            cramer = tests.loc[0, "Cramer's V"]
+            sub = f"\nChi-square = {tests.loc[0, 'Statistic']:.2f}, {_fmt_p(tests.loc[0, 'p-value'])}, Cramer's V = {cramer:.3f}"
         ax_s.set_title(f"{target} by {pred} (row percentages){sub}")
         ax_s.spines[["top", "right"]].set_visible(False)
 

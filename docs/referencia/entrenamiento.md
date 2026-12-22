@@ -29,6 +29,16 @@ custom = model_train(X, y, RandomForestClassifier(n_estimators=500), preprocesso
 With `preprocessor=` the preprocessing stays inside the model, which receives unpreprocessed data
 directly; this is the recommended way to predict and to cross-validate.
 
+`class_weight="balanced"` weighs the classes by the inverse of their size in **any** classification
+problem, also multiclass, where no weights are used by default. The models without weights that have
+prior probabilities (LDA, QDA, RDA, Naive Bayes) then use the same prior for every class.
+`balance=` resamples the training sample instead, see [Class balancing](equilibrado.md).
+
+`name=` gives the model its own name, and `model.rename("Without weights")` returns a renamed copy, so that several
+versions of the same model can be told apart in `cv_models`; a dictionary `{name: model}` also works.
+`model.classes` has the names of the classes and `model.estimator` the trained scikit-learn estimator,
+which works with the codes 0, 1, 2...
+
 ## Combine models: `model_ensemble`
 
 Combines two or more models (results of `model_train` or catalogue identifiers) with the scikit-learn
@@ -37,6 +47,7 @@ methods and trains the combination on the training sample:
 | Method | scikit-learn | How it combines |
 |---|---|---|
 | `"voting"` | `VotingClassifier`, `VotingRegressor` | Classification: mean of the probabilities (`voting="soft"`, the default if all of them compute probabilities) or most voted class (`"hard"`). Regression: mean of the predictions. `weights=` gives more weight to some models. |
+| `"bagging"` | `BaggingClassifier`, `BaggingRegressor` | `n_estimators` copies of **one** model, each trained with a bootstrap sample of the cases; their predictions are averaged. It gives the out-of-bag estimate. |
 | `"stacking"` | `StackingClassifier`, `StackingRegressor` | A final model learns to combine the predictions of the models, obtained by cross-validation (`folds=5`). By default, logistic regression (with the class weights in binary problems) or `RidgeCV` in regression. |
 
 ```python
@@ -45,6 +56,7 @@ m2 = model_train(X, y, "gbc", preprocessor=r.pipeline, seed=42, show=False)
 
 vote = model_ensemble([m1, m2, "ada"], X, y, preprocessor=r.pipeline, seed=42)
 stacked = model_ensemble([m1, m2], X, y, method="stacking", seed=42)
+bagged = model_ensemble(["dt"], X, y, method="bagging", n_estimators=200, preprocessor=r.pipeline)
 vote.metrics            # one row per model and the last one with the combination
 
 cv_models(X, y, models=[m1, m2, vote, stacked], seed=42)   # comparison by cross-validation
@@ -56,6 +68,20 @@ all of them to `cv_models`, which accepts trained models and ensembles alongside
 
 Models that receive the class weights as `sample_weight` (AdaBoost, Gradient Boosting, XGBoost,
 CatBoost) keep them inside the combination.
+
+### Which models to combine
+
+An ensemble improves on its members only if they fail in different cases. `model_diversity` gives the
+correlation between their errors, and `select_ensemble` builds a voting ensemble adding, at each
+step, the model that most improves the cross-validation metric.
+
+```python
+models = {"Ridge": m1, "GBC": m2, "Trees": bagged}
+model_diversity(models, X, y)             # correlation between the errors
+com = select_ensemble(models, X, y)       # forward selection of the members
+com.selected                              # names of the models chosen
+com.model                                 # trained ensemble, ready for evaluate_predict
+```
 
 ## Theoretical background of model combination
 
@@ -104,5 +130,11 @@ Out-of-fold predictions are the key to the method. If $g$ were trained with the 
 ::: ml4legos.training.model_train
 
 ::: ml4legos.training.model_ensemble
+
+::: ml4legos.committees.model_diversity
+
+::: ml4legos.committees.select_ensemble
+
+::: ml4legos.committees.CommitteeResult
 
 ::: ml4legos.training.TrainedModel

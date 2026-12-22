@@ -76,6 +76,12 @@ nav:
       - Predictor selection: referencia/seleccion.md
       - Importance and Shapley values: referencia/importancia.md
       - Prediction patterns: referencia/patrones.md
+      - Class balancing and threshold: referencia/equilibrado.md
+      - Star plots and model review: referencia/estrellas.md
+      - Curves and decision regions: referencia/curvas.md
+      - Discriminant analysis: referencia/discriminante.md
+      - Trees and SVM: referencia/arboles.md
+      - Anomaly detection: referencia/anomalias.md
       - Compare models: referencia/comparar.md
       - Models and metrics: referencia/catalogo.md
       - Task workflows: referencia/flujos.md

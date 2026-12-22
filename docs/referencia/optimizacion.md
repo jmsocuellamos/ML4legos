@@ -34,6 +34,7 @@ such as Recall and smallest to largest for errors such as SMAPE).
 | `method=` | scikit-learn / library | Combinations |
 |---|---|---|
 | `"random"` (default) | `RandomizedSearchCV` | `n_iter` at random |
+| `"grid"` | `GridSearchCV` | all the combinations of the lists of values |
 | `"halving"` | `HalvingRandomSearchCV` | `n_iter` at the start, with growing subsamples |
 | `"bayes"` | Optuna (TPE) | `n_iter`, each chosen from the previous ones (optional `timeout=`) |
 
@@ -52,6 +53,18 @@ space = search_space("rf")
 space["n_estimators"] = (200, 1000)
 opt = optimize_model(model, X, y, method="bayes", params=space, n_iter=40)
 ```
+
+With `method="grid"` every value is given as a list. `params=` can also be a **list of spaces**, for
+combinations that are only valid together, such as the solver and the shrinkage of LDA:
+
+```python
+opt = optimize_model(lda, X, y, method="grid",
+                     params=[{"solver": ["svd"]}, {"solver": ["lsqr"], "shrinkage": [0.1, 0.5, "auto"]}])
+opt = optimize_model(svm, X, y, method="grid", params={"C": [0.1, 1, 10], "gamma": [0.01, 0.1, 1]})
+opt.plot("C", "gamma")                # heat map of the search
+```
+
+To see how a single hyperparameter acts, use [`hyperparameter_curve`](curvas.md).
 
 Custom models (`model_train` with an estimator) and ensembles need `params=`. In ensembles the names
 are prefixed with the model, for example `{"gbc__model__max_depth": (2, 6)}`.
@@ -79,7 +92,7 @@ where $\hat f_{\theta}^{(-k)}$ is the model with hyperparameters $\theta$ traine
 
 ### Search methods (`method=`)
 
-- **Random** (`"random"`, `RandomizedSearchCV`, default method). `n_iter` combinations drawn at random from the space are tried, at a cost of $K \cdot n_{iter}$ fits that does not depend on the number of hyperparameters. The classical alternative, grid search, tries every combination of a few fixed values of each hyperparameter: with $m$ values of $p$ hyperparameters there are $m^{p}$ combinations, a number that grows exponentially. Bergstra and Bengio (2012) showed that random search is more efficient: almost always only a few hyperparameters really matter, and with $n$ random combinations $n$ different values of each are tried (only $m$ in the grid). Moreover, the probability that at least one of $n$ combinations falls in the best 5 % of the space is $1 - 0.95^{n}$: with $n = 60$ it is already 95 %. That is why `optimize_model` does not include grid search.
+- **Random** (`"random"`, `RandomizedSearchCV`, default method). `n_iter` combinations drawn at random from the space are tried, at a cost of $K \cdot n_{iter}$ fits that does not depend on the number of hyperparameters. The classical alternative, grid search, tries every combination of a few fixed values of each hyperparameter: with $m$ values of $p$ hyperparameters there are $m^{p}$ combinations, a number that grows exponentially. Bergstra and Bengio (2012) showed that random search is more efficient: almost always only a few hyperparameters really matter, and with $n$ random combinations $n$ different values of each are tried (only $m$ in the grid). Moreover, the probability that at least one of $n$ combinations falls in the best 5 % of the space is $1 - 0.95^{n}$: with $n = 60$ it is already 95 %. That is why it is the default method; the grid (`method="grid"`) is useful with one or two hyperparameters, to see the whole picture.
 - **Successive halving** (`"halving"`, `HalvingRandomSearchCV`; Jamieson and Talwalkar, 2016). It starts with many combinations evaluated on a small subsample. In each round it keeps the best third and triples the sample size, until the last ones are evaluated with all the data. It spends little on bad combinations, so it is the fastest with large samples. Its risk is that the first rounds, with little data, are noisy: with highly imbalanced classes and metrics such as Recall it may discard good combinations.
 - **Bayesian** (`"bayes"`, Optuna with the TPE sampler; Bergstra et al., 2011; Akiba et al., 2019). Each new combination is chosen **from the results of the previous ones**. TPE splits the combinations tried into good and bad, estimates the density of each group, $\ell(\theta)$ and $g(\theta)$, and proposes the combination that maximises $\ell(\theta)/g(\theta)$, that is, the one that resembles the good ones and not the bad ones. It concentrates evaluations in promising regions and usually reaches a good result with fewer combinations than random search. Combinations are tried one after another (the folds do run in parallel). It requires `pip install ml4legos[tuning]`.
 

@@ -45,15 +45,17 @@ They all use their default hyperparameters. Lasso needs the `liblinear` *solver*
 | `ridge` | Ridge (L2) logistic regression | `class_weight` |
 | `lasso` | Lasso (L1) logistic regression | `class_weight` |
 | `enet` | Elastic-Net logistic regression | `class_weight` |
-| `lda` | Linear discriminant analysis | priors = proportions |
-| `qda` | Quadratic discriminant analysis | priors = proportions |
-| `nb` | Gaussian Naive Bayes | priors = proportions |
+| `lda` | Linear discriminant analysis | priors = proportions (equal with `"balanced"`) |
+| `qda` | Quadratic discriminant analysis | priors = proportions (equal with `"balanced"`) |
+| `rda` | Regularized discriminant analysis, between LDA and QDA | priors = proportions (equal with `"balanced"`) |
+| `nb` | Gaussian Naive Bayes | priors = proportions (equal with `"balanced"`) |
 | `knn` | K nearest neighbours | does not support weights |
 | `svm_linear` | Linear SVM (`LinearSVC`) | `class_weight` |
 | `svm_rbf` | SVM with RBF kernel (`SVC`) | `class_weight` |
 | `dt` | Decision tree | `class_weight` |
 | `rf` | Random Forest | `class_weight` |
 | `et` | Extra Trees | `class_weight` |
+| `bag` | Bagging of trees | `sample_weight` |
 | `ada` | AdaBoost | `sample_weight` |
 | `gbc` | Gradient Boosting | `sample_weight` |
 | `hgb` | Histogram Gradient Boosting | `class_weight` |
