@@ -1,4 +1,4 @@
-"""Predictor selection by recursive feature elimination (RFE).
+"""Predictor selection: recursive feature elimination (RFE) and forward selection.
 
 ``variable_selection`` starts from a model trained with ``model_train`` (or the
 optimised model from ``optimize_model``) and removes, one by one, the predictor
@@ -16,13 +16,18 @@ That is why the method is only available for models that provide one of the two
 The elimination works with the **original** predictors: when the model carries
 the preprocessing inside, the importance of a factor is the sum of that of its
 *dummy* columns, and the factor enters or leaves as a whole.
+
+With ``method="forward"`` the predictors are added one by one instead: at each
+step, the one that most improves the metric in an inner cross-validation. It
+only uses the predictions, so it works with **every** model (nearest neighbours,
+QDA, Naive Bayes, SVM with kernel, ensembles...), but it trains many more models.
 """
 
 from __future__ import annotations
 
 import time
 import warnings
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 import pandas as pd
@@ -31,10 +36,11 @@ from sklearn.base import BaseEstimator, TransformerMixin, clone
 from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline
 
+from ._pipes import NestedPipeline, final_estimator, transformers
 from .binary import _context, _fit
-from .training import TrainedModel
+from .training import TrainedModel, _class_weight_arg
 
-__all__ = ["SELECTION_RULES", "SelectionResult", "list_selection_models", "variable_selection"]
+__all__ = ["SELECTION_METHODS", "SELECTION_RULES", "SelectionResult", "list_selection_models", "variable_selection"]
 
 SELECTION_RULES = {
     "best": "The number of predictors with the best mean of the metric in cross-validation",
@@ -42,7 +48,13 @@ SELECTION_RULES = {
 }
 """Reglas para elegir el número de predictoras en ``variable_selection``."""
 
-_ENSEMBLES = ("voting", "stacking")
+SELECTION_METHODS = {
+    "rfe": "Recursive feature elimination: needs coefficients or feature importances",
+    "forward": "Forward selection: adds the predictor that most improves the metric; works with every model",
+}
+"""Ways of ordering the predictors in ``variable_selection``."""
+
+_ENSEMBLES = ("voting", "stacking", "bagging")
 
 
 # =========================================================================== utilidades
@@ -114,7 +126,7 @@ def _raw_importance(est) -> np.ndarray:
 
 def _transformed_names(pipe: Pipeline, X: pd.DataFrame, n_out: int) -> list[str]:
     """Names of the columns received by the model."""
-    steps = pipe[:-1]
+    steps = transformers(pipe)
     if len(steps) == 0:
         return list(X.columns)
     try:
@@ -149,7 +161,7 @@ def _group(names: list[str], variables: list[str]) -> np.ndarray:
 
 
 def _variable_importance(pipe: Pipeline, X: pd.DataFrame, variables: list[str]) -> np.ndarray:
-    raw = _raw_importance(pipe[-1])
+    raw = _raw_importance(final_estimator(pipe))
     names = _transformed_names(pipe, X, len(raw))
     groups = _group(names, variables)
     imp = np.zeros(len(variables))
@@ -177,6 +189,8 @@ def _subset_preprocessor(prep, keep: list[str]):
     if isinstance(prep, ColumnTransformer):
         fix(prep)
         return prep
+    if isinstance(prep, NestedPipeline):
+        return NestedPipeline(_subset_preprocessor(prep.pipeline, keep))
     if isinstance(prep, Pipeline):
         for _, step in prep.steps:
             if isinstance(step, ColumnTransformer):
@@ -195,7 +209,8 @@ def _subset_pipeline(base: Pipeline, keep: list[str]) -> Pipeline:
         else:
             step = clone(step)
         steps.append((name, step))
-    return Pipeline([("select", _SelectColumns(list(keep)))] + steps)
+    # the class of the pipeline is kept: that of imbalanced-learn allows resampling steps
+    return type(base)([("select", _SelectColumns(list(keep)))] + steps)
 
 
 def _eliminate(base, X, y, sw, variables, min_features, test=None, ctx=None, metric=None):
@@ -213,6 +228,33 @@ def _eliminate(base, X, y, sw, variables, min_features, test=None, ctx=None, met
         worst = int(np.flatnonzero(imp == imp.min())[-1])  # tie: the last one
         removed.append(current.pop(worst))
     return removed, current, scores
+
+
+def _forward(base, X, y, sw, variables, ctx, metric, greater, inner_folds, seed, n_jobs=None):
+    """Order of the predictors by forward selection with an inner cross-validation."""
+    from joblib import Parallel, delayed
+    from sklearn.model_selection import KFold, StratifiedKFold
+
+    cls = KFold if ctx.kind == "regression" else StratifiedKFold
+    splits = list(cls(n_splits=inner_folds, shuffle=True, random_state=seed).split(X, y))
+    left, order = list(variables), []
+    while len(left) > 1:
+        vals = Parallel(n_jobs=n_jobs)(
+            delayed(_cv_subset)(base, X, y, sw, order + [c], tr, te, ctx, metric) for c in left for tr, te in splits)
+        mean = np.asarray(vals, dtype=float).reshape(len(left), len(splits)).mean(axis=1)
+        mean = np.where(np.isnan(mean), -np.inf if greater else np.inf, mean)
+        order.append(left.pop(int(np.argmax(mean) if greater else np.argmin(mean))))
+    return order + left
+
+
+def _fold_forward(base, X, y, sw, variables, min_features, tr, te, ctx, metric, greater, inner_folds, seed):
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        sub = X.iloc[tr].reset_index(drop=True)
+        order = _forward(base, sub, y[tr], None if sw is None else sw[tr], variables, ctx, metric,
+                         greater, inner_folds, seed)
+    return {k: _cv_subset(base, X, y, sw, order[:k], tr, te, ctx, metric)
+            for k in range(min_features, len(variables) + 1)}
 
 
 def _fold_path(base, X, y, sw, variables, min_features, tr, te, ctx, metric):
@@ -323,6 +365,8 @@ class SelectionResult:
         Rule for choosing the number of predictors.
     importance_type : str
         Importance measure of the model.
+    method : str
+        ``"rfe"`` or ``"forward"``.
     """
 
     selected: list
@@ -339,6 +383,7 @@ class SelectionResult:
     base: TrainedModel = field(repr=False, default=None)
     confidence: float = 0.95
     greater_is_better: bool = True
+    method: str = "rfe"
 
     @property
     def n_selected(self) -> int:
@@ -378,7 +423,7 @@ class SelectionResult:
         ax.set_xticks(x, [f"+ {p}" for p in t["Predictor"]], rotation=45, ha="right")
         ax.set_xlabel("Predictors added in order of relevance")
         ax.set_ylabel(self.metric)
-        ax.set_title(f"{self.metric} by number of predictors (RFE, {self.base.name if self.base else ''})")
+        ax.set_title(f"{self.metric} by number of predictors ({'RFE' if self.method == 'rfe' else 'forward selection'}, {self.base.name if self.base else ''})")
         ax.grid(axis="y", alpha=0.3)
         ax.legend(fontsize=8, loc="best")
         fig = ax.figure
@@ -406,11 +451,13 @@ def variable_selection(
     confidence: float = 0.95,
     n_jobs: int | None = None,
     show: bool = True,
+    method: str = "rfe",
+    inner_folds: int = 5,
 ) -> SelectionResult:
-    """Select predictors by recursive feature elimination (RFE) with cross-validation.
+    """Select predictors by recursive elimination or forward selection with cross-validation.
 
-    With a simple (``model_train``) or optimised (``optimize_model``) model,
-    never with a combination of models, and always with the training sample:
+    With ``method="rfe"`` (recursive feature elimination), a simple (``model_train``) or optimised (``optimize_model``) model,
+    never a combination of models, and always with the training sample:
 
     1. In each cross-validation fold the model is trained with all the
        predictors, the least important one is removed, the model is retrained,
@@ -429,11 +476,17 @@ def variable_selection(
     with several *dummy* columns they are summed, and the factor enters or leaves
     as a whole.
 
+    With ``method="forward"`` the predictors are added instead of removed: at
+    each step enters the one that most improves the mean of the metric in a
+    cross-validation with ``inner_folds`` folds, done only with the training part
+    of each outer fold. It works with every model, also with ensembles, but
+    with ``p`` predictors it trains about ``folds * inner_folds * p**2 / 2`` models.
+
     Parameters
     ----------
     model : TrainedModel or OptimizationResult
         Model from ``model_train`` or result of ``optimize_model`` (the optimised
-        model is used). It must provide coefficients or importances.
+        model is used). With ``"rfe"`` it must provide coefficients or importances.
     X : pandas.DataFrame
         Training predictors the model was trained with (unpreprocessed if the
         model carries its own preprocessing).
@@ -458,6 +511,10 @@ def variable_selection(
         Parallel processes (``-1`` = all cores).
     show : bool
         Show the tables and the plot.
+    method : {"rfe", "forward"}
+        How the predictors are ordered (``SELECTION_METHODS``).
+    inner_folds : int
+        ``"forward"`` only: folds of the inner cross-validation.
 
     Returns
     -------
@@ -474,17 +531,25 @@ def variable_selection(
     if not isinstance(model, TrainedModel):
         raise ValueError("model must be the result of model_train or optimize_model.")
     task = "regression" if model.task == "regression" else "classification"
-    if model.members or model.id in _ENSEMBLES:
+    if method not in SELECTION_METHODS:
+        raise ValueError(f"method must be one of {list(SELECTION_METHODS)}.")
+    if int(inner_folds) < 2:
+        raise ValueError("inner_folds must be at least 2.")
+    if model.members and any(m.has_preprocessor for m in model.members) and "preprocessor" not in model.pipeline.named_steps:
         raise ValueError(
-            "Predictor selection does not apply to model ensembles (voting or stacking): "
-            "use a single model from model_train or the tuned one from optimize_model.")
+            "Predictor selection does not apply to model ensembles whose members carry their own "
+            "preprocessing: use a single model from model_train or the tuned one from optimize_model.")
+    if method == "rfe" and (model.members or model.id in _ENSEMBLES):
+        raise ValueError(
+            "Predictor selection by RFE does not apply to model ensembles (voting, stacking or bagging): "
+            "use method='forward' or a single model.")
     kind = _importance_kind(model.estimator)
-    if kind is None:
+    if method == "rfe" and kind is None:
         avail = list_selection_models(task)
         yes = list(avail.index[avail["RFE"] == "Yes"])
         raise ValueError(
             f"{model.name} gives neither coefficients nor variable importances, so it does not support RFE. "
-            f"Models that support it: {yes}.")
+            f"Models that support it: {yes}. For this model use method='forward'.")
     if rule not in SELECTION_RULES:
         raise ValueError(f"rule must be one of {list(SELECTION_RULES)}.")
     if int(folds) < 2:
@@ -510,7 +575,7 @@ def variable_selection(
     min_features = int(min_features)
 
     ctx = _context(X[variables], y, task, model.pos_label, True if model.has_preprocessor else None,
-                   bool(model.class_weights) if model.task == "binary" else None, folds)
+                   _class_weight_arg(model), folds)
     if model.task != ctx.kind:
         raise ValueError(f"{model.name} was trained for a {model.task} problem; these data are {ctx.kind}.")
     if model.classes and list(model.classes) != list(ctx.classes):
@@ -529,9 +594,14 @@ def variable_selection(
 
     start = time.perf_counter()
     # 1. recursive elimination within each fold
-    paths = Parallel(n_jobs=n_jobs)(
-        delayed(_fold_path)(base, Xc, yc, sw, variables, min_features, tr, te, ctx, metric)
-        for tr, te in splits)
+    if method == "forward":
+        paths = Parallel(n_jobs=n_jobs)(
+            delayed(_fold_forward)(base, Xc, yc, sw, variables, min_features, tr, te, ctx, metric, greater,
+                                   int(inner_folds), seed) for tr, te in splits)
+    else:
+        paths = Parallel(n_jobs=n_jobs)(
+            delayed(_fold_path)(base, Xc, yc, sw, variables, min_features, tr, te, ctx, metric)
+            for tr, te in splits)
     sizes = list(range(min_features, len(variables) + 1))
     folds_df = pd.DataFrame({f"Fold {i}": [p.get(n, np.nan) for n in sizes] for i, p in enumerate(paths, 1)},
                             index=pd.Index(sizes, name="N"))
@@ -556,10 +626,15 @@ def variable_selection(
     # 3. relevance order with the whole sample
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        removed, last, _ = _eliminate(base, Xc, yc, sw, variables, min_features)
+        if method == "forward":
+            removed = []
+            last = _forward(base, Xc, yc, sw, variables, ctx, metric, greater, int(inner_folds), seed, n_jobs)
+        else:
+            removed, last, _ = _eliminate(base, Xc, yc, sw, variables, min_features)
         full_pipe = _fit(_subset_pipeline(base, variables), Xc, yc, sw)
-        imp_all = _variable_importance(full_pipe, Xc[variables], variables)
-    if len(last) > 1:  # those remaining at the end, ordered by importance
+        imp_all = (np.full(len(variables), np.nan) if kind is None
+                   else _variable_importance(full_pipe, Xc[variables], variables))
+    if method == "rfe" and len(last) > 1:  # those remaining at the end, ordered by importance
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             p_last = _fit(_subset_pipeline(base, last), Xc, yc, sw)
@@ -618,15 +693,13 @@ def variable_selection(
     mtable = pd.DataFrame([{"ID": model.id, "Model": names["selected"],
                             **metrics.loc["selected"].drop(["Model", "Predictors"]).to_dict(),
                             "Time (s)": round(sel_time, 2)}]).set_index("ID").round(4)
-    sel_model = TrainedModel(
-        id=model.id, name=names["selected"], task=model.task, pipeline=fitted_sel, metrics=mtable,
-        classes=model.classes, pos_label=model.pos_label, class_weights=model.class_weights,
-        weighting=model.weighting, seed=seed, _w01=model._w01,
-    )
+    sel_model = replace(model, name=names["selected"], pipeline=fitted_sel, metrics=mtable, seed=seed,
+                        base_id=model.base_id or model.id)
     result = SelectionResult(
         selected=selected, model=sel_model, table=table, comparison=comparison, metrics=metrics,
         ranking=ranking, importance=importance, folds=folds_df.round(4), metric=metric, rule=rule,
-        importance_type=_KIND_LABEL[kind], base=model, confidence=confidence, greater_is_better=greater,
+        importance_type=_KIND_LABEL.get(kind, "none"), base=model, confidence=confidence, greater_is_better=greater,
+        method=method,
     )
     if show:
         _show_selection(result, ctx, folds, path_time, task)
@@ -637,18 +710,22 @@ def _show_selection(res: SelectionResult, ctx, folds, path_time, task):
     from .eda import _show_figure, _show_table
 
     cvname = f"{folds}-fold CV" if ctx.kind == "regression" else f"{folds}-fold stratified CV"
-    ctx.header(res.metric, f"{cvname} on the training sample (n = {len(ctx.y)})")
-    print(f"Method: recursive feature elimination (RFE) with {res.base.name}; "
-          f"importance = {res.importance_type}"
-          + (" (summed over the dummy columns of each factor)" if res.base.has_preprocessor else ""))
-    avail = list_selection_models(task)
-    yes = [f"{i}" for i in avail.index[avail["RFE"] == "Yes"]]
-    no = [f"{i}" for i in avail.index[avail["RFE"] == "No"]]
-    print(f"RFE available for: {', '.join(yes)}")
-    print(f"RFE not available for: {', '.join(no) or '-'} (no coefficients or feature importances); "
-          "never for ensembles (voting, stacking)")
+    ctx.header(res.metric, f"{cvname} on the training sample (n = {len(ctx.y)})", res.base.weighting, res.base.balance)
+    if res.method == "forward":
+        print(f"Method: forward selection with {res.base.name}; at each step enters the predictor that most "
+              f"improves {res.metric} in an inner cross-validation (available for every model)")
+    else:
+        print(f"Method: recursive feature elimination (RFE) with {res.base.name}; "
+              f"importance = {res.importance_type}"
+              + (" (summed over the dummy columns of each factor)" if res.base.has_preprocessor else ""))
+        avail = list_selection_models(task)
+        yes = [f"{i}" for i in avail.index[avail["RFE"] == "Yes"]]
+        no = [f"{i}" for i in avail.index[avail["RFE"] == "No"]]
+        print(f"RFE available for: {', '.join(yes)}")
+        print(f"RFE not available for: {', '.join(no) or '-'} (no coefficients or feature importances); "
+              "never for ensembles (voting, stacking)")
     rule = "best mean" if res.rule == "best" else "fewest predictors within one SE of the best mean"
-    print(f"Elimination path computed in {path_time:.1f} s; rule: {rule}")
+    print(f"{'Selection' if res.method == 'forward' else 'Elimination'} path computed in {path_time:.1f} s; rule: {rule}")
     _show_table(res.table, f"{res.metric} as predictors are added in order of relevance "
                            f"({res.confidence:.0%} CI over {folds} folds; * = selected)")
     print(f"\nSelected predictors ({res.n_selected} of {len(res.ranking)}): {', '.join(map(str, res.selected))}")

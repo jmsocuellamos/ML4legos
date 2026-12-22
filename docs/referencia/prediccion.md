@@ -40,13 +40,14 @@ ev.plot_confusion(); ev.plot_roc(); ev.plot_learning_curve(); ev.plot_thresholds
 | Train/test comparison of metrics | yes | yes | yes |
 | Confusion matrix in % (shades of blue), train and test | yes | yes | |
 | Train/test classification report | yes | yes | |
-| ROC curve (train and test) | yes | | |
+| ROC curve (train and test) | yes | one per class, against the rest | |
+| Probability given to the true class (`plot_true_class()`) | | yes | |
 | Train-test learning curve | yes | yes | |
 | Sensitivity-specificity curve by threshold | yes | | |
 
 The learning curve trains the model with 10 %, 25 %, 50 %, 75 % and 100 % of the training
 sample (`train_sizes=`), with `repeats=3` random subsamples of each size (seed 42), and
-computes the metric (`learning_metric=`, by default the one of `cv_models`) on the subsample and on test.
+computes the metric (`learning_metric=`, by default Balanced Accuracy in classification and SMAPE in regression) on the subsample and on test.
 
 ## Theoretical background of the evaluation
 
@@ -62,11 +63,11 @@ $$
 
 `support` is the number of cases of the class. `macro avg` averages the classes with the same weight and `weighted avg` weights them by their `support`. In binary classification, the recall of the positive class is the **sensitivity** and that of the negative class, the **specificity**.
 
-**ROC curve** (binary only). The model gives each case a probability (or score) $\hat p$ of being positive, and it predicts positive if $\hat p \ge t$. As the threshold $t$ moves from 1 to 0, the ROC curve plots the true positive rate (sensitivity) against the false positive rate (1 - specificity). The area under the curve (AUC) is the probability that a random positive gets a higher score than a random negative: 0.5 is a random classifier and 1, a perfect one. It does not depend on the chosen threshold.
+**ROC curve** (in multiclass, one per class against the rest). The model gives each case a probability (or score) $\hat p$ of being positive, and it predicts positive if $\hat p \ge t$. As the threshold $t$ moves from 1 to 0, the ROC curve plots the true positive rate (sensitivity) against the false positive rate (1 - specificity). The area under the curve (AUC) is the probability that a random positive gets a higher score than a random negative: 0.5 is a random classifier and 1, a perfect one. It does not depend on the chosen threshold.
 
 **Learning curve.** The model is trained with increasing subsamples of the training sample (10 %, 25 %, 50 %, 75 % and 100 %, several random repetitions with a fixed seed) and the metric is computed on that subsample and on test. If both curves converge to a high value, the model is fine. If a large gap remains, there is overfitting and more data (or a more regularized model) would help. If they converge to a low value, the model is too simple and more data will not fix it.
 
-**Classification threshold** (binary only). By default the positive class is predicted if $\hat p \ge 0.5$, but the threshold can be changed: raising it lowers the sensitivity and raises the specificity, and lowering it does the opposite. The sensitivity-specificity curve helps choose it. The threshold where **sensitivity = specificity** and the one that maximizes the **Youden index**, $J(t) = \text{sensitivity}(t) + \text{specificity}(t) - 1$, which is the point of the ROC curve farthest from the diagonal, are highlighted. The threshold should be chosen according to the cost of each error (for stroke, missing a case is more serious than a false alarm) and, strictly speaking, with data other than the test data. Here it is computed on test for illustration.
+**Classification threshold** (binary only). By default the positive class is predicted if $\hat p \ge 0.5$, but the threshold can be changed: raising it lowers the sensitivity and raises the specificity, and lowering it does the opposite. The sensitivity-specificity curve helps choose it. The threshold where **sensitivity = specificity** and the one that maximizes the **Youden index**, $J(t) = \text{sensitivity}(t) + \text{specificity}(t) - 1$, which is the point of the ROC curve farthest from the diagonal, are highlighted. The threshold should be chosen according to the cost of each error (for stroke, missing a case is more serious than a false alarm) and, strictly speaking, with data other than the test data. Here it is computed on test for illustration; to choose it by cross-validation use [`cv_threshold`](equilibrado.md).
 
 ::: ml4legos.prediction.predict_model
 

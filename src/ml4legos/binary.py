@@ -3,7 +3,7 @@
 The functions detect the number of classes of the response: with two they use
 the binary metrics (``list_binary_metrics``, positive class = minority) and with
 more than two the multiclass ones (``list_multiclass_metrics``, *macro*
-averages), without class weights and with Balanced Accuracy as the default metric.
+averages), with Balanced Accuracy as the default metric.
 
 Two steps:
 
@@ -20,15 +20,18 @@ Class weights
 -------------
 In binary classification, by default the majority class gets weight 1 and the
 minority class ``a = n_majority / n_minority``. In multiclass no weights are used
-(the default metric, Balanced Accuracy, already treats all classes equally).
+unless ``class_weight="balanced"``, which gives each class ``k`` the weight
+``n_largest / n_k``.
 Depending on the model, the weight is applied as follows:
 
 * ``class_weight`` (or ``class_weights`` in CatBoost) when the model supports it.
 * ``sample_weight`` in ``fit`` when the model has no ``class_weight``
   (Gradient Boosting, AdaBoost, XGBoost and CatBoost, whose ``class_weights``
   cannot be cloned with scikit-learn).
-* LDA, QDA and Naive Bayes do not support weights: they use the proportion of
-  each class in the training sample as prior probabilities.
+* LDA, QDA, RDA and Naive Bayes do not support weights: they use the proportion of
+  each class in the training sample as prior probabilities. With
+  ``class_weight="balanced"`` they use the same prior probability for every
+  class, which has the same effect as the weights in the other models.
 * K neighbours does not support class weights: it is trained without them.
 """
 
@@ -51,6 +54,7 @@ from sklearn.discriminant_analysis import (
 )
 from sklearn.ensemble import (
     AdaBoostClassifier,
+    BaggingClassifier,
     ExtraTreesClassifier,
     GradientBoostingClassifier,
     HistGradientBoostingClassifier,
@@ -64,6 +68,8 @@ from sklearn.neighbors import KNeighborsClassifier
 from sklearn.pipeline import Pipeline
 from sklearn.svm import SVC, LinearSVC
 from sklearn.tree import DecisionTreeClassifier
+
+from ._rda import RegularizedDiscriminantAnalysis
 
 __all__ = [
     "BINARY_WEIGHTING",
@@ -84,7 +90,8 @@ __all__ = [
 BINARY_WEIGHTING = {
     "class_weight": "class_weight (1 for the majority class, a for the minority class)",
     "sample_weight": "sample_weight in fit (1 for the majority class, a for the minority class)",
-    "priors": "prior probabilities = share of each class",
+    "priors": "prior probabilities = share of each class (equal with class_weight='balanced')",
+    "equal_priors": "the same prior probability for every class",
     "none": "no weights (the model does not support them)",
 }
 """Formas de aplicar los pesos de clase según el modelo."""
@@ -126,7 +133,7 @@ def register_binary_model(
         Function ``factory(seed)`` that returns the untrained estimator.
     family : str
         Model family (informative only: shown in ``list_binary_models``).
-    weighting : {"class_weight", "sample_weight", "priors", "none"}
+    weighting : {"class_weight", "sample_weight", "priors", "equal_priors", "none"}
         How the class weights are applied (see ``BINARY_WEIGHTING``).
     weight_param : str
         Name of the estimator parameter that receives the weights when
@@ -174,11 +181,15 @@ def _register_defaults() -> None:
         "Discriminant", weighting="priors")
     reg("qda", "Quadratic Discriminant Analysis", lambda s: QuadraticDiscriminantAnalysis(),
         "Discriminant", weighting="priors")
+    reg("rda", "Regularized Discriminant Analysis",
+        lambda s: RegularizedDiscriminantAnalysis(lam=0.5), "Discriminant", weighting="priors")
     reg("nb", "Naive Bayes (Gaussian)", lambda s: GaussianNB(), "Naive Bayes", weighting="priors")
     reg("knn", "K Neighbors", lambda s: KNeighborsClassifier(), "Neighbors", weighting="none")
     reg("svm_linear", "SVM (linear)", lambda s: LinearSVC(random_state=s), "SVM")
     reg("svm_rbf", "SVM (RBF kernel)", lambda s: SVC(kernel="rbf", random_state=s), "SVM")
     reg("dt", "Decision Tree", lambda s: DecisionTreeClassifier(random_state=s), "Tree")
+    reg("bag", "Bagging (trees)", lambda s: BaggingClassifier(n_estimators=100, random_state=s),
+        "Ensemble (bagging)", weighting="sample_weight")
     reg("rf", "Random Forest", lambda s: RandomForestClassifier(random_state=s), "Ensemble (bagging)")
     reg("et", "Extra Trees", lambda s: ExtraTreesClassifier(random_state=s), "Ensemble (bagging)")
     reg("ada", "AdaBoost", lambda s: AdaBoostClassifier(random_state=s), "Boosting",
@@ -403,6 +414,10 @@ def _register_default_metrics() -> None:
     reg("Brier", skm.brier_score_loss, needs="proba", greater_is_better=False,
         description="Mean squared error of the probability (lower is better)",
         aliases=("brier_score", "brier_score_loss"))
+    reg("Log-loss", lambda y, p: skm.log_loss(y, np.clip(p, 1e-15, 1 - 1e-15), labels=[0, 1]),
+        needs="proba", greater_is_better=False, bounds=(0.0, None),
+        description="Logarithmic loss (cross-entropy) of the probability (lower is better)",
+        aliases=("log_loss", "neg_log_loss", "cross_entropy"))
 
 
 def _multi_confusion(y, p, k):
@@ -451,6 +466,11 @@ def _m_brier(y, P):
     return float(np.mean(np.sum((P - _onehot(y, P.shape[1])) ** 2, axis=1)))
 
 
+def _m_log_loss(y, P):
+    P = np.clip(P, 1e-15, 1)
+    return float(-np.mean(np.log(P[np.arange(len(y)), np.asarray(y, dtype=int)] / P.sum(axis=1))))
+
+
 def _register_default_multiclass_metrics() -> None:
     def reg(name, func, needs="pred", greater=True, description="", aliases=(), bounds=(0.0, 1.0)):
         _add_metric(True, name, func, needs, greater, description, aliases, bounds, False)
@@ -480,6 +500,9 @@ def _register_default_multiclass_metrics() -> None:
     reg("Brier", _m_brier, needs="proba", greater=False,
         description="Sum of squared errors of the probabilities (lower is better)",
         aliases=("brier_score", "brier_score_loss"), bounds=(0.0, 2.0))
+    reg("Log-loss", _m_log_loss, needs="proba", greater=False,
+        description="Logarithmic loss (cross-entropy) of the probabilities (lower is better)",
+        aliases=("log_loss", "neg_log_loss", "cross_entropy"), bounds=(0.0, None))
 
 
 def _metrics_table(store) -> pd.DataFrame:
@@ -733,9 +756,13 @@ def _pipeline(mid, seed, class_weight, w01, preprocessor):
     how = spec.weighting if class_weight else "none"
     if how == "class_weight":
         est.set_params(**{spec.weight_param: dict(w01)})
+    elif how == "equal_priors" or (how == "priors" and class_weight == "balanced"):
+        if "priors" in est.get_params():
+            est.set_params(priors=[1 / len(w01)] * len(w01))
+            how = "equal_priors"
     if len(w01) > 2 and getattr(est, "solver", None) == "liblinear":
         est.set_params(solver="saga")  # liblinear does not support more than two classes
-    # "priors": LDA, QDA and Naive Bayes use the proportion of each class by default.
+    # "priors": LDA, QDA, RDA and Naive Bayes use the proportion of each class by default.
     steps = [("model", est)]
     if preprocessor is not None:
         steps.insert(0, ("preprocessor", clone(preprocessor)))
@@ -744,14 +771,19 @@ def _pipeline(mid, seed, class_weight, w01, preprocessor):
 
 def _defaults(multi, class_weight, chosen_metric):
     """Default weights and metric according to the number of classes."""
+    if isinstance(class_weight, str) and class_weight != "balanced":
+        raise ValueError(f"class_weight must be True, False or 'balanced'; got {class_weight!r}.")
     if multi:
-        if class_weight:
+        if class_weight and class_weight != "balanced":
             raise ValueError(
-                "Class weights are not used in multiclass classification: the default metric, "
-                "Balanced Accuracy, already gives the same weight to every class. Remove class_weight=True."
+                "In multiclass classification no class weights are used by default: the default metric, "
+                "Balanced Accuracy, already gives the same weight to every class. "
+                "To weight the classes use class_weight='balanced'."
             )
-        return False, chosen_metric or "Balanced Accuracy"
-    return (True if class_weight is None else bool(class_weight)), chosen_metric or "Recall"
+        return class_weight or False, chosen_metric or "Balanced Accuracy"
+    if class_weight is None:
+        return True, chosen_metric or "Recall"
+    return (class_weight if class_weight == "balanced" else bool(class_weight)), chosen_metric or "Recall"
 
 
 def _is_regression(y: pd.Series, task: str | None) -> bool:
@@ -776,7 +808,7 @@ class _Ctx:
     weights: dict | None = None
     w01: dict | None = None
     sw_all: np.ndarray | None = None
-    class_weight: bool = False
+    class_weight: bool | str = False
 
     @property
     def multi(self):
@@ -807,7 +839,12 @@ class _Ctx:
             return _REG_MODELS, opt
         return _MODELS, _OPTIONAL
 
-    def pipeline(self, mid, seed, preprocessor):
+    def pipeline(self, mid, seed, preprocessor, balance=None):
+        if balance is not None:
+            from .balancing import _add_balance
+
+            pipe, how = self.pipeline(mid, seed, preprocessor)
+            return _add_balance(pipe, balance, seed), how
         if self.kind == "regression":
             steps = [("model", self.models()[0][mid].factory(seed))]
             if preprocessor is not None:
@@ -827,12 +864,12 @@ class _Ctx:
         cls = KFold if self.kind == "regression" else StratifiedKFold
         return list(cls(n_splits=folds, shuffle=True, random_state=seed).split(self.X, self.y))
 
-    def header(self, metric, extra):
+    def header(self, metric, extra, weighting=None, balance=None):
         print(f"Metric: {metric}")
         if self.kind == "regression":
             print(f"Regression (n = {len(self.y)}) | {extra}")
         else:
-            _header(self.pos_label, self.weights, self.class_weight, extra, self.classes)
+            _header(self.pos_label, self.weights, self.class_weight, extra, self.classes, weighting, balance)
 
 
 def _context(X, y, task, pos_label, preprocessor, class_weight, min_per_class=1) -> _Ctx:
@@ -861,12 +898,37 @@ def _context(X, y, task, pos_label, preprocessor, class_weight, min_per_class=1)
     return _Ctx(kind, Xp, y01, classes, pos_label, weights, w01, sw_all, cw)
 
 
-def _header(pos_label, weights, class_weight, extra, classes=None):
-    wtxt = ", ".join(f"{k}: {v:.4g}" for k, v in weights.items())
+_WEIGHTED = ("class_weight", "sample_weight", "equal_priors", "per model")
+
+
+def _weights_text(weights, class_weight, weighting=None):
+    """What the header says about the weights: only those that the models really apply.
+
+    ``weighting`` is how each model applies them: a text or a dictionary ``{model: how}``.
+    """
+    hows = weighting if isinstance(weighting, dict) else {} if weighting is None else {"": weighting}
+    if hows and all(h == "estimator" for h in hows.values()):
+        return "class weights set in the estimator"
+    if not class_weight:
+        return "no class weights"
+    text = "class weights {" + ", ".join(f"{k}: {v:.4g}" for k, v in weights.items()) + "}"
+    if not hows:
+        return text
+    if all(h == "equal_priors" for h in hows.values()):
+        return "equal prior probabilities"
+    if not any(h in _WEIGHTED for h in hows.values()):
+        if all(h == "priors" for h in hows.values()):
+            return "no class weights (prior probabilities = share of each class)"
+        return "no class weights"
+    without = [k for k, h in hows.items() if h not in _WEIGHTED and h != "estimator"]
+    return text + (f" (not applied in: {', '.join(without)})" if without else "")
+
+
+def _header(pos_label, weights, class_weight, extra, classes=None, weighting=None, balance=None):
     first = (f"Positive class: {pos_label}" if classes is None or len(classes) == 2
              else f"{len(classes)} classes (macro averages)")
-    print(f"{first} | "
-          + (f"class weights {{{wtxt}}}" if class_weight else "no class weights") + f" | {extra}")
+    text = f"training sample balanced with {balance}" if balance else _weights_text(weights, class_weight, weighting)
+    print(f"{first} | {text} | {extra}")
 
 
 def _report_failures(failures):
@@ -943,6 +1005,7 @@ def compare_models(
     show: bool = True,
     errors: str = "ignore",
     verbose: bool = False,
+    balance=None,
 ) -> ModelComparison:
     """Train the classification or regression models on the whole training sample.
 
@@ -958,7 +1021,7 @@ def compare_models(
     ``list_binary_models`` for how it is applied in each model), the metrics of
     ``list_binary_metrics`` are used and the table is sorted by Recall.
 
-    With more than two classes no weights are used, the metrics of
+    With more than two classes no weights are used by default, the metrics of
     ``list_multiclass_metrics`` (*macro* averages) are used and the table is
     sorted by Balanced Accuracy, which gives the same weight to every class.
 
@@ -988,10 +1051,12 @@ def compare_models(
         Metrics shown in the table. All by default.
     seed : int, default 42
         Seed of the random models.
-    class_weight : bool, optional
-        Two classes only: apply the class weights (yes by default). In multiclass
-        classification no weights are used: the default metric, Balanced
-        Accuracy, already gives the same weight to every class.
+    class_weight : bool or "balanced", optional
+        With two classes, apply the class weights (``True`` by default). With
+        more than two, no weights are used by default. ``"balanced"`` works
+        with any number of classes and also gives equal prior probabilities to
+        the models that have them instead of weights (LDA, QDA, RDA and Naive
+        Bayes); K neighbours is never weighted.
     pos_label : optional
         Two classes only: label of the positive class (the one measured by
         Recall, Precision...). By default, the minority class.
@@ -1009,6 +1074,12 @@ def compare_models(
         ``"raise"`` stops execution.
     verbose : bool
         Print the progress model by model.
+    balance : str or sampler, optional
+        Resampling method that balances the classes of the training sample
+        (``list_balance_methods``: ``"smote"``, ``"ros"``, ``"rus"``,
+        ``"nearmiss"``...) or an imbalanced-learn sampler. It replaces the class
+        weights. Requires
+        ``pip install "ml4legos[balance]"``.
 
     Returns
     -------
@@ -1018,7 +1089,11 @@ def compare_models(
     """
     if errors not in ("ignore", "raise"):
         raise ValueError("errors must be 'ignore' or 'raise'.")
-    ctx = _context(X, y, task, pos_label, preprocessor, class_weight)
+    from .balancing import _balance_weights, _sampler
+
+    ctx = _context(X, y, task, pos_label, preprocessor, _balance_weights(balance, class_weight))
+    _balance_weights(balance, None, ctx.kind)
+    balance_name = None if balance is None else _sampler(balance, seed)[1]
     X, y01 = ctx.X, ctx.y
     registry = ctx.models()
     ids = _model_ids(models, exclude, registry)
@@ -1030,7 +1105,7 @@ def compare_models(
 
     rows, fitted, failures, weighting = [], {}, {}, {}
     for mid in ids:
-        pipe, how = ctx.pipeline(mid, seed, preprocessor)
+        pipe, how = ctx.pipeline(mid, seed, preprocessor, balance)
         weighting[mid] = how
         start = time.perf_counter()
         try:
@@ -1062,7 +1137,7 @@ def compare_models(
     if show:
         from .eda import _show_table
 
-        ctx.header(sort, f"training sample (n = {len(y01)}), no folds")
+        ctx.header(sort, f"training sample (n = {len(y01)}), no folds", weighting, balance_name)
         _show_table(table, f"Model comparison on the training sample, sorted by {sort}")
         _report_failures(failures)
         nan_cols = [c for c in chosen if table[c].isna().any()]
@@ -1185,6 +1260,7 @@ def cv_models(
     n_jobs: int | None = None,
     errors: str = "ignore",
     verbose: bool = False,
+    balance=None,
 ) -> CVResult:
     """Cross-validation of the models for one metric.
 
@@ -1209,12 +1285,13 @@ def cv_models(
         preprocessed.
     y : array-like
         Response with two or more levels.
-    models : list or ModelComparison, optional
+    models : list, dict or ModelComparison, optional
         Models to evaluate: a list of catalogue identifiers and/or already
         configured models (``TrainedModel`` from ``model_train`` or
         ``model_ensemble``, which keep their own preprocessing and
-        hyperparameters), or the result of ``compare_models`` (its models are
-        used). All catalogue models by default.
+        hyperparameters), a dictionary ``{name: model}`` with the names shown in
+        the table and in the plot, or the result of ``compare_models`` (its
+        models are used). All catalogue models by default.
     metric : str
         Metric to evaluate (see ``list_binary_metrics``,
         ``list_multiclass_metrics`` or ``list_regression_metrics``). By default
@@ -1227,10 +1304,12 @@ def cv_models(
     preprocessor : transformer, optional
         Preprocessing fitted within each fold, for example
         ``preproces_df(...).pipeline`` (it is cloned without what it learned).
-    class_weight : bool, optional
-        Two classes only: apply the class weights (yes by default). In multiclass
-        classification no weights are used: the default metric, Balanced
-        Accuracy, already gives the same weight to every class.
+    class_weight : bool or "balanced", optional
+        With two classes, apply the class weights (``True`` by default). With
+        more than two, no weights are used by default. ``"balanced"`` works
+        with any number of classes and also gives equal prior probabilities to
+        the models that have them instead of weights (LDA, QDA, RDA and Naive
+        Bayes); K neighbours is never weighted.
     pos_label : optional
         Two classes only: label of the positive class. By default, the minority
         class.
@@ -1251,6 +1330,13 @@ def cv_models(
         ``"raise"`` stops execution.
     verbose : bool
         Print the progress model by model.
+    balance : str or sampler, optional
+        Resampling method that balances the classes of the training sample
+        (``list_balance_methods``: ``"smote"``, ``"ros"``, ``"rus"``,
+        ``"nearmiss"``...) or an imbalanced-learn sampler. It replaces the class
+        weights and acts only on the training part of each fold. For
+        catalogue models; the ``TrainedModel`` objects keep their own. Requires
+        ``pip install "ml4legos[balance]"``.
 
     Returns
     -------
@@ -1267,10 +1353,21 @@ def cv_models(
     if int(folds) < 2:
         raise ValueError("folds must be at least 2.")
     folds = int(folds)
+    from .balancing import _balance_weights, _sampler
+
+    labels = None
+    if isinstance(models, dict):
+        if not models:
+            raise ValueError("The list of models is empty.")
+        labels, models = list(models), list(models.values())
+    if isinstance(models, (list, tuple)):  # results of optimize_model, variable_selection...
+        models = [m.model if hasattr(m, "model") and not hasattr(m, "unfitted") else m for m in models]
     own_prep = isinstance(models, (list, tuple)) and len(models) > 0 and all(
         getattr(m, "has_preprocessor", False) for m in models)
     ctx = _context(X, y, task, pos_label, preprocessor if preprocessor is not None or not own_prep else True,
-                   class_weight, folds)
+                   _balance_weights(balance, class_weight), folds)
+    _balance_weights(balance, None, ctx.kind)
+    balance_name = None if balance is None else _sampler(balance, seed)[1]
     X, y01 = ctx.X, ctx.y
     registry = ctx.models()
     # Already configured models (TrainedModel from model_train or model_ensemble).
@@ -1293,6 +1390,10 @@ def cv_models(
     else:
         ids = _model_ids(models, None, registry)
     names = {i: (objects[i].name if i in objects else registry[0][i].name) for i in ids}
+    if labels is not None:
+        if len(ids) != len(labels):
+            raise ValueError("The dictionary repeats a catalogue model: train each one with model_train.")
+        names = dict(zip(ids, map(str, labels)))
     metric = ctx.resolve(metric or ctx.default_metric())
     spec_m = ctx.spec(metric)
     splits = ctx.splitter(folds, seed)
@@ -1302,7 +1403,7 @@ def cv_models(
         if mid in objects:
             pipe, how = objects[mid].unfitted(), objects[mid].weighting
         else:
-            pipe, how = ctx.pipeline(mid, seed, preprocessor)
+            pipe, how = ctx.pipeline(mid, seed, preprocessor, balance)
         weighting[mid] = how
         sw = ctx.sw_all if how == "sample_weight" else None
         start = time.perf_counter()
@@ -1341,7 +1442,8 @@ def cv_models(
 
     result = CVResult(
         table=table, folds=folds_df, metric=metric, confidence=confidence, pos_label=ctx.pos_label,
-        class_weights=ctx.weights if ctx.class_weight else None,
+        class_weights=(ctx.weights if ctx.class_weight and any(h in _WEIGHTED for h in weighting.values())
+                       else None),
         weighting=pd.Series(weighting, name="Class weights"), errors=failures, classes=ctx.classes,
         task=ctx.kind,
     )
@@ -1350,7 +1452,10 @@ def cv_models(
 
         prep = "preprocessing fitted in each fold" if preprocessor is not None or own_prep else "no preprocessing step"
         cvname = f"{folds}-fold CV" if ctx.kind == "regression" else f"{folds}-fold stratified CV"
-        ctx.header(metric, f"{cvname}, {prep}")
+        if objects and ctx.kind != "regression":  # the configured models carry their own weights
+            ctx.class_weight = any(m.class_weights for m in objects.values()) or (
+                len(objects) < len(ids) and ctx.class_weight)
+        ctx.header(metric, f"{cvname}, {prep}", weighting, None if objects else balance_name)
         _show_table(table, f"{metric}: mean, SD and {confidence:.0%} CI over {folds} folds")
         _report_failures(failures)
         if table["Mean"].isna().any():

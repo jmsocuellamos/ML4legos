@@ -27,6 +27,7 @@ from .eda import dea_df
 from .evaluation import register_metric
 from .models import list_models, register_model
 from .mds import plot_point_stress, plot_shepard, plot_stress, stress_table
+from .balancing import BALANCE_METHODS, EqualPriorClassifier, list_balance_methods
 from .binary import (
     CVResult,
     ModelComparison,
@@ -62,7 +63,7 @@ from .kmeans import (ClusterValidation, KSelectionResult, Kmeans_selected_k, Sil
                      kmeans_selected_k, silhouette_plot, validate_clusters)
 from .pruning import PRUNING_RULES, PruningResult, prune_tree
 from .profiles import PatternResult, SubjectResult, predict_pattern, predict_subject
-from .selection import SELECTION_RULES, SelectionResult, list_selection_models, variable_selection
+from .selection import SELECTION_METHODS, SELECTION_RULES, SelectionResult, list_selection_models, variable_selection
 from .tuning import (
     SEARCH_METHODS,
     OptimizationResult,
@@ -84,11 +85,68 @@ from .projection import (
     variance_table,
 )
 from .preprocessing import build_preprocessor, infer_column_types, make_preprocessor, preproces_df
+from ._result import PlotResult
+from .anomaly import ANOMALY_METHODS, AnomalyDetector, AnomalyResult, detect_anomalies, gain_curve
+from .committees import CommitteeResult, model_diversity, select_ensemble
+from .curves import CurveResult, calibration_curves, hyperparameter_curve, oob_curve, staged_curves
+from .discriminant import (
+    CanonicalResult,
+    RegularizedDiscriminantAnalysis,
+    canonical_plot,
+    check_discriminant,
+    discriminant_contributions,
+)
+from .permutation import PermutationResult, variable_permutation
+from .regions import decision_regions, svm_margin
+from .stars import actual_vs_predicted, class_profiles, coefficient_star
+from .summary import ModelReview, review_model, summarize_models
+from .svm import SVMClassifier
+from .thresholds import ThresholdResult, cv_threshold
+from .trees import draw_tree, tree_path, tree_rules
 from .workflow import Classification, Clustering, DimensionalityReduction, Regression, TimeSeries
 
-__version__ = "0.1.5"
+__version__ = "0.1.6"
 
 __all__ = [
+    "PlotResult",
+    "ANOMALY_METHODS",
+    "AnomalyDetector",
+    "AnomalyResult",
+    "detect_anomalies",
+    "gain_curve",
+    "CommitteeResult",
+    "model_diversity",
+    "select_ensemble",
+    "CurveResult",
+    "calibration_curves",
+    "hyperparameter_curve",
+    "oob_curve",
+    "staged_curves",
+    "CanonicalResult",
+    "RegularizedDiscriminantAnalysis",
+    "canonical_plot",
+    "check_discriminant",
+    "discriminant_contributions",
+    "PermutationResult",
+    "variable_permutation",
+    "decision_regions",
+    "svm_margin",
+    "actual_vs_predicted",
+    "class_profiles",
+    "coefficient_star",
+    "ModelReview",
+    "review_model",
+    "summarize_models",
+    "SVMClassifier",
+    "ThresholdResult",
+    "cv_threshold",
+    "draw_tree",
+    "tree_path",
+    "tree_rules",
+    "SELECTION_METHODS",
+    "BALANCE_METHODS",
+    "EqualPriorClassifier",
+    "list_balance_methods",
     "PatternResult",
     "ClusterValidation",
     "KSelectionResult",

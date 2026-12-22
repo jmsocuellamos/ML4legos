@@ -5,7 +5,7 @@
   ``TrainedModel`` that can be used for prediction and as the starting point
   for hyperparameter tuning.
 * ``model_ensemble`` combines several models with scikit-learn's methods
-  (voting or *stacking*), trains it on the training sample and gives the
+  (voting, bagging or *stacking*), trains it on the training sample and gives the
   metrics of the ensemble alongside those of each model.
 
 Both functions work for binary classification, multiclass classification and
@@ -17,12 +17,14 @@ from __future__ import annotations
 
 import time
 import warnings
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 import pandas as pd
 from sklearn.base import BaseEstimator, ClassifierMixin, clone
 from sklearn.ensemble import (
+    BaggingClassifier,
+    BaggingRegressor,
     StackingClassifier,
     StackingRegressor,
     VotingClassifier,
@@ -33,13 +35,15 @@ from sklearn.model_selection import KFold, StratifiedKFold
 from sklearn.pipeline import Pipeline
 from sklearn.utils.metaestimators import available_if
 
-from .binary import _context, _fit, _model_ids
+from ._pipes import final_estimator
+from .binary import _WEIGHTED, _context, _fit, _model_ids
 
 __all__ = ["ENSEMBLE_METHODS", "TrainedModel", "model_ensemble", "model_train"]
 
 ENSEMBLE_METHODS = {
     "voting": "Voting: mean of the probabilities (soft) or majority vote (hard); "
               "in regression, mean of the predictions",
+    "bagging": "Bagging: copies of one model, each trained with a random sample of the cases",
     "stacking": "Stacking: a final model learns to combine the predictions of the models, "
                 "obtained by cross-validation",
 }
@@ -73,8 +77,12 @@ class TrainedModel:
         Class weights used.
     weighting : str
         How the weights are applied in the model.
+    classes_ : numpy.ndarray
+        The same labels as ``classes``, as in scikit-learn.
     seed : int or None
         Seed used.
+    balance : str or None
+        Resampling method that balances the training sample, if any.
     members : list
         For ensembles, the combined ``TrainedModel`` objects.
     """
@@ -91,11 +99,44 @@ class TrainedModel:
     seed: int | None = None
     members: list = field(default_factory=list)
     _w01: dict | None = field(default=None, repr=False)
+    balance: str | None = None
+    base_id: str | None = None
 
     @property
     def estimator(self):
-        """Final estimator, already trained (the last step of the pipeline)."""
-        return self.pipeline[-1]
+        """Final estimator, already trained (the last step of the pipeline).
+
+        Inside the pipeline the classes are the codes ``0, ..., K-1``: their
+        original labels, in that order, are in ``classes``.
+        """
+        return final_estimator(self.pipeline)
+
+    @property
+    def classes_(self) -> np.ndarray:
+        """Original labels, in the order of the columns of ``predict_proba``."""
+        return np.asarray(self.classes, dtype=object)
+
+    def rename(self, name: str, id: str | None = None) -> "TrainedModel":
+        """Copy of the model with another name (the one shown in tables and plots).
+
+        Parameters
+        ----------
+        name : str
+            New name.
+        id : str, optional
+            New identifier in the tables.
+
+        Returns
+        -------
+        TrainedModel
+            The original model does not change.
+        """
+        metrics = self.metrics.copy()
+        old = self.id if self.id in metrics.index else metrics.index[-1]
+        metrics.loc[old, "Model"] = name
+        if id is not None:
+            metrics = metrics.rename(index={old: id})
+        return replace(self, name=name, id=id or self.id, metrics=metrics, base_id=self.base_id or self.id)
 
     def predict(self, X) -> np.ndarray:
         """Predictions for ``X`` with the original labels (or values, in regression).
@@ -195,16 +236,25 @@ class _SampleWeighted(ClassifierMixin, BaseEstimator):
         return self.estimator_.decision_function(X)
 
 
-def _show(ctx, title, table, extra):
+def _show(ctx, title, table, extra, weighting=None, balance=None):
     from .eda import _show_table
 
-    ctx.header("all available", extra)
+    ctx.header("all available", extra, weighting, balance)
     _show_table(table, title)
     nan_cols = [c for c in table.columns if c != "Time (s)" and table[c].isna().any()]
     if nan_cols:
         why = ("not defined for these values" if ctx.kind == "regression"
                else "the model does not provide probabilities")
         print(f"\nNaN ({why}): {nan_cols}.")
+
+
+def _class_weight_arg(model: TrainedModel):
+    """Value of ``class_weight`` with which a trained model is analysed again."""
+    if model.task == "regression":
+        return None
+    if model.task == "multiclass":
+        return "balanced" if model.class_weights else None
+    return bool(model.class_weights)
 
 
 def _metric_names(ctx, metrics):
@@ -218,12 +268,14 @@ def model_train(
     model,
     preprocessor=None,
     seed: int | None = 42,
-    class_weight: bool | None = None,
+    class_weight: bool | str | None = None,
     pos_label=None,
     task: str | None = None,
     metrics: list[str] | None = None,
     params: dict | None = None,
     show: bool = True,
+    balance=None,
+    name: str | None = None,
 ) -> TrainedModel:
     """Train the given model on the training sample.
 
@@ -251,10 +303,13 @@ def model_train(
         In this way the trained model receives unpreprocessed data directly.
     seed : int, default 42
         Seed of the random catalogue models.
-    class_weight : bool, optional
-        Binary classification only: apply the class weights (yes by default,
-        with catalogue models). With a custom estimator no weights are added:
-        it is used as passed.
+    class_weight : bool or "balanced", optional
+        Class weights of the catalogue models. In binary classification they
+        are applied by default (``True``); in multiclass, only with
+        ``"balanced"``. ``"balanced"`` also gives equal prior probabilities to
+        LDA, QDA, RDA and Naive Bayes, which do not support weights and
+        otherwise use the share of each class. With a custom estimator no
+        weights are added: it is used as passed.
     pos_label : optional
         Binary classification only: positive class (by default, the minority one).
     task : {"classification", "regression"}, optional
@@ -266,6 +321,16 @@ def model_train(
         without prefix), for example those of ``optimize_model(...).params``.
     show : bool
         Show the metrics.
+    balance : str or sampler, optional
+        Resampling method that balances the classes of the training sample
+        (``list_balance_methods``: ``"smote"``, ``"ros"``, ``"rus"``,
+        ``"nearmiss"``...) or an imbalanced-learn sampler with its own
+        parameters. It is a step of the pipeline between the preprocessing and
+        the model that only acts while training, and it replaces the class
+        weights. The metrics are computed on the original sample. Requires
+        ``pip install "ml4legos[balance]"``.
+    name : str, optional
+        Name of the model in tables and plots (that of the catalogue by default).
 
     Returns
     -------
@@ -273,14 +338,19 @@ def model_train(
         With the trained ``pipeline``, ``metrics``, ``predict``, ``predict_proba``,
         ``unfitted()`` and ``get_params()``.
     """
-    ctx = _context(X, y, task, pos_label, preprocessor, class_weight)
+    from .balancing import _add_balance, _balance_weights, _sampler
+
+    ctx = _context(X, y, task, pos_label, preprocessor, _balance_weights(balance, class_weight))
+    _balance_weights(balance, None, ctx.kind)
     if isinstance(model, str):
         registry = ctx.models()
         mid = _model_ids([model], None, registry)[0]
         pipe, how = ctx.pipeline(mid, seed, preprocessor)
-        name = registry[0][mid].name
+        label = registry[0][mid].name
     elif hasattr(model, "fit"):
-        mid, name, how = "custom", type(model).__name__, "none"
+        last = final_estimator(model)
+        own = getattr(last, "get_params", dict)().get("class_weight") is not None
+        mid, label, how = "custom", type(last).__name__, "estimator" if own else "none"
         steps = [("model", clone(model))]
         if preprocessor is not None:
             steps.insert(0, ("preprocessor", clone(preprocessor)))
@@ -291,8 +361,14 @@ def model_train(
         valid = pipe.named_steps["model"].get_params(deep=True)
         unknown = [p for p in params if p not in valid]
         if unknown:
-            raise ValueError(f"Unknown hyperparameters for {name}: {unknown}.")
+            raise ValueError(f"Unknown hyperparameters for {label}: {unknown}.")
         pipe.set_params(**{f"model__{k}": v for k, v in params.items()})
+    base_id, balance_name = mid, None
+    if balance is not None:
+        key, balance_name, _ = _sampler(balance, seed)
+        pipe = _add_balance(pipe, balance, seed)
+        mid, label = f"{mid}+{key}", f"{label} + {balance_name}"
+    name = name or label
 
     start = time.perf_counter()
     fitted = _fit(pipe, ctx.X, ctx.y, ctx.sw_all if how == "sample_weight" else None)
@@ -304,12 +380,12 @@ def model_train(
     result = TrainedModel(
         id=mid, name=name, task=ctx.kind, pipeline=fitted, metrics=table, classes=ctx.classes,
         pos_label=ctx.pos_label,
-        class_weights=ctx.weights if ctx.class_weight and mid != "custom" else None,
-        weighting=how, seed=seed, _w01=ctx.w01,
+        class_weights=ctx.weights if ctx.class_weight and how in _WEIGHTED else None,
+        weighting=how, seed=seed, _w01=ctx.w01, balance=balance_name, base_id=base_id,
     )
     if show:
         _show(ctx, f"{name}: metrics on the training sample", table,
-              f"training sample (n = {len(ctx.y)})")
+              f"training sample (n = {len(ctx.y)})", how, balance_name)
     return result
 
 
@@ -346,6 +422,9 @@ def model_ensemble(
     name: str | None = None,
     n_jobs: int | None = None,
     show: bool = True,
+    n_estimators: int = 50,
+    max_samples: float = 1.0,
+    max_features: float = 1.0,
 ) -> TrainedModel:
     """Combine several models with scikit-learn's methods and train the ensemble.
 
@@ -360,6 +439,11 @@ def model_ensemble(
       class weights in binary, and ``RidgeCV`` in regression) learns to combine
       the predictions of the models, which are obtained by cross-validation
       with ``folds`` folds to avoid overfitting.
+    * ``"bagging"``: ``BaggingClassifier`` / ``BaggingRegressor``. Only **one**
+      model, of which ``n_estimators`` copies are trained, each with a bootstrap
+      sample of the cases; their predictions are averaged. It reduces the
+      variance of unstable models, such as trees. The cases left out of each
+      sample give the out-of-bag (OOB) estimate, without cross-validation.
 
     Each model keeps its configuration (preprocessing, hyperparameters and class
     weights) and is retrained inside the ensemble with ``X`` and ``y``. The
@@ -370,14 +454,14 @@ def model_ensemble(
     Parameters
     ----------
     models : list
-        At least two models: ``TrainedModel`` objects from ``model_train`` or
+        At least two models (only one with ``"bagging"``): ``TrainedModel`` objects from ``model_train`` or
         catalogue identifiers (trained with ``model_train``).
     X : pandas.DataFrame
         Training predictors (unpreprocessed if the models carry preprocessing;
         otherwise, already preprocessed).
     y : array-like
         Training response.
-    method : {"voting", "stacking"}
+    method : {"voting", "bagging", "stacking"}
         Combination method.
     voting : {"soft", "hard"}, optional
         Classification with ``method="voting"`` only. ``"soft"`` by default if
@@ -406,6 +490,11 @@ def model_ensemble(
         Models trained in parallel.
     show : bool
         Show the metrics table.
+    n_estimators : int
+        ``"bagging"`` only: number of copies of the model.
+    max_samples, max_features : float
+        ``"bagging"`` only: share of the cases and of the model columns that
+        each copy uses.
 
     Returns
     -------
@@ -415,6 +504,15 @@ def model_ensemble(
     """
     if method not in ENSEMBLE_METHODS:
         raise ValueError(f"method must be one of {list(ENSEMBLE_METHODS)}.")
+    if method == "bagging":
+        if isinstance(models, (str, TrainedModel)) or hasattr(models, "fit"):
+            models = [models]
+        if len(models) != 1:
+            raise ValueError("Bagging uses copies of only one model: pass a list with one model.")
+        if weights is not None or voting is not None:
+            raise ValueError("weights and voting are only used with method='voting'.")
+        return _bagging(models[0], X, y, n_estimators, max_samples, max_features, preprocessor, seed,
+                        class_weight, pos_label, task, metrics, name, n_jobs, show)
     if not isinstance(models, (list, tuple)) or len(models) < 2:
         raise ValueError("At least two models are needed to combine them.")
     own_prep = all(isinstance(m, TrainedModel) and m.has_preprocessor for m in models)
@@ -494,4 +592,46 @@ def model_ensemble(
     if show:
         _show(ctx, f"{ens_name}: metrics on the training sample (last row = combination)", table,
               f"training sample (n = {len(ctx.y)})")
+    return result
+
+
+def _bagging(model, X, y, n_estimators, max_samples, max_features, preprocessor, seed, class_weight, pos_label,
+             task, metrics, name, n_jobs, show) -> TrainedModel:
+    """Bagging of one model. The preprocessing is fitted once, before the resampling."""
+    ctx = _context(X, y, task, pos_label,
+                   True if isinstance(model, TrainedModel) and model.has_preprocessor else preprocessor, class_weight)
+    regression = ctx.kind == "regression"
+    member = _as_member(model, X, y, preprocessor, seed, class_weight, pos_label,
+                        "regression" if regression else "classification")
+    if member.task != ctx.kind or (not regression and list(member.classes) != list(ctx.classes)):
+        raise ValueError(f"Model {member.name} was trained for another problem ({member.task}).")
+    pipe = member.unfitted()
+    outer = [(n, s) for n, s in pipe.steps if n in ("select", "preprocessor")]
+    inner = type(pipe)([(n, s) for n, s in pipe.steps if n not in ("select", "preprocessor")])
+    if member.weighting == "sample_weight":
+        inner = _SampleWeighted(inner, member._w01)
+    elif len(inner.steps) == 1:
+        inner = inner[-1]
+    kw = {"n_estimators": n_estimators, "max_samples": max_samples, "max_features": max_features,
+          "oob_score": True, "random_state": seed, "n_jobs": n_jobs}
+    est = BaggingRegressor(inner, **kw) if regression else BaggingClassifier(inner, **kw)
+    pipe = Pipeline(outer + [("model", est)])
+    start = time.perf_counter()
+    fitted = _fit(pipe, ctx.X, ctx.y, None)
+    elapsed = time.perf_counter() - start
+    names = _metric_names(ctx, metrics)
+    name = name or f"Bagging: {n_estimators} x {member.name}"
+    rows = [{"ID": member.id, "Model": member.name, **ctx.score(member.pipeline, ctx.X, ctx.y, names)},
+            {"ID": "bagging", "Model": name, **ctx.score(fitted, ctx.X, ctx.y, names)}]
+    table = pd.DataFrame(rows).set_index("ID").round(4)
+    result = TrainedModel(
+        id="bagging", name=name, task=ctx.kind, pipeline=fitted, metrics=table, classes=ctx.classes,
+        pos_label=ctx.pos_label, class_weights=member.class_weights, weighting="per model", seed=seed,
+        members=[member], _w01=ctx.w01, base_id="bagging",
+    )
+    if show:
+        _show(ctx, f"{name}: metrics on the training sample (last row = bagging)", table,
+              f"training sample (n = {len(ctx.y)})", member.weighting, member.balance)
+        print(f"Out-of-bag {'R2' if regression else 'accuracy'}: {fitted[-1].oob_score_:.4f} "
+              f"(trained in {elapsed:.1f} s)")
     return result

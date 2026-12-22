@@ -22,6 +22,9 @@ sel.plot()                                  # evolution of the metric
 # also with the optimised model
 opt = optimize_model(model, X, y)
 sel = variable_selection(opt, X, y, metric="AUC", rule="one_se")
+
+# models without their own importance (K neighbours, QDA, SVM with kernel...)
+sel = variable_selection(knn, X, y, method="forward")
 ```
 
 The model in `sel.model` is a `TrainedModel` like those returned by `model_train`: it receives the
@@ -38,6 +41,13 @@ The output shows:
 5. all the metrics of both models on the training sample;
 6. the plot of the evolution of the metric, with its confidence interval.
 
+## Methods
+
+- `method="rfe"` (default): recursive feature elimination, guided by the importance given by the model.
+- `method="forward"`: forward selection. It starts without predictors and at each step adds the one
+  that most improves the metric in an inner cross-validation (`inner_folds`). It works with **any
+  model**, but it trains many more models.
+
 ## Models it can be used with
 
 RFE needs the model to say how much each predictor contributes. It uses:
@@ -49,7 +59,7 @@ RFE needs the model to say how much each predictor contributes. It uses:
 | Trees, random forests, Extra Trees, AdaBoost, gradient boosting, XGBoost, LightGBM, CatBoost | feature importances (`feature_importances_`) |
 
 Models that provide neither are not supported: K nearest neighbours, SVM with radial kernel, QDA,
-Naive Bayes and histogram-based boosting (`hgb`). Nor does it apply to combinations of several models
+Naive Bayes and histogram-based boosting (`hgb`): use `method="forward"` with them. Nor does it apply to combinations of several models
 (voting or stacking): each model in the combination would rank the predictors differently.
 `list_selection_models(task)` gives the full list.
 
@@ -154,5 +164,7 @@ intervals of the two models overlap a lot, the `"one_se"` rule lets you keep the
 ::: ml4legos.selection.SelectionResult
 
 ::: ml4legos.selection.list_selection_models
+
+::: ml4legos.selection.SELECTION_METHODS
 
 ::: ml4legos.selection.SELECTION_RULES

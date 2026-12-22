@@ -5,7 +5,7 @@
   ``model_ensemble`` or ``optimize_model``. If the observed response is given,
   it compares the training and test metrics.
 * ``evaluate_predict`` evaluates the model on training and test: comparison of
-  metrics and, in classification, classification report, ROC curve (binary),
+  metrics and, in classification, classification report, ROC curve,
   learning curve and sensitivity and specificity curve by threshold (binary).
   In regression, only the comparison of metrics.
 """
@@ -134,7 +134,7 @@ def _header(model, extra, n):
         print("Metric: all available")
         print(f"Regression | {extra}")
         return
-    _ctx(model, None, np.zeros(n)).header("all available", extra)
+    _ctx(model, None, np.zeros(n)).header("all available", extra, model.weighting, model.balance)
 
 
 # =========================================================================== predict_model
@@ -283,7 +283,12 @@ class EvaluationReport:
         Classification: classification report (precision, recall, f1-score and
         support per class, accuracy, macro avg and weighted avg) on training and test.
     roc : pandas.DataFrame or None
-        Binary: points of the ROC curve (FPR, TPR) on training and test.
+        Points of the ROC curve (FPR, TPR) on training and test; in multiclass,
+        one curve per class against the rest (column ``Class``).
+    class_auc : pandas.DataFrame or None
+        Multiclass: area under the ROC curve of each class against the rest.
+    true_class_probability : pandas.DataFrame or None
+        Multiclass: probability given to the actual class of each test case.
     learning_curve : pandas.DataFrame or None
         Classification: metric on training and test by training sample size
         (mean and SD of the repetitions).
@@ -293,7 +298,7 @@ class EvaluationReport:
         Binary: highlighted thresholds (0.5, sensitivity = specificity and
         maximum Youden) with their test metrics.
     figures : dict
-        Plots (``"confusion"``, ``"roc"``, ``"learning_curve"``, ``"thresholds"``).
+        Plots (``"confusion"``, ``"roc"``, ``"true_class"``, ``"learning_curve"``, ``"thresholds"``).
     """
 
     metrics: pd.DataFrame
@@ -305,6 +310,8 @@ class EvaluationReport:
     learning_metric: str | None = None
     thresholds: pd.DataFrame | None = None
     threshold_summary: pd.DataFrame | None = None
+    class_auc: pd.DataFrame | None = None
+    true_class_probability: pd.DataFrame | None = None
     figures: dict = field(default_factory=dict)
 
     def plot_confusion(self):
@@ -334,11 +341,13 @@ class EvaluationReport:
         return fig
 
     def plot_roc(self, ax=None):
-        """ROC curve on training and test (binary classification)."""
+        """ROC curve: on training and test (binary) or of each class against the rest on test (multiclass)."""
         if self.roc is None:
-            raise ValueError("The ROC curve only exists in binary classification with probabilities or scores.")
+            raise ValueError("The ROC curve only exists in classification with probabilities or scores.")
         import matplotlib.pyplot as plt
 
+        if self.class_auc is not None:
+            return self._plot_roc_classes(ax)
         fig, ax = (plt.subplots(figsize=(5.5, 5)) if ax is None else (ax.figure, ax))
         for sample, color in (("Train", _TRAIN), ("Test", _TEST)):
             d = self.roc[self.roc["Sample"] == sample]
@@ -350,6 +359,52 @@ class EvaluationReport:
         ax.set_title(f"ROC curve: {self.model.name}")
         ax.set_xlim(0, 1), ax.set_ylim(0, 1.01)
         ax.legend(loc="lower right", frameon=False)
+        fig.tight_layout()
+        return fig
+
+    def _plot_roc_classes(self, ax=None):
+        import matplotlib.pyplot as plt
+        from ._style import COLORS
+
+        fig, ax = (plt.subplots(figsize=(6, 5)) if ax is None else (ax.figure, ax))
+        d = self.roc[self.roc["Sample"] == "Test"]
+        labels = list(self.class_auc.index)
+        for i, c in enumerate(labels):
+            k = d[d["Class"] == c]
+            ax.plot(k["FPR"], k["TPR"], color=COLORS[i % len(COLORS)], lw=2,
+                    label=f"{c} (AUC = {self.class_auc.loc[c, 'Test']:.3f})")
+        ax.plot([0, 1], [0, 1], color="grey", ls="--", lw=1, label="Random classifier")
+        ax.set_xlabel("False positive rate (1 - specificity)")
+        ax.set_ylabel("True positive rate (sensitivity)")
+        ax.set_title(f"ROC curve of each class vs the rest (test): {self.model.name}", fontsize=10.5)
+        ax.set_xlim(0, 1), ax.set_ylim(0, 1.01)
+        ax.legend(loc="lower right", frameon=False, fontsize=9 if len(labels) <= 6 else 7)
+        fig.tight_layout()
+        return fig
+
+    def plot_true_class(self, ax=None):
+        """Probability that the model gives to the actual class of each test case (multiclass)."""
+        if self.true_class_probability is None:
+            raise ValueError("This plot only exists in multiclass classification with probabilities.")
+        import matplotlib.pyplot as plt
+        from ._style import COLORS
+
+        fig, ax = (plt.subplots(figsize=(6, 4.5)) if ax is None else (ax.figure, ax))
+        d, labels = self.true_class_probability, list(self.class_auc.index)
+        groups = [d.loc[d["Class"] == c, "Probability"].to_numpy() for c in labels]
+        bp = ax.boxplot(groups, tick_labels=[str(c) for c in labels], showfliers=False, patch_artist=True,
+                        medianprops={"color": "black"})
+        rng = np.random.default_rng(0)
+        for i, (box, v) in enumerate(zip(bp["boxes"], groups)):
+            box.set(facecolor=COLORS[i % len(COLORS)], alpha=0.45)
+            ax.scatter(i + 1 + rng.uniform(-0.15, 0.15, len(v)), v, s=7, color="black", alpha=0.4, lw=0, zorder=3)
+        ax.axhline(1 / len(labels), color="grey", ls="--", lw=1.2,
+                   label=f"1/{len(labels)} = {1 / len(labels):.2f} (no information)")
+        ax.set_ylim(-0.02, 1.02)
+        ax.set_xlabel("Actual class")
+        ax.set_ylabel("Probability given to the actual class")
+        ax.set_title(f"Certainty in the right class (test): {self.model.name}", fontsize=10.5)
+        ax.legend(loc="lower right", fontsize=8.5)
         fig.tight_layout()
         return fig
 
@@ -454,7 +509,12 @@ def _learning_curve(model, X_tr, y_tr, X_te, y_te, metric, sizes, repeats, seed,
             idx, _ = train_test_split(np.arange(len(y_tr)), train_size=frac, random_state=seed + r,
                                       stratify=y_tr if strat else None)
         Xs, ys = X_tr.iloc[idx], y_tr[idx]
-        fitted = _fit(pipe, Xs, ys, None if sw_all is None else sw_all[idx])
+        try:
+            fitted = _fit(pipe, Xs, ys, None if sw_all is None else sw_all[idx])
+        except ValueError:
+            if frac >= 1:
+                raise
+            return len(idx), np.nan, np.nan  # too few cases of a class (for example, for SMOTE)
         return (len(idx), ctx.score(fitted, Xs, ys, [metric])[metric],
                 ctx.score(fitted, X_te, y_te, [metric])[metric])
 
@@ -462,10 +522,39 @@ def _learning_curve(model, X_tr, y_tr, X_te, y_te, metric, sizes, repeats, seed,
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         res = Parallel(n_jobs=n_jobs)(delayed(one)(f, r) for f, r in jobs)
-    df = pd.DataFrame(res, columns=["Train size", "Train", "Test"])
+    df = pd.DataFrame(res, columns=["Train size", "Train", "Test"]).dropna(subset=["Train", "Test"], how="all")
     g = df.groupby("Train size").agg(["mean", "std"])
     g.columns = [f"{a} {'mean' if b == 'mean' else 'SD'}" for a, b in g.columns]
     return g.reset_index().round(4)
+
+
+def _multiclass_roc(rep, model, X_tr, y_tr, X_te, y_te):
+    """ROC curves of each class against the rest and probability of the actual class."""
+    from sklearn.metrics import roc_auc_score, roc_curve
+
+    from .binary import _proba_matrix
+
+    K = len(model.classes)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        P = {"Train": (y_tr, _proba_matrix(model.pipeline, X_tr, K)),
+             "Test": (y_te, _proba_matrix(model.pipeline, X_te, K))}
+    if P["Test"][1] is None:
+        return
+    parts, auc = [], {}
+    for sample, (yy, prob) in P.items():
+        for k, c in enumerate(model.classes):
+            pos = yy == k
+            if pos.any() and not pos.all():
+                fpr, tpr, _ = roc_curve(pos, prob[:, k])
+                parts.append(pd.DataFrame({"Sample": sample, "Class": [c] * len(fpr), "FPR": fpr, "TPR": tpr}))
+                auc.setdefault(sample, {})[c] = roc_auc_score(pos, prob[:, k])
+    rep.roc = pd.concat(parts, ignore_index=True)
+    rep.class_auc = pd.DataFrame(auc).reindex(index=model.classes, columns=["Train", "Test"]).round(4)
+    rep.class_auc.index.name = "Class"
+    prob = P["Test"][1]
+    rep.true_class_probability = pd.DataFrame({
+        "Class": [model.classes[k] for k in y_te], "Probability": prob[np.arange(len(y_te)), y_te]})
 
 
 def _threshold_table(y01, p):
@@ -519,6 +608,8 @@ def evaluate_predict(
     * Binary classification: also the ROC curve and the sensitivity and
       specificity curve by classification threshold, with the highlighted
       thresholds (0.5, sensitivity = specificity and maximum Youden).
+    * Multiclass classification: also the ROC curve of each class against the
+      rest and the probability given to the actual class of each test case.
 
     In regression only the metrics are compared.
 
@@ -534,8 +625,7 @@ def evaluate_predict(
         Binary only: threshold for the positive class for the metrics and the
         report (by default, the model's prediction).
     learning_metric : str, optional
-        Metric of the learning curve. By default, that of ``cv_models``
-        (Recall for binary, Balanced Accuracy for multiclass).
+        Metric of the learning curve. By default, Balanced Accuracy.
     train_sizes : sequence of float
         Fractions of the training sample for the learning curve.
     repeats : int
@@ -554,7 +644,7 @@ def evaluate_predict(
     EvaluationReport
         With ``metrics``, ``confusion``, ``report``, ``roc``, ``learning_curve``, ``thresholds``,
         ``threshold_summary``, ``figures`` and the methods ``plot_confusion()``, ``plot_roc()``,
-        ``plot_learning_curve()`` and ``plot_thresholds()``.
+        ``plot_true_class()``, ``plot_learning_curve()`` and ``plot_thresholds()``.
     """
     model = _as_model(model)
     X_tr, X_te = _as_frame(model, X_train).reset_index(drop=True), _as_frame(model, X_test).reset_index(drop=True)
@@ -592,8 +682,10 @@ def evaluate_predict(
             if prob_te is not None:
                 rep.thresholds = _threshold_table(y_te, np.asarray(prob_te))
                 rep.threshold_summary = _threshold_summary(rep.thresholds, y_te, np.asarray(prob_te))
+        else:
+            _multiclass_roc(rep, model, X_tr, y_tr, X_te, y_te)
         if learning_curve:
-            lm = ctx_tr.resolve(learning_metric or ctx_tr.default_metric())
+            lm = ctx_tr.resolve(learning_metric or "Balanced Accuracy")
             rep.learning_metric = lm
             rep.learning_curve = _learning_curve(model, X_tr, y_tr, X_te, y_te, lm, sorted(train_sizes),
                                                  repeats, seed, n_jobs)
@@ -612,7 +704,10 @@ def evaluate_predict(
             plt.close(fig)
         if rep.report is not None:
             _show_table(rep.report, "Classification report (train vs test)")
+        if rep.class_auc is not None:
+            _show_table(rep.class_auc, "AUC of each class vs the rest")
         for key, fn, ok in (("roc", rep.plot_roc, rep.roc is not None),
+                            ("true_class", rep.plot_true_class, rep.true_class_probability is not None),
                             ("learning_curve", rep.plot_learning_curve, rep.learning_curve is not None),
                             ("thresholds", rep.plot_thresholds, rep.thresholds is not None)):
             if ok:

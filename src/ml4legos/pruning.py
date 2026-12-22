@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import time
 import warnings
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 import pandas as pd
@@ -24,7 +24,7 @@ from sklearn.base import clone
 from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
 
 from .binary import _context, _fit
-from .training import TrainedModel
+from .training import TrainedModel, _class_weight_arg
 
 __all__ = ["PRUNING_RULES", "PruningResult", "prune_tree"]
 
@@ -476,6 +476,8 @@ def prune_tree(
     seed = 42 if seed is None else seed
     task = "regression" if model.task == "regression" else "classification"
 
+    if model.balance:
+        raise ValueError("prune_tree does not support models trained with balance=: use class weights instead.")
     base = model.unfitted()
     if "select" in base.named_steps:
         variables = list(base.named_steps["select"].columns)
@@ -486,7 +488,7 @@ def prune_tree(
         raise ValueError(f"X is missing predictors of the model: {missing}.")
     ctx = _context(X[variables] if "select" not in base.named_steps else X, y, task, model.pos_label,
                    True if model.has_preprocessor else None,
-                   bool(model.class_weights) if model.task == "binary" else None, folds)
+                   _class_weight_arg(model), folds)
     if model.task != ctx.kind:
         raise ValueError(f"{model.name} was trained for a {model.task} problem; these data are {ctx.kind}.")
     if model.classes and list(model.classes) != list(ctx.classes):
@@ -623,9 +625,7 @@ def prune_tree(
         mt = pd.DataFrame([{"ID": model.id, "Model": name,
                             **metrics.loc[key].drop(["Model", "Leaves"]).to_dict(),
                             "Time (s)": round(el, 2)}]).set_index("ID").round(4)
-        return TrainedModel(id=model.id, name=name, task=model.task, pipeline=f, metrics=mt,
-                            classes=model.classes, pos_label=model.pos_label, class_weights=model.class_weights,
-                            weighting=model.weighting, seed=seed, _w01=model._w01)
+        return replace(model, name=name, pipeline=f, metrics=mt, seed=seed)
 
     m_best, m_1se = trained("best"), trained("one_se")
     result = PruningResult(
@@ -642,7 +642,7 @@ def _show_pruning(res: PruningResult, ctx, folds, path_time, full_tree, n_path):
     from .eda import _show_figure, _show_table
 
     cvname = f"{folds}-fold CV" if ctx.kind == "regression" else f"{folds}-fold stratified CV"
-    ctx.header(res.metric, f"{cvname} on the training sample (n = {len(ctx.y)})")
+    ctx.header(res.metric, f"{cvname} on the training sample (n = {len(ctx.y)})", res.base.weighting, res.base.balance)
     print(f"Method: cost-complexity pruning of {res.base.name}; full tree T0 "
           + ("grown without pre-pruning" if full_tree else "with the model's own hyperparameters")
           + f" ({int(res.comparison.loc['full', 'Leaves'])} leaves)")

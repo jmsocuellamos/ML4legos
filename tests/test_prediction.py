@@ -80,7 +80,7 @@ def test_evaluate_binary_optimized_and_ensemble(binary):
     assert e.plot_confusion() is not None
     assert set(e.roc["Sample"]) == {"Train", "Test"}
     assert list(e.threshold_summary.index) == ["Default (0.5)", "Sensitivity = Specificity", "Max Youden J"]
-    assert len(e.learning_curve) == 2 and e.learning_metric == "Recall"
+    assert len(e.learning_curve) == 2 and e.learning_metric == "Balanced Accuracy"
     for f in (e.plot_roc, e.plot_learning_curve, e.plot_thresholds):
         assert f() is not None
     ens = model_ensemble([m, "dt"], Xtr, ytr, show=False)
@@ -93,7 +93,9 @@ def test_evaluate_multiclass_and_regression(multi, reg):
     Xtr, ytr, Xte, yte = _split(X, y)
     m = model_train(Xtr, ytr, "rf", show=False)
     e = evaluate_predict(m, Xtr, ytr, Xte, yte, train_sizes=(0.5, 1.0), repeats=1, show=False)
-    assert e.roc is None and e.thresholds is None
+    assert set(e.roc["Class"]) == {"a", "b", "c"} and e.thresholds is None
+    assert list(e.class_auc.columns) == ["Train", "Test"] and len(e.true_class_probability) == len(yte)
+    assert e.plot_roc() is not None and e.plot_true_class() is not None
     assert {"a", "b", "c"} <= set(e.report.index) and e.learning_metric == "Balanced Accuracy"
     assert e.confusion.loc["Train"].shape == (3, 3)
     X, y = reg

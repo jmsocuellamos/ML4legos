@@ -21,6 +21,7 @@ import numpy as np
 import pandas as pd
 
 from .selection import _ENSEMBLES, _KIND_LABEL, _group, _importance_kind, _raw_importance, list_selection_models
+from ._pipes import final_estimator, transformers
 from .training import TrainedModel
 
 __all__ = [
@@ -49,7 +50,7 @@ def _variables(model: TrainedModel) -> list[str]:
         return list(pipe.named_steps["select"].columns)
     cols = getattr(pipe, "feature_names_in_", None)
     if cols is None:
-        cols = getattr(pipe[-1], "feature_names_in_", None)
+        cols = getattr(final_estimator(pipe), "feature_names_in_", None)
     if cols is None:
         raise ValueError("The model does not store the predictor names: train it with a DataFrame.")
     return [str(c) for c in cols]
@@ -57,7 +58,7 @@ def _variables(model: TrainedModel) -> list[str]:
 
 def _model_columns(model: TrainedModel, n_out: int | None = None) -> list[str]:
     """Names of the columns received by the final estimator."""
-    steps = model.pipeline[:-1]
+    steps = transformers(model.pipeline)
     if len(steps) == 0:
         return _variables(model)
     names = [str(c) for c in steps.get_feature_names_out()]
@@ -572,7 +573,7 @@ def _gather_model(model, Xs, bg, variables):
     is taken from. Returns None if that does not hold (the pipeline is used then).
     """
     pipe, est = model.pipeline, model.estimator
-    steps = pipe[:-1]
+    steps = transformers(pipe)
     try:
         both = pd.concat([Xs, bg])
         T = steps.transform(both) if len(steps) else both
@@ -712,7 +713,7 @@ def shapley_values(
     explainer_name = "tree"
     if use_tree:
         try:
-            steps = pipe[:-1]
+            steps = transformers(pipe)
             Zs = steps.transform(Xs) if len(steps) else Xs
             Zb = steps.transform(bg) if len(steps) else bg
             cols = _model_columns(model, Zs.shape[1])

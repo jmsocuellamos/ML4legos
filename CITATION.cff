@@ -22,7 +22,7 @@ authors:
     given-names: Asunción
     affiliation: "i-MInD, Universidad Miguel Hernández de Elche"
     orcid: "https://orcid.org/0000-0002-7814-5176"
-version: 0.1.5
+version: 0.1.6
 date-released: "2026-12-15"
 license: BSD-3-Clause
 repository-code: "https://github.com/jmsocuellamos/ML4legos"
