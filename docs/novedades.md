@@ -33,6 +33,7 @@ Improvements:
 - `evaluate_predict` in multiclass problems: ROC curve of each class and `plot_true_class()`.
 - `cv_models` accepts a dictionary `{name: model}`; `model_train(name=)` and `model.rename()`.
 - `model.classes` and `model.estimator` give the names of the classes and the trained estimator.
+- The library can be imported again with Python 3.11 (a line of `dea_df` needed 3.12).
 
 Changes in the results:
 
