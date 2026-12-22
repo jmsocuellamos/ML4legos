@@ -23,7 +23,7 @@ authors:
     affiliation: "i-MInD, Universidad Miguel Hernández de Elche"
     orcid: "https://orcid.org/0000-0002-7814-5176"
 version: 0.1.6
-date-released: "2026-12-15"
+date-released: "2026-12-22"
 license: BSD-3-Clause
 repository-code: "https://github.com/jmsocuellamos/ML4legos"
 url: "https://jmsocuellamos.github.io/ML4legos/"
